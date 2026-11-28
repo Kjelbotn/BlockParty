@@ -302,6 +302,7 @@ public final class BlockPartyCommands {
         ServerPlayer player = source.getPlayerOrException();
         try {
             Arena arena = ArenaManager.get().create(id, player);
+            arena.setManuallyConfigured(true);
             ArenaManager.get().save(source.getServer());
             source.sendSuccess(() -> Component.literal("Opprettet arena '" + arena.getId() + "'. For automatisk bygging: /bp generate " + id + " 40.").withStyle(ChatFormatting.GREEN), true);
         } catch (IllegalArgumentException exception) {
