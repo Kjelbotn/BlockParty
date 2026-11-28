@@ -138,6 +138,10 @@ public final class BlockPartyMod {
         if (arena == null) arena = ArenaManager.get().findLobbyArenaFor(player);
         if (arena == null) return;
 
+        // Operators are arena builders: keep the lobby command lock for regular
+        // players, but allow OPs to use creative mode and administrative tools.
+        if (player.hasPermissions(2)) return;
+
         String raw = event.getParseResults().getReader().getString().trim();
         String normalized = raw.startsWith("/") ? raw.substring(1).trim() : raw;
         String root = normalized.split("\\s+", 2)[0].toLowerCase(java.util.Locale.ROOT);
@@ -218,6 +222,10 @@ public final class BlockPartyMod {
             event.setCancellationResult(InteractionResult.SUCCESS);
             return;
         }
+        // Operators must be able to place/break blocks and interact with building
+        // blocks inside the protected arena. Lobby control items above remain active.
+        if (player.hasPermissions(2)) return;
+
         // Do not let lobby visitors open chests, doors, crafting blocks or other
         // world containers. The hub and voting interfaces use the protected items above.
         if (ArenaManager.get().isInsideAnyProtectedArea(player)) {
