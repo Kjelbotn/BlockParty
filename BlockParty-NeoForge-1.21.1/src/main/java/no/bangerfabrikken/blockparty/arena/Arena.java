@@ -1400,20 +1400,27 @@ public final class Arena {
             return;
         }
         String tag = "bp_target_" + id;
+        String headingTag = tag + "_heading";
         AABB area = new AABB(displayCenter.getX() - 64, displayCenter.getY() - 16, displayCenter.getZ() - 8,
                 displayCenter.getX() + 64, displayCenter.getY() + 16, displayCenter.getZ() + 12);
         for (Display.TextDisplay old : level.getEntitiesOfClass(Display.TextDisplay.class, area,
-                entity -> entity.getTags().contains(tag))) old.discard();
+                entity -> entity.getTags().contains(tag) || entity.getTags().contains(headingTag))) old.discard();
         boolean classicTarget = (gameMode == GameMode.CLASSIC || gameMode == GameMode.HARDCORE)
                 && (phase == Phase.PREPARE || phase == Phase.FALL) && targetColor != null;
         boolean memoryRevealTarget = gameMode == GameMode.MEMORY
                 && phase == Phase.MEMORY_REVEAL && targetColor != null;
-        // Main arena board stays blank outside the active target/reveal window.
+        double x = displayCenter.getX() + 0.5 + getTargetDisplayFrontX();
+        double y = displayCenter.getY() + 2.2;
+        double z = displayCenter.getZ() + 0.5 + getTargetDisplayFrontZ();
+        // Keep the coloured BlockParty brand visible while the arena is idle or counting down.
+        if (phase == Phase.WAITING || phase == Phase.COUNTDOWN) {
+            BlockPartyText.spawnTextDisplay(level, x, y, z, targetDisplayYaw,
+                    blockPartyBrand(), 16.0F, headingTag);
+            return;
+        }
         if (!classicTarget && !memoryRevealTarget) return;
         Component target = getTargetDisplayComponent();
-        BlockPartyText.spawnTextDisplay(level, displayCenter.getX() + 0.5 + getTargetDisplayFrontX(),
-                displayCenter.getY() + 2.2, displayCenter.getZ() + 0.5 + getTargetDisplayFrontZ(),
-                targetDisplayYaw, target, 16.0F, tag);
+        BlockPartyText.spawnTextDisplay(level, x, y, z, targetDisplayYaw, target, 16.0F, tag);
     }
 
     /**
