@@ -158,6 +158,9 @@ public final class Arena {
     /** Optional outer cuboid covering the complete custom arena and lobby. */
     private BlockPos regionPos1;
     private BlockPos regionPos2;
+    /** Optional cuboid enclosing only the white concrete colour-indicator ring. */
+    private BlockPos colorRingPos1;
+    private BlockPos colorRingPos2;
     private BlockPos displayCenter;
     private BlockPos leaderboardCenter;
     private float leaderboardYaw = 90.0F;
@@ -313,6 +316,8 @@ public final class Arena {
     public BlockPos getPos2() { return pos2; }
     public BlockPos getRegionPos1() { return regionPos1; }
     public BlockPos getRegionPos2() { return regionPos2; }
+    public BlockPos getColorRingPos1() { return colorRingPos1; }
+    public BlockPos getColorRingPos2() { return colorRingPos2; }
     public BlockPos getDisplayCenter() { return displayCenter; }
     public BlockPos getLeaderboardCenter() { return leaderboardCenter; }
     public float getLeaderboardYaw() { return leaderboardYaw; }
@@ -565,6 +570,11 @@ public final class Arena {
     public void setRegionCorner(int corner, BlockPos pos) {
         if (corner == 1) regionPos1 = pos.immutable();
         else regionPos2 = pos.immutable();
+    }
+
+    public void setColorRingCorner(int corner, BlockPos pos) {
+        if (corner == 1) colorRingPos1 = pos.immutable();
+        else colorRingPos2 = pos.immutable();
     }
 
     public void setLobby(ServerPlayer player) {
@@ -1277,6 +1287,33 @@ public final class Arena {
                     }
                     if (state.is(Blocks.REDSTONE_LAMP)) musicLightPositions.add(pos.immutable());
                 }
+            }
+        }
+
+        // Explicitly capture only white concrete inside the configured colour-ring cuboid.
+        // This keeps the custom indicator independent of the standard stadium accent scan.
+        if (colorRingPos1 != null && colorRingPos2 != null) {
+            int ringMinX = Math.min(colorRingPos1.getX(), colorRingPos2.getX());
+            int ringMaxX = Math.max(colorRingPos1.getX(), colorRingPos2.getX());
+            int ringMinY = Math.min(colorRingPos1.getY(), colorRingPos2.getY());
+            int ringMaxY = Math.max(colorRingPos1.getY(), colorRingPos2.getY());
+            int ringMinZ = Math.min(colorRingPos1.getZ(), colorRingPos2.getZ());
+            int ringMaxZ = Math.max(colorRingPos1.getZ(), colorRingPos2.getZ());
+            long ringVolume = (long) (ringMaxX - ringMinX + 1) * (ringMaxY - ringMinY + 1) * (ringMaxZ - ringMinZ + 1);
+            if (ringVolume <= 100_000L) {
+                for (int x = ringMinX; x <= ringMaxX; x++) {
+                    for (int y = ringMinY; y <= ringMaxY; y++) {
+                        for (int z = ringMinZ; z <= ringMaxZ; z++) {
+                            BlockPos ringBlock = new BlockPos(x, y, z);
+                            BlockState ringState = level.getBlockState(ringBlock);
+                            if (ringState.is(Blocks.WHITE_CONCRETE)) {
+                                originalArenaAccentSnapshot.put(ringBlock.immutable(), ringState);
+                            }
+                        }
+                    }
+                }
+            } else {
+                BlockPartyMod.LOGGER.warn("Colour ring selection for arena '{}' is too large ({} blocks); skipping it.", id, ringVolume);
             }
         }
     }
@@ -3421,6 +3458,7 @@ public final class Arena {
                         || roundEventElapsedTicks % 2 != 0) return;
                 int colorIndex = ((roundEventElapsedTicks / 2) - 1) % rainbowRushColors.size();
                 targetColor = rainbowRushColors.get(colorIndex);
+                updateArenaAccents(targetColor);
                 updateColorDisplay();
                 updateArenaWelcomeDisplay();
                 broadcastTargetHud();
@@ -5429,6 +5467,11 @@ public final class Arena {
     public void setLoadedRegionCorners(BlockPos first, BlockPos second) {
         this.regionPos1 = first;
         this.regionPos2 = second;
+    }
+
+    public void setLoadedColorRingCorners(BlockPos first, BlockPos second) {
+        this.colorRingPos1 = first;
+        this.colorRingPos2 = second;
     }
 
     public void setLoadedDisplayCenter(BlockPos displayCenter) {
