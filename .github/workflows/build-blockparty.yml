@@ -11,6 +11,7 @@ on:
       - release/1.4.19
       - release/1.4.20
       - 'release/**'
+      - feature/1.5.25-stagebox-integration
   pull_request:
     branches:
       - main
