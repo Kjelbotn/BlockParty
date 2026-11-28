@@ -163,6 +163,8 @@ public final class Arena {
     private BlockPos colorRingPos2;
     private BlockPos displayCenter;
     private BlockPos leaderboardCenter;
+    /** Optional custom feet position for the winner podium; the block below is its floor. */
+    private BlockPos podiumCenter;
     private float leaderboardYaw = 90.0F;
     /** Optional custom feet position for eliminated players' spectator spawn. */
     private BlockPos spectatorSpawn;
@@ -324,6 +326,12 @@ public final class Arena {
     public BlockPos getColorRingPos2() { return colorRingPos2; }
     public BlockPos getDisplayCenter() { return displayCenter; }
     public BlockPos getLeaderboardCenter() { return leaderboardCenter; }
+    public BlockPos getPodiumCenter() { return podiumCenter; }
+    public void setLoadedPodiumCenter(BlockPos position) { this.podiumCenter = position == null ? null : position.immutable(); }
+    public void setPodiumCenter(BlockPos position) {
+        clearWinnerPodiumAtDjBooth();
+        this.podiumCenter = position == null ? null : position.immutable();
+    }
     public float getLeaderboardYaw() { return leaderboardYaw; }
     public BlockPos getSpectatorSpawn() { return spectatorSpawn; }
     public float getSpectatorSpawnYaw() { return spectatorSpawnYaw; }
@@ -1029,11 +1037,11 @@ public final class Arena {
     private void buildWinnerPodiumAtDjBooth() {
         if (level == null || !lobbySet || lastPodium.isEmpty() || "xmas".equals(id)) return;
         podiumDisplayTicks = 0;
-        int centerX = (int) Math.floor(lobbyX);
-        int floorY = (int) Math.floor(lobbyY) - 1;
+        int centerX = podiumCenter == null ? (int) Math.floor(lobbyX) : podiumCenter.getX();
+        int floorY = podiumCenter == null ? (int) Math.floor(lobbyY) - 1 : podiumCenter.getY() - 1;
         int lobbyMaxZ = (int) Math.floor(lobbyZ) + 35;
         int boothZ = lobbyMaxZ - 8;
-        int podiumZ = boothZ - 5; // in front of the DJ, toward the dancefloor
+        int podiumZ = podiumCenter == null ? boothZ - 5 : podiumCenter.getZ(); // custom position is where the admin stands
         String tag = "bp_podium_" + id;
         AABB area = new AABB(centerX - 8, floorY, podiumZ - 4, centerX + 8, floorY + 8, podiumZ + 4);
         for (Display.TextDisplay old : level.getEntitiesOfClass(Display.TextDisplay.class, area,
@@ -1064,9 +1072,9 @@ public final class Arena {
     private void clearWinnerPodiumAtDjBooth() {
         podiumDisplayTicks = 0;
         if (level == null || !lobbySet) return;
-        int centerX = (int) Math.floor(lobbyX);
-        int floorY = (int) Math.floor(lobbyY) - 1;
-        int podiumZ = (int) Math.floor(lobbyZ) + 22;
+        int centerX = podiumCenter == null ? (int) Math.floor(lobbyX) : podiumCenter.getX();
+        int floorY = podiumCenter == null ? (int) Math.floor(lobbyY) - 1 : podiumCenter.getY() - 1;
+        int podiumZ = podiumCenter == null ? (int) Math.floor(lobbyZ) + 22 : podiumCenter.getZ();
         String tag = "bp_podium_" + id;
         AABB area = new AABB(centerX - 8, floorY, podiumZ - 4, centerX + 8, floorY + 8, podiumZ + 4);
         for (Display.TextDisplay old : level.getEntitiesOfClass(Display.TextDisplay.class, area,
@@ -1099,9 +1107,9 @@ public final class Arena {
         if (player == null || level == null || !lobbySet || rank < 0 || rank >= 3 || "xmas".equals(id)) return;
         int[] podiumOffsets = {0, -2, 2};
         int[] podiumHeights = {2, 1, 1};
-        int centerX = (int) Math.floor(lobbyX);
-        int floorY = (int) Math.floor(lobbyY) - 1;
-        int podiumZ = (int) Math.floor(lobbyZ) + 22;
+        int centerX = podiumCenter == null ? (int) Math.floor(lobbyX) : podiumCenter.getX();
+        int floorY = podiumCenter == null ? (int) Math.floor(lobbyY) - 1 : podiumCenter.getY() - 1;
+        int podiumZ = podiumCenter == null ? (int) Math.floor(lobbyZ) + 22 : podiumCenter.getZ();
         BlockPos spawn = new BlockPos(centerX + podiumOffsets[rank], floorY + podiumHeights[rank], podiumZ);
         player.teleportTo(level, spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, 180.0F, 0.0F);
         player.setDeltaMovement(0.0, 0.0, 0.0);
