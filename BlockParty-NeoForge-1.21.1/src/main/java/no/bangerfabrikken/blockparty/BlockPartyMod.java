@@ -334,6 +334,7 @@ public final class BlockPartyMod {
 
     private void onBlockBreak(BlockEvent.BreakEvent event) {
         if (event.getPlayer() instanceof ServerPlayer player
+                && !player.hasPermissions(2)
                 && ArenaManager.get().isInsideAnyProtectedArea(player)) {
             event.setCanceled(true);
         }
@@ -341,6 +342,7 @@ public final class BlockPartyMod {
 
     private void onBlockPlace(BlockEvent.EntityPlaceEvent event) {
         if (event.getEntity() instanceof ServerPlayer player
+                && !player.hasPermissions(2)
                 && ArenaManager.get().isInsideAnyProtectedArea(player)) {
             event.setCanceled(true);
         }
