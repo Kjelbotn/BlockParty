@@ -1345,10 +1345,9 @@ public final class Arena {
             int ringMinX = Math.min(colorRingPos1.getX(), colorRingPos2.getX());
             int ringMaxX = Math.max(colorRingPos1.getX(), colorRingPos2.getX());
             int ringY = colorRingPos1.getY();
-            int ringMaxY = Math.max(colorRingPos1.getY(), colorRingPos2.getY());
             int ringMinZ = Math.min(colorRingPos1.getZ(), colorRingPos2.getZ());
             int ringMaxZ = Math.max(colorRingPos1.getZ(), colorRingPos2.getZ());
-            long ringVolume = (long) (ringMaxX - ringMinX + 1) * (ringMaxY - ringMinY + 1) * (ringMaxZ - ringMinZ + 1);
+            long ringVolume = (long) (ringMaxX - ringMinX + 1) * (ringMaxZ - ringMinZ + 1);
             // The indicator is a single horizontal layer. Never scan blocks above or
             // below it, even if the two saved corners accidentally have different Y.
             if (ringVolume <= 100_000L) {
