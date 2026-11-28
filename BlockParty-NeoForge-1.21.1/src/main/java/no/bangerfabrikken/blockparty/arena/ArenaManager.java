@@ -235,6 +235,7 @@ public final class ArenaManager {
                 }
 
                 Arena arena = new Arena(id, level);
+                arena.setManuallyConfigured(Boolean.parseBoolean(properties.getProperty(prefix + "manualSetup", "false")));
                 String first = properties.getProperty(prefix + "pos1", "");
                 String second = properties.getProperty(prefix + "pos2", "");
                 if (!first.isBlank() && !second.isBlank()) {
@@ -299,6 +300,7 @@ public final class ArenaManager {
             ids.append(arena.getId());
             String prefix = "arena." + arena.getId() + ".";
             properties.setProperty(prefix + "dimension", arena.getDimensionId());
+            if (arena.isManuallyConfigured()) properties.setProperty(prefix + "manualSetup", "true");
             if (arena.getPos1() != null) properties.setProperty(prefix + "pos1", serialize(arena.getPos1()));
             if (arena.getPos2() != null) properties.setProperty(prefix + "pos2", serialize(arena.getPos2()));
             if (arena.getRegionPos1() != null) properties.setProperty(prefix + "regionPos1", serialize(arena.getRegionPos1()));
