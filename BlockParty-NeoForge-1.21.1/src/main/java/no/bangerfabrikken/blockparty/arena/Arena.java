@@ -985,17 +985,17 @@ public final class Arena {
         refreshWinnerPodium();
     }
 
-    /** Applies the non-destructive visual upgrade once when an existing arena is visited. */
+    /**
+     * Automatic legacy arena visual upgrades are intentionally disabled.
+     *
+     * Existing arenas may contain hand-built layouts. No join, tick, reload or
+     * match transition is allowed to paste generated arena structures over them.
+     * Full generation remains available only through the explicit /bp generate
+     * command for a brand-new arena ID.
+     */
     public void applyVisualUpgrade() {
-        // Manually configured arenas must never receive generated legacy arena structures.
-        // Joining /bp or starting a match must not paste/refresh the default build over a custom map.
-        if (manuallyConfigured || visualUpgradeApplied || !isConfigured()) return;
-        if ("xmas".equals(id)) { visualUpgradeApplied = true; return; }
-        if (ArenaGenerator.refreshVisuals(level, pos1, pos2, lobbyX, lobbyY, lobbyZ)) {
-            visualUpgradeApplied = true;
-            captureArenaAccents();
-            refreshLobbyDisplays();
-        }
+        // Deliberate no-op: never auto-paste legacy structures into an existing arena.
+        visualUpgradeApplied = true;
     }
 
     private void refreshWinnerPodium() {
@@ -2890,6 +2890,10 @@ public final class Arena {
     }
 
     private void tickLobbyDanceFloor() {
+        // Automatic lobby floor painting is disabled. Arena blocks are only changed
+        // by explicit generation commands or normal gameplay mechanics.
+        return;
+        /*
         if (level == null || !lobbySet || manuallyConfigured || "xmas".equals(id) || (phase != Phase.WAITING && phase != Phase.COUNTDOWN)) return;
         int frame = (scoreboardTick / 20) % 6;
         if (frame == lastDancePattern) return;
@@ -2912,6 +2916,7 @@ public final class Arena {
             BlockState desired = colours[pattern].defaultBlockState();
             if (!level.getBlockState(pos).equals(desired)) level.setBlock(pos, desired, 3);
         }
+        */
     }
 
     private void tickFrozenPlayers(MinecraftServer server) {
