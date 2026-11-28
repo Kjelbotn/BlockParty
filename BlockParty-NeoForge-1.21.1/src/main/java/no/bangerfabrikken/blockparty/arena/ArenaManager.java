@@ -242,6 +242,11 @@ public final class ArenaManager {
                 if (!regionFirst.isBlank() && !regionSecond.isBlank()) {
                     arena.setLoadedRegionCorners(parseBlockPos(regionFirst), parseBlockPos(regionSecond));
                 }
+                String ringFirst = properties.getProperty(prefix + "colorRingPos1", "");
+                String ringSecond = properties.getProperty(prefix + "colorRingPos2", "");
+                if (!ringFirst.isBlank() && !ringSecond.isBlank()) {
+                    arena.setLoadedColorRingCorners(parseBlockPos(ringFirst), parseBlockPos(ringSecond));
+                }
                 String spectator = properties.getProperty(prefix + "spectator", "");
                 if (!spectator.isBlank()) {
                     float spectatorYaw = Float.parseFloat(properties.getProperty(prefix + "spectatorYaw", "0"));
@@ -295,6 +300,8 @@ public final class ArenaManager {
             if (arena.getPos2() != null) properties.setProperty(prefix + "pos2", serialize(arena.getPos2()));
             if (arena.getRegionPos1() != null) properties.setProperty(prefix + "regionPos1", serialize(arena.getRegionPos1()));
             if (arena.getRegionPos2() != null) properties.setProperty(prefix + "regionPos2", serialize(arena.getRegionPos2()));
+            if (arena.getColorRingPos1() != null) properties.setProperty(prefix + "colorRingPos1", serialize(arena.getColorRingPos1()));
+            if (arena.getColorRingPos2() != null) properties.setProperty(prefix + "colorRingPos2", serialize(arena.getColorRingPos2()));
             if (arena.getSpectatorSpawn() != null) {
                 properties.setProperty(prefix + "spectator", serialize(arena.getSpectatorSpawn()));
                 properties.setProperty(prefix + "spectatorYaw", Float.toString(arena.getSpectatorSpawnYaw()));
