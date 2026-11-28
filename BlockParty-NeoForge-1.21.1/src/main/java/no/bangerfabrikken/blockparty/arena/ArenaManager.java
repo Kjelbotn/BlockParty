@@ -256,6 +256,8 @@ public final class ArenaManager {
                     float spectatorYaw = Float.parseFloat(properties.getProperty(prefix + "spectatorYaw", "0"));
                     arena.setLoadedSpectatorSpawn(parseBlockPos(spectator), spectatorYaw);
                 }
+                String podium = properties.getProperty(prefix + "podium", "");
+                if (!podium.isBlank()) arena.setLoadedPodiumCenter(parseBlockPos(podium));
                 String leaderboard = properties.getProperty(prefix + "leaderboard", "");
                 if (!leaderboard.isBlank()) {
                     float leaderboardYaw = Float.parseFloat(properties.getProperty(prefix + "leaderboardYaw", "90"));
@@ -310,6 +312,9 @@ public final class ArenaManager {
             if (arena.getSpectatorSpawn() != null) {
                 properties.setProperty(prefix + "spectator", serialize(arena.getSpectatorSpawn()));
                 properties.setProperty(prefix + "spectatorYaw", Float.toString(arena.getSpectatorSpawnYaw()));
+            }
+            if (arena.getPodiumCenter() != null) {
+                properties.setProperty(prefix + "podium", serialize(arena.getPodiumCenter()));
             }
             if (arena.getLeaderboardCenter() != null) {
                 properties.setProperty(prefix + "leaderboard", serialize(arena.getLeaderboardCenter()));
