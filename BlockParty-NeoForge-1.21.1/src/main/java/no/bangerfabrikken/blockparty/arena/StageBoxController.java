@@ -73,6 +73,11 @@ final class StageBoxController {
             for (Object light : lights) {
                 BlockPos pos = (BlockPos) light.getClass().getMethod("getBlockPos").invoke(light);
                 if (!inside(pos, minX, maxX, minY, maxY, minZ, maxZ)) continue;
+                if ("WAITING".equals(phase)) {
+                    // Lobby is deliberately dark. Keep lights off even if one is newly placed.
+                    invoke(light, "applyPowerCommand", new Class<?>[]{boolean.class, BlockPos.class}, false, pos);
+                    continue;
+                }
                 if (stateChanged || beatChanged) {
                     invoke(light, "setSyncWithSpeaker", new Class<?>[]{boolean.class, BlockPos.class, boolean.class},
                             false, pos, true);
