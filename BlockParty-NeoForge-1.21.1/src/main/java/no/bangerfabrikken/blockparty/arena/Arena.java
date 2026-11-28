@@ -375,9 +375,11 @@ public final class Arena {
     }
 
     public void clearLobbyScreen() {
-        if (level != null && lobbyScreenCenter != null) {
-            AABB area = new AABB(lobbyScreenCenter.getX() - 28, lobbyScreenCenter.getY() - 12, lobbyScreenCenter.getZ() - 28,
-                    lobbyScreenCenter.getX() + 28, lobbyScreenCenter.getY() + 8, lobbyScreenCenter.getZ() + 28);
+        if (level != null && lobbySet) {
+            double x = lobbyScreenCenter == null ? lobbyX : lobbyScreenCenter.getX();
+            double y = lobbyScreenCenter == null ? lobbyY + 9 : lobbyScreenCenter.getY();
+            double z = lobbyScreenCenter == null ? lobbyZ + 35 : lobbyScreenCenter.getZ();
+            AABB area = new AABB(x - 40, y - 16, z - 40, x + 40, y + 12, z + 40);
             String tag = "bp_dj_" + id;
             for (Display.TextDisplay display : level.getEntitiesOfClass(Display.TextDisplay.class, area,
                     entity -> entity.getTags().contains(tag) || entity.getTags().stream().anyMatch(t -> t.startsWith(tag)))) display.discard();
@@ -388,9 +390,11 @@ public final class Arena {
     }
 
     public void clearLeaderboard() {
-        if (level != null && leaderboardCenter != null) {
-            AABB area = new AABB(leaderboardCenter.getX() - 32, leaderboardCenter.getY() - 16, leaderboardCenter.getZ() - 32,
-                    leaderboardCenter.getX() + 32, leaderboardCenter.getY() + 16, leaderboardCenter.getZ() + 32);
+        if (level != null && lobbySet) {
+            double x = leaderboardCenter == null ? lobbyX + 30 : leaderboardCenter.getX();
+            double y = leaderboardCenter == null ? lobbyY + 7 : leaderboardCenter.getY();
+            double z = leaderboardCenter == null ? lobbyZ + 18 : leaderboardCenter.getZ();
+            AABB area = new AABB(x - 40, y - 20, z - 40, x + 40, y + 20, z + 40);
             String tag = "blockparty_lb_" + id;
             for (Display.TextDisplay display : level.getEntitiesOfClass(Display.TextDisplay.class, area,
                     entity -> entity.getTags().contains(tag))) display.discard();
