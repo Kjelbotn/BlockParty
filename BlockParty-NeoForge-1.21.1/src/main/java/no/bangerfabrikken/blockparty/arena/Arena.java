@@ -2231,22 +2231,19 @@ public final class Arena {
                 || "Leave lobby".equals(customName.getString()));
     }
 
-    /** True when a player is physically inside this lobby, regardless of match phase. */
+    /** True when a player is anywhere on this map's configured lobby/spectator platform. */
     public boolean isInsideLobbyArea(ServerPlayer player) {
-        if (player == null || !lobbySet || level == null || player.serverLevel() != level) return false;
-        return Math.abs(player.getX() - lobbyX) <= 40.0
-                && player.getZ() >= lobbyZ - 26 && player.getZ() <= lobbyZ + 44
-                && player.getY() >= lobbyY - 5 && player.getY() <= lobbyY + 30;
+        return player != null && lobbySet && protectsLocation(
+                player.serverLevel(), player.getX(), player.getY(), player.getZ());
     }
 
-    /** True only while this player is physically inside this arena's lobby area and it is open. */
+    /** True while the player is inside the configured map footprint and lobby controls are open. */
     public boolean isLobbyAccessibleTo(ServerPlayer player) {
-        if (!lobbySet || level == null || player.serverLevel() != level) return false;
-        // Lobby controls must never be refreshed after participants have been teleported.
+        if (!lobbySet || player == null) return false;
+        // Keep controls unavailable once the match has started, but allow the full
+        // configured arena footprint (including the purple/pink spectator platform).
         if (phase != Phase.WAITING && phase != Phase.COUNTDOWN) return false;
-        return Math.abs(player.getX() - lobbyX) <= 40.0
-                && player.getZ() >= lobbyZ - 26 && player.getZ() <= lobbyZ + 44
-                && player.getY() >= lobbyY - 5 && player.getY() <= lobbyY + 30;
+        return protectsLocation(player.serverLevel(), player.getX(), player.getY(), player.getZ());
     }
 
     /** Keep the lobby in Adventure mode with a locked, deterministic control hotbar. */
