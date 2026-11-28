@@ -71,6 +71,14 @@ public final class BlockPartyCommands {
                         .requires(source -> source.hasPermission(2))
                         .then(Commands.argument("id", StringArgumentType.word())
                                 .executes(context -> setRegionCorner(context.getSource(), StringArgumentType.getString(context, "id"), 2))))
+                .then(Commands.literal("ring1")
+                        .requires(source -> source.hasPermission(2))
+                        .then(Commands.argument("id", StringArgumentType.word())
+                                .executes(context -> setColorRingCorner(context.getSource(), StringArgumentType.getString(context, "id"), 1))))
+                .then(Commands.literal("ring2")
+                        .requires(source -> source.hasPermission(2))
+                        .then(Commands.argument("id", StringArgumentType.word())
+                                .executes(context -> setColorRingCorner(context.getSource(), StringArgumentType.getString(context, "id"), 2))))
                 .then(Commands.literal("set-spectator")
                         .requires(source -> source.hasPermission(2))
                         .then(Commands.argument("id", StringArgumentType.word())
@@ -370,6 +378,32 @@ public final class BlockPartyCommands {
         ArenaManager.get().save(source.getServer());
         source.sendSuccess(() -> Component.literal("Område-pos" + corner + " for '" + id + "' satt til "
                 + position.toShortString() + ". Området mellom region1 og region2 dekker nå arena og lobby.")
+                .withStyle(ChatFormatting.GREEN), true);
+        return 1;
+    }
+
+    private static int setColorRingCorner(CommandSourceStack source, String id, int corner) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        Arena arena = getArena(source, id);
+        if (arena == null) return 0;
+        if (arena.getPlayerCount() > 0 || arena.isRunning()) {
+            source.sendFailure(Component.literal("Stopp arenaen og tøm den for spillere før du endrer fargeringen."));
+            return 0;
+        }
+        if (arena.getLevel() != player.serverLevel()) {
+            source.sendFailure(Component.literal("Fargeringen må settes i samme dimensjon som arenaen."));
+            return 0;
+        }
+        BlockPos position = player.blockPosition();
+        BlockPos other = corner == 1 ? arena.getColorRingPos2() : arena.getColorRingPos1();
+        if (other != null && other.equals(position)) {
+            source.sendFailure(Component.literal("De to hjørnene for fargeringen kan ikke være samme blokk."));
+            return 0;
+        }
+        arena.setColorRingCorner(corner, position);
+        ArenaManager.get().save(source.getServer());
+        source.sendSuccess(() -> Component.literal("Fargering-pos" + corner + " for '" + id + "' satt til "
+                + position.toShortString() + ". Bare hvite concreteblokker i dette området skifter til rundens målfarge.")
                 .withStyle(ChatFormatting.GREEN), true);
         return 1;
     }
@@ -702,6 +736,7 @@ public final class BlockPartyCommands {
         source.sendSuccess(() -> Component.literal("/bp create <id> – opprett en tom, manuelt konfigurert arena"), false);
         source.sendSuccess(() -> Component.literal("/bp pos1 <id> og /bp pos2 <id> – velg gulvets motsatte hjørner"), false);
         source.sendSuccess(() -> Component.literal("/bp region1 <id> og /bp region2 <id> – avgrens hele arenaen og lobbyen"), false);
+        source.sendSuccess(() -> Component.literal("/bp ring1 <id> og /bp ring2 <id> – marker området rundt den hvite fargeringen"), false);
         source.sendSuccess(() -> Component.literal("/bp setlobby <id> – sett lobbyens spawnpunkt der du står"), false);
         source.sendSuccess(() -> Component.literal("/bp set-spectator <id> [north|south|east|west] – sett hvor eliminerte spillere havner"), false);
         source.sendSuccess(() -> Component.literal("/bp paste-leaderboard <id> [north|south|east|west] – plasser topplisten og kommandopanelet"), false);
