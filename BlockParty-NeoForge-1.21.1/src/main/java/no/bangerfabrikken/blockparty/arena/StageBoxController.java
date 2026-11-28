@@ -67,11 +67,11 @@ final class StageBoxController {
             for (Object light : lights) {
                 BlockPos pos = (BlockPos) light.getClass().getMethod("getBlockPos").invoke(light);
                 if (!inside(pos, minX, maxX, minY, maxY, minZ, maxZ)) continue;
-                invoke(light, "setSyncWithSpeaker", new Class<?>[]{boolean.class, BlockPos.class, boolean.class},
-                        false, pos, true);
-                invoke(light, "applyPowerCommand", new Class<?>[]{boolean.class, BlockPos.class}, true, pos);
-                invoke(light, "setManualActive", new Class<?>[]{boolean.class, BlockPos.class}, true, pos);
                 if (stateChanged || beatChanged) {
+                    invoke(light, "setSyncWithSpeaker", new Class<?>[]{boolean.class, BlockPos.class, boolean.class},
+                            false, pos, true);
+                    invoke(light, "applyPowerCommand", new Class<?>[]{boolean.class, BlockPos.class}, true, pos);
+                    invoke(light, "setManualActive", new Class<?>[]{boolean.class, BlockPos.class}, true, pos);
                     invoke(light, "setColorRgb", new Class<?>[]{int.class, BlockPos.class}, beatColor, pos);
                     invoke(light, "setBrightnessPercent", new Class<?>[]{int.class, BlockPos.class},
                             winnerShow ? 100 : countdown ? 90 : 78, pos);
