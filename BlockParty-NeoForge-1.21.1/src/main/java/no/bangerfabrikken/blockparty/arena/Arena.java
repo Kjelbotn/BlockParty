@@ -1309,59 +1309,37 @@ public final class Arena {
     private void captureArenaAccents() {
         originalArenaAccentSnapshot.clear();
         musicLightPositions.clear();
-        if (level == null || pos1 == null || pos2 == null) return;
-        // The main arena's large north-wall target panel is a permanent black screen.
-        // Restore its original surface as well as excluding it from the colour snapshot,
-        // so worlds where an older build already tinted the panel are repaired on upgrade.
-        restoreMainArenaScreenPanel();
-        int minX = Math.min(pos1.getX(), pos2.getX());
-        int maxX = Math.max(pos1.getX(), pos2.getX());
-        int minZ = Math.min(pos1.getZ(), pos2.getZ());
-        int maxZ = Math.max(pos1.getZ(), pos2.getZ());
-        int floorY = pos1.getY();
-        for (int x = minX - 32; x <= maxX + 32; x++) {
-            for (int z = minZ - 12; z <= maxZ + 76; z++) {
-                for (int y = floorY + 1; y <= floorY + 22; y++) {
-                    BlockPos pos = new BlockPos(x, y, z);
-                    BlockState state = level.getBlockState(pos);
-                    if (!"xmas".equals(id) && isArenaColorAccent(state)
-                            && !isInsideMainArenaScreenPanel(pos)
-                            && !isInsideConfiguredColorRing(pos)) {
-                        // Capture the standard stadium accents, but leave the custom upper
-                        // indicator ring to its dedicated white-concrete-only selection below.
-                        if (x >= minX - 20 && x <= maxX + 20
-                                && z >= minZ - 20 && z <= maxZ + 20) {
-                            originalArenaAccentSnapshot.put(pos.immutable(), state);
-                        }
-                    }
-                    if (state.is(Blocks.REDSTONE_LAMP)) musicLightPositions.add(pos.immutable());
-                }
-            }
+        if (level == null || colorRingPos1 == null || colorRingPos2 == null) return;
+
+        // Only the explicitly selected white-concrete indicator frame may change
+        // colour during a round. Never scan the surrounding stadium: that used to
+        // capture lobby/spectator flooring, the display wall and unrelated builds.
+        int ringMinX = Math.min(colorRingPos1.getX(), colorRingPos2.getX());
+        int ringMaxX = Math.max(colorRingPos1.getX(), colorRingPos2.getX());
+        int ringMinY = Math.min(colorRingPos1.getY(), colorRingPos2.getY());
+        int ringMaxY = Math.max(colorRingPos1.getY(), colorRingPos2.getY());
+        int ringMinZ = Math.min(colorRingPos1.getZ(), colorRingPos2.getZ());
+        int ringMaxZ = Math.max(colorRingPos1.getZ(), colorRingPos2.getZ());
+        long ringVolume = (long) (ringMaxX - ringMinX + 1)
+                * (ringMaxY - ringMinY + 1) * (ringMaxZ - ringMinZ + 1);
+
+        if (ringVolume > 100_000L) {
+            BlockPartyMod.LOGGER.warn("Colour ring selection for arena '{}' is too large ({} blocks); skipping it.", id, ringVolume);
+            return;
         }
 
-        // Explicitly capture only white concrete inside the configured colour-ring cuboid.
-        // This keeps the custom indicator independent of the standard stadium accent scan.
-        if (colorRingPos1 != null && colorRingPos2 != null) {
-            int ringMinX = Math.min(colorRingPos1.getX(), colorRingPos2.getX());
-            int ringMaxX = Math.max(colorRingPos1.getX(), colorRingPos2.getX());
-            int ringY = colorRingPos1.getY();
-            int ringMinZ = Math.min(colorRingPos1.getZ(), colorRingPos2.getZ());
-            int ringMaxZ = Math.max(colorRingPos1.getZ(), colorRingPos2.getZ());
-            long ringVolume = (long) (ringMaxX - ringMinX + 1) * (ringMaxZ - ringMinZ + 1);
-            // The indicator is a single horizontal layer. Never scan blocks above or
-            // below it, even if the two saved corners accidentally have different Y.
-            if (ringVolume <= 100_000L) {
-                for (int x = ringMinX; x <= ringMaxX; x++) {
-                    for (int z = ringMinZ; z <= ringMaxZ; z++) {
-                        BlockPos ringBlock = new BlockPos(x, ringY, z);
-                        BlockState ringState = level.getBlockState(ringBlock);
-                        if (ringState.is(Blocks.WHITE_CONCRETE)) {
-                            originalArenaAccentSnapshot.put(ringBlock.immutable(), ringState);
-                        }
+        // Capture white concrete only, within the user's exact 3D selection.
+        // The selected frame is recoloured to match the target; every other block
+        // in the arena, lobby, spectator area and display structure is untouched.
+        for (int x = ringMinX; x <= ringMaxX; x++) {
+            for (int y = ringMinY; y <= ringMaxY; y++) {
+                for (int z = ringMinZ; z <= ringMaxZ; z++) {
+                    BlockPos ringBlock = new BlockPos(x, y, z);
+                    BlockState ringState = level.getBlockState(ringBlock);
+                    if (ringState.is(Blocks.WHITE_CONCRETE)) {
+                        originalArenaAccentSnapshot.put(ringBlock.immutable(), ringState);
                     }
                 }
-            } else {
-                BlockPartyMod.LOGGER.warn("Colour ring selection for arena '{}' is too large ({} blocks); skipping it.", id, ringVolume);
             }
         }
     }
@@ -2783,6 +2761,13 @@ public final class Arena {
             }
         }
         if (palette.size() < 2) throw new IllegalStateException("Gulvet må inneholde minst to forskjellige farger.");
+        // Classic/Memory floors use the complete concrete palette, not only the
+        // colours that happened to be present in the builder's original layout.
+        // Xmas keeps its intentionally curated festive palette.
+        if (!"xmas".equals(id)) {
+            palette.clear();
+            palette.addAll(BlockPartyColors.allColors());
+        }
         captureArenaAccents();
     }
 
