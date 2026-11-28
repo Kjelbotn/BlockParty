@@ -63,6 +63,10 @@ public final class BlockPartyCommands {
                         .requires(source -> source.hasPermission(2))
                         .then(Commands.argument("id", StringArgumentType.word())
                                 .executes(context -> setLobby(context.getSource(), StringArgumentType.getString(context, "id")))))
+                .then(Commands.literal("set-podium")
+                        .requires(source -> source.hasPermission(2))
+                        .then(Commands.argument("id", StringArgumentType.word())
+                                .executes(context -> setPodium(context.getSource(), StringArgumentType.getString(context, "id")))))
                 .then(Commands.literal("region1")
                         .requires(source -> source.hasPermission(2))
                         .then(Commands.argument("id", StringArgumentType.word())
@@ -365,6 +369,33 @@ public final class BlockPartyCommands {
         arena.setLobby(player);
         ArenaManager.get().save(source.getServer());
         source.sendSuccess(() -> Component.literal("Lobbyspawn for '" + id + "' er oppdatert.").withStyle(ChatFormatting.GREEN), true);
+        return 1;
+    }
+
+    private static int setPodium(CommandSourceStack source, String id) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        Arena arena = getArena(source, id);
+        if (arena == null) return 0;
+        if (arena.getPlayerCount() > 0 || arena.isRunning()) {
+            source.sendFailure(Component.literal("Stopp arenaen og tøm lobbyen før du flytter vinnerpodiet."));
+            return 0;
+        }
+        if (arena.getLevel() != player.serverLevel()) {
+            source.sendFailure(Component.literal("Podiet må plasseres i samme dimensjon som arenaen."));
+            return 0;
+        }
+        BlockPos feet = player.blockPosition();
+        if (!player.serverLevel().getBlockState(feet).getCollisionShape(player.serverLevel(), feet).isEmpty()
+                || !player.serverLevel().getBlockState(feet.above()).getCollisionShape(player.serverLevel(), feet.above()).isEmpty()
+                || !player.serverLevel().getBlockState(feet.below()).isFaceSturdy(player.serverLevel(), feet.below(), Direction.UP)) {
+            source.sendFailure(Component.literal("Stå på et solid gulv med to frie blokker over deg. Podiet bygges rundt føttene dine."));
+            return 0;
+        }
+        arena.setPodiumCenter(feet);
+        ArenaManager.get().save(source.getServer());
+        source.sendSuccess(() -> Component.literal("Vinnerpodiet for '" + id + "' er nå plassert ved "
+                + feet.toShortString() + ". Podiet og vinnernes plassering følger denne posisjonen.")
+                .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), true);
         return 1;
     }
 
@@ -779,6 +810,7 @@ public final class BlockPartyCommands {
         source.sendSuccess(() -> Component.literal("/bp region1 <id> og /bp region2 <id> – avgrens hele arenaen og lobbyen"), false);
         source.sendSuccess(() -> Component.literal("/bp ring1 <id> og /bp ring2 <id> – marker området rundt den hvite fargeringen"), false);
         source.sendSuccess(() -> Component.literal("/bp setlobby <id> – sett lobbyens spawnpunkt der du står"), false);
+        source.sendSuccess(() -> Component.literal("/bp set-podium <id> – plasser vinnerpodiet der du står"), false);
         source.sendSuccess(() -> Component.literal("/bp set-spectator <id> [north|south|east|west] – sett hvor eliminerte spillere havner"), false);
         source.sendSuccess(() -> Component.literal("/bp paste-leaderboard <id> [north|south|east|west] – plasser topplisten og kommandopanelet"), false);
         source.sendSuccess(() -> Component.literal("/bp paste-lobby-screen <id> [north|south|east|west] – plasser musikkavstemningen"), false);
