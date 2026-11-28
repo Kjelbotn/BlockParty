@@ -83,26 +83,26 @@ final class StageBoxController {
             for (Object spotlight : spotlights) {
                 BlockPos pos = (BlockPos) spotlight.getClass().getMethod("getBlockPos").invoke(spotlight);
                 if (!inside(pos, minX, maxX, minY, maxY, minZ, maxZ)) continue;
-                Object old = spotlight.getClass().getMethod("getSettings").invoke(spotlight);
-                Class<?> settingsClass = Class.forName(SETTINGS, false, loader);
-                Constructor<?> ctor = settingsClass.getConstructor(boolean.class, boolean.class, int.class,
-                        UUID.class, String.class, int.class, int.class, int.class, int.class,
-                        int.class, int.class, int.class, int.class);
-                int mode = winnerShow && winnerId != null ? 2 : activeMatch ? 1 : 0;
-                UUID targetId = winnerShow ? winnerId : null;
-                String targetName = winnerShow && winner != null ? winner.getGameProfile().getName() : "";
-                Object settings = ctor.newInstance(!"WAITING".equals(phase), false, mode, targetId,
-                        targetName,
-                        (int) old.getClass().getMethod("trackingRangeBlocks").invoke(old),
-                        (int) old.getClass().getMethod("rotationSpeedPercent").invoke(old),
-                        beatColor,
-                        winnerShow ? 100 : 85,
-                        (int) old.getClass().getMethod("beamSizePercent").invoke(old),
-                        (int) old.getClass().getMethod("beamRangeBlocks").invoke(old),
-                        (int) old.getClass().getMethod("homePanDegrees").invoke(old),
-                        (int) old.getClass().getMethod("homeTiltDegrees").invoke(old));
-                invoke(spotlight, "applySettings",
-                        new Class<?>[]{settingsClass, BlockPos.class, boolean.class}, settings, pos, true);
+                if (stateChanged || beatChanged) {
+                    Object old = spotlight.getClass().getMethod("getSettings").invoke(spotlight);
+                    Class<?> settingsClass = Class.forName(SETTINGS, false, loader);
+                    Constructor<?> ctor = settingsClass.getConstructor(boolean.class, boolean.class, int.class,
+                            UUID.class, String.class, int.class, int.class, int.class, int.class,
+                            int.class, int.class, int.class, int.class);
+                    int mode = winnerShow && winnerId != null ? 2 : activeMatch ? 1 : 0;
+                    UUID targetId = winnerShow ? winnerId : null;
+                    String targetName = winnerShow && winner != null ? winner.getGameProfile().getName() : "";
+                    Object settings = ctor.newInstance(!"WAITING".equals(phase), false, mode, targetId, targetName,
+                            (int) old.getClass().getMethod("trackingRangeBlocks").invoke(old),
+                            (int) old.getClass().getMethod("rotationSpeedPercent").invoke(old), beatColor,
+                            winnerShow ? 100 : 85,
+                            (int) old.getClass().getMethod("beamSizePercent").invoke(old),
+                            (int) old.getClass().getMethod("beamRangeBlocks").invoke(old),
+                            (int) old.getClass().getMethod("homePanDegrees").invoke(old),
+                            (int) old.getClass().getMethod("homeTiltDegrees").invoke(old));
+                    invoke(spotlight, "applySettings",
+                            new Class<?>[]{settingsClass, BlockPos.class, boolean.class}, settings, pos, true);
+                }
             }
 
             if (stateChanged || beatChanged) {
