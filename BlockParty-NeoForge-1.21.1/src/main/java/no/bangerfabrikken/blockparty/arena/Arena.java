@@ -362,6 +362,43 @@ public final class Arena {
         refreshDjScreen();
     }
     public void setLoadedLobbyScreen(BlockPos center, float yaw) { setLobbyScreen(center, yaw); }
+    public void clearTargetDisplay() {
+        if (level != null && displayCenter != null) {
+            AABB area = new AABB(displayCenter.getX() - 64, displayCenter.getY() - 16, displayCenter.getZ() - 12,
+                    displayCenter.getX() + 64, displayCenter.getY() + 16, displayCenter.getZ() + 16);
+            String tag = "bp_target_" + id;
+            for (Display.TextDisplay display : level.getEntitiesOfClass(Display.TextDisplay.class, area,
+                    entity -> entity.getTags().contains(tag) || entity.getTags().contains(tag + "_heading"))) display.discard();
+        }
+        displayCenter = null;
+        customDisplayPosition = false;
+    }
+
+    public void clearLobbyScreen() {
+        if (level != null && lobbyScreenCenter != null) {
+            AABB area = new AABB(lobbyScreenCenter.getX() - 28, lobbyScreenCenter.getY() - 12, lobbyScreenCenter.getZ() - 28,
+                    lobbyScreenCenter.getX() + 28, lobbyScreenCenter.getY() + 8, lobbyScreenCenter.getZ() + 28);
+            String tag = "bp_dj_" + id;
+            for (Display.TextDisplay display : level.getEntitiesOfClass(Display.TextDisplay.class, area,
+                    entity -> entity.getTags().contains(tag) || entity.getTags().stream().anyMatch(t -> t.startsWith(tag)))) display.discard();
+        }
+        lobbyScreenCenter = null;
+        manuallyConfigured = true;
+        lastXmasDjScreenSignature = null;
+    }
+
+    public void clearLeaderboard() {
+        if (level != null && leaderboardCenter != null) {
+            AABB area = new AABB(leaderboardCenter.getX() - 32, leaderboardCenter.getY() - 16, leaderboardCenter.getZ() - 32,
+                    leaderboardCenter.getX() + 32, leaderboardCenter.getY() + 16, leaderboardCenter.getZ() + 32);
+            String tag = "blockparty_lb_" + id;
+            for (Display.TextDisplay display : level.getEntitiesOfClass(Display.TextDisplay.class, area,
+                    entity -> entity.getTags().contains(tag))) display.discard();
+        }
+        leaderboardCenter = null;
+        manuallyConfigured = true;
+    }
+
     public BlockPos getLobbyScreenCenter() { return lobbyScreenCenter; }
     public float getLobbyScreenYaw() { return lobbyScreenYaw; }
     public Phase getPhase() { return phase; }
