@@ -108,6 +108,18 @@ public final class BlockPartyCommands {
                                 .then(Commands.argument("direction", StringArgumentType.word())
                                         .executes(context -> pasteArenaText(context.getSource(),
                                                 StringArgumentType.getString(context, "id"), StringArgumentType.getString(context, "direction"))))))
+                .then(Commands.literal("clear-arena-text")
+                        .requires(source -> source.hasPermission(2))
+                        .then(Commands.argument("id", StringArgumentType.word())
+                                .executes(context -> clearDisplay(context.getSource(), StringArgumentType.getString(context, "id"), "arena"))))
+                .then(Commands.literal("clear-lobby-screen")
+                        .requires(source -> source.hasPermission(2))
+                        .then(Commands.argument("id", StringArgumentType.word())
+                                .executes(context -> clearDisplay(context.getSource(), StringArgumentType.getString(context, "id"), "lobby"))))
+                .then(Commands.literal("clear-leaderboard")
+                        .requires(source -> source.hasPermission(2))
+                        .then(Commands.argument("id", StringArgumentType.word())
+                                .executes(context -> clearDisplay(context.getSource(), StringArgumentType.getString(context, "id"), "leaderboard"))))
                 .then(Commands.literal("join")
                         .then(Commands.argument("id", StringArgumentType.word())
                                 .executes(context -> join(context.getSource(), StringArgumentType.getString(context, "id")))))
@@ -500,6 +512,34 @@ public final class BlockPartyCommands {
         ArenaManager.get().save(source.getServer());
         source.sendSuccess(() -> Component.literal("Arenaens farge-/rundedisplay for '" + id
                 + "' er plassert her, vendt " + directionName(yaw) + ".")
+                .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), true);
+        return 1;
+    }
+
+    private static int clearDisplay(CommandSourceStack source, String id, String type) throws CommandSyntaxException {
+        Arena arena = getArena(source, id);
+        if (arena == null) return 0;
+        if (arena.getPlayerCount() > 0 || arena.isRunning()) {
+            source.sendFailure(Component.literal("Stopp arenaen og tøm lobbyen før du fjerner et display."));
+            return 0;
+        }
+        if (arena.getLevel() != source.getLevel()) {
+            source.sendFailure(Component.literal("Du må stå i samme dimensjon som arenaen."));
+            return 0;
+        }
+        switch (type) {
+            case "arena" -> arena.clearTargetDisplay();
+            case "lobby" -> arena.clearLobbyScreen();
+            case "leaderboard" -> arena.clearLeaderboard();
+            default -> { return 0; }
+        }
+        ArenaManager.get().save(source.getServer());
+        String label = switch (type) {
+            case "arena" -> "Arena-tekst";
+            case "lobby" -> "Lobby-skjerm";
+            default -> "Leaderboard";
+        };
+        source.sendSuccess(() -> Component.literal(label + " for '" + id + "' er fjernet, og plasseringen er nullstilt.")
                 .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), true);
         return 1;
     }
