@@ -180,6 +180,7 @@ public final class Arena {
     private float lobbyYaw;
     private float lobbyPitch;
     private boolean lobbySet;
+    private boolean manuallyConfigured;
     private boolean visualUpgradeApplied;
     private long teleportSunsetStartTime = Long.MIN_VALUE;
     private long teleportSunsetEndTime = Long.MIN_VALUE;
@@ -309,6 +310,9 @@ public final class Arena {
         this.id = id;
         this.level = level;
     }
+
+    public void setManuallyConfigured(boolean value) { this.manuallyConfigured = value; }
+    public boolean isManuallyConfigured() { return manuallyConfigured; }
 
     public String getId() { return id; }
     public ServerLevel getLevel() { return level; }
@@ -1102,6 +1106,7 @@ public final class Arena {
 
     private void refreshDjScreen() {
         if (level == null || !lobbySet) return;
+        if (manuallyConfigured && lobbyScreenCenter == null) return;
         String tag = "bp_dj_" + id;
         boolean xmasScreen = "xmas".equals(id);
         if (xmasScreen) {
@@ -2832,7 +2837,7 @@ public final class Arena {
     }
 
     private void tickLobbyDanceFloor() {
-        if (level == null || !lobbySet || "xmas".equals(id) || (phase != Phase.WAITING && phase != Phase.COUNTDOWN)) return;
+        if (level == null || !lobbySet || manuallyConfigured || "xmas".equals(id) || (phase != Phase.WAITING && phase != Phase.COUNTDOWN)) return;
         int frame = (scoreboardTick / 20) % 6;
         if (frame == lastDancePattern) return;
         lastDancePattern = frame;
@@ -5263,6 +5268,7 @@ public final class Arena {
     /** Refreshes the lobby-only leaderboard. Its text is hidden while players are in the arena. */
     private void refreshLobbyLeaderboard() {
         if (level == null || !lobbySet) return;
+        if (manuallyConfigured && leaderboardCenter == null) return;
         // Xmas uses its left black wall exclusively for the music-voting display.
         // Remove legacy leaderboard/command holograms there and never recreate them.
         if ("xmas".equals(id)) {
