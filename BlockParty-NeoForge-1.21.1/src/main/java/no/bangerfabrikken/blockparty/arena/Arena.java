@@ -1325,9 +1325,10 @@ public final class Arena {
                     BlockPos pos = new BlockPos(x, y, z);
                     BlockState state = level.getBlockState(pos);
                     if (!"xmas".equals(id) && isArenaColorAccent(state)
-                            && !isInsideMainArenaScreenPanel(pos)) {
-                        // Capture the complete coloured trim around the stadium, but never
-                        // the permanent black target screen on the north wall.
+                            && !isInsideMainArenaScreenPanel(pos)
+                            && !isInsideConfiguredColorRing(pos)) {
+                        // Capture the standard stadium accents, but leave the custom upper
+                        // indicator ring to its dedicated white-concrete-only selection below.
                         if (x >= minX - 20 && x <= maxX + 20
                                 && z >= minZ - 20 && z <= maxZ + 20) {
                             originalArenaAccentSnapshot.put(pos.immutable(), state);
@@ -1343,20 +1344,20 @@ public final class Arena {
         if (colorRingPos1 != null && colorRingPos2 != null) {
             int ringMinX = Math.min(colorRingPos1.getX(), colorRingPos2.getX());
             int ringMaxX = Math.max(colorRingPos1.getX(), colorRingPos2.getX());
-            int ringMinY = Math.min(colorRingPos1.getY(), colorRingPos2.getY());
+            int ringY = colorRingPos1.getY();
             int ringMaxY = Math.max(colorRingPos1.getY(), colorRingPos2.getY());
             int ringMinZ = Math.min(colorRingPos1.getZ(), colorRingPos2.getZ());
             int ringMaxZ = Math.max(colorRingPos1.getZ(), colorRingPos2.getZ());
             long ringVolume = (long) (ringMaxX - ringMinX + 1) * (ringMaxY - ringMinY + 1) * (ringMaxZ - ringMinZ + 1);
+            // The indicator is a single horizontal layer. Never scan blocks above or
+            // below it, even if the two saved corners accidentally have different Y.
             if (ringVolume <= 100_000L) {
                 for (int x = ringMinX; x <= ringMaxX; x++) {
-                    for (int y = ringMinY; y <= ringMaxY; y++) {
-                        for (int z = ringMinZ; z <= ringMaxZ; z++) {
-                            BlockPos ringBlock = new BlockPos(x, y, z);
-                            BlockState ringState = level.getBlockState(ringBlock);
-                            if (ringState.is(Blocks.WHITE_CONCRETE)) {
-                                originalArenaAccentSnapshot.put(ringBlock.immutable(), ringState);
-                            }
+                    for (int z = ringMinZ; z <= ringMaxZ; z++) {
+                        BlockPos ringBlock = new BlockPos(x, ringY, z);
+                        BlockState ringState = level.getBlockState(ringBlock);
+                        if (ringState.is(Blocks.WHITE_CONCRETE)) {
+                            originalArenaAccentSnapshot.put(ringBlock.immutable(), ringState);
                         }
                     }
                 }
@@ -1400,6 +1401,17 @@ public final class Arena {
                 }
             }
         }
+    }
+
+    /** True when a position belongs to the configured indicator ring cuboid. */
+    private boolean isInsideConfiguredColorRing(BlockPos pos) {
+        if (colorRingPos1 == null || colorRingPos2 == null) return false;
+        return pos.getX() >= Math.min(colorRingPos1.getX(), colorRingPos2.getX())
+                && pos.getX() <= Math.max(colorRingPos1.getX(), colorRingPos2.getX())
+                && pos.getY() >= Math.min(colorRingPos1.getY(), colorRingPos2.getY())
+                && pos.getY() <= Math.max(colorRingPos1.getY(), colorRingPos2.getY())
+                && pos.getZ() >= Math.min(colorRingPos1.getZ(), colorRingPos2.getZ())
+                && pos.getZ() <= Math.max(colorRingPos1.getZ(), colorRingPos2.getZ());
     }
 
     private static boolean isArenaColorAccent(BlockState state) {
