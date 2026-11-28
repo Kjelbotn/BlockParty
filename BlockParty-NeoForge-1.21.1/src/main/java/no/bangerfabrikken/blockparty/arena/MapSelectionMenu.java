@@ -49,7 +49,7 @@ public final class MapSelectionMenu extends ChestMenu {
         if (!(player instanceof ServerPlayer serverPlayer) || !serverPlayer.getUUID().equals(viewer.getUUID())) return;
         if (clickType != ClickType.PICKUP || button != 0) return;
         if (slotId == 2) {
-            selectMap(serverPlayer, "main");
+            selectMap(serverPlayer, "new");
         } else if (slotId == 6) {
             selectMap(serverPlayer, "xmas");
         }
