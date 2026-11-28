@@ -8,6 +8,8 @@ import no.bangerfabrikken.blockparty.BlockPartyMod;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.UUID;
 
 /**
@@ -20,8 +22,9 @@ final class StageBoxController {
     private static final String SETTINGS = "com.example.stagebox.spotlight.TrackingSpotlightSettings";
 
     private static boolean warnedMissing;
-    private static String lastState = "";
-    private static long lastBeat = Long.MIN_VALUE;
+    private static final Map<String, LightingState> ARENA_STATES = new HashMap<>();
+
+    private record LightingState(String phase, long beat) { }
 
     private StageBoxController() { }
 
@@ -53,6 +56,9 @@ final class StageBoxController {
                 maxZ = Math.max(regionA.getZ(), regionB.getZ());
             }
 
+            String arenaKey = level.dimension().location() + ":"
+                    + minX + "," + minY + "," + minZ + ":" + maxX + "," + maxY + "," + maxZ;
+            LightingState previousState = ARENA_STATES.get(arenaKey);
             boolean countdown = "COUNTDOWN".equals(phase) || "TELEPORT_COUNTDOWN".equals(phase);
             boolean winnerShow = "FINISHING".equals(phase);
             boolean activeMatch = !"WAITING".equals(phase) && !countdown && !winnerShow;
@@ -61,8 +67,8 @@ final class StageBoxController {
             int beatColor = ((gameTick / Math.max(1, 1200 / Math.max(1, bpm))) & 1L) == 0
                     ? baseColor : (winnerShow ? 0xFF38C8 : countdown ? 0xFFFFFF : 0x22F0A8);
             long beat = bpm > 0 ? gameTick / Math.max(1, 1200 / bpm) : -1;
-            boolean beatChanged = beat != lastBeat;
-            boolean stateChanged = !phase.equals(lastState);
+            boolean beatChanged = previousState == null || beat != previousState.beat();
+            boolean stateChanged = previousState == null || !phase.equals(previousState.phase());
 
             for (Object light : lights) {
                 BlockPos pos = (BlockPos) light.getClass().getMethod("getBlockPos").invoke(light);
@@ -71,7 +77,6 @@ final class StageBoxController {
                     invoke(light, "setSyncWithSpeaker", new Class<?>[]{boolean.class, BlockPos.class, boolean.class},
                             false, pos, true);
                     invoke(light, "applyPowerCommand", new Class<?>[]{boolean.class, BlockPos.class}, true, pos);
-                    invoke(light, "setManualActive", new Class<?>[]{boolean.class, BlockPos.class}, true, pos);
                     invoke(light, "setColorRgb", new Class<?>[]{int.class, BlockPos.class}, beatColor, pos);
                     invoke(light, "setBrightnessPercent", new Class<?>[]{int.class, BlockPos.class},
                             winnerShow ? 100 : countdown ? 90 : 78, pos);
@@ -106,8 +111,7 @@ final class StageBoxController {
             }
 
             if (stateChanged || beatChanged) {
-                lastState = phase;
-                lastBeat = beat;
+                ARENA_STATES.put(arenaKey, new LightingState(phase, beat));
             }
             warnedMissing = false;
         } catch (ClassNotFoundException missing) {
