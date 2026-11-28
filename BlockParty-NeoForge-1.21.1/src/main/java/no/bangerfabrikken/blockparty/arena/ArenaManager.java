@@ -53,8 +53,11 @@ public final class ArenaManager {
         if (arenas.containsKey(normalized)) {
             throw new IllegalArgumentException("En arena med dette navnet finnes allerede.");
         }
+        // Registration must be metadata-only. Do not treat the creator's current
+        // position as the lobby: setLobby() immediately renders the default lobby
+        // displays, and the lobby tick paints its dance floor around that position.
+        // The builder configures the real spawn later with /bp setlobby <id>.
         Arena arena = new Arena(normalized, creator.serverLevel());
-        arena.setLobby(creator);
         arenas.put(normalized, arena);
         return arena;
     }
