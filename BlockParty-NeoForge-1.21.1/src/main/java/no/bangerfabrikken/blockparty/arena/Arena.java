@@ -987,7 +987,9 @@ public final class Arena {
 
     /** Applies the non-destructive visual upgrade once when an existing arena is visited. */
     public void applyVisualUpgrade() {
-        if (visualUpgradeApplied || !isConfigured()) return;
+        // Manually configured arenas must never receive generated legacy arena structures.
+        // Joining /bp or starting a match must not paste/refresh the default build over a custom map.
+        if (manuallyConfigured || visualUpgradeApplied || !isConfigured()) return;
         if ("xmas".equals(id)) { visualUpgradeApplied = true; return; }
         if (ArenaGenerator.refreshVisuals(level, pos1, pos2, lobbyX, lobbyY, lobbyZ)) {
             visualUpgradeApplied = true;
