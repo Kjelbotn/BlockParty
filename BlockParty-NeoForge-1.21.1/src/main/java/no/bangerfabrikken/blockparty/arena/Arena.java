@@ -2262,6 +2262,9 @@ public final class Arena {
     public void ensureLobbyItems(ServerPlayer player) {
         if (!lobbySet || level == null || player.serverLevel() != level) return;
         if (phase != Phase.WAITING && phase != Phase.COUNTDOWN) return;
+        // Operators are allowed to edit the arena. Do not force them into Adventure
+        // mode or overwrite their building inventory with the lobby control hotbar.
+        if (player.hasPermissions(2)) return;
         UUID uuid = player.getUUID();
         if (!returnLocations.containsKey(uuid)) return;
 
