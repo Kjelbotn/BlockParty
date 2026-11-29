@@ -1,3 +1,9 @@
+# BlockParty 1.5.36
+
+- Added per-track StageBox lighting direction for all 23 tracks in the main playlist, using measured audio-energy envelopes from the bundled OGG files.
+- Added six stable song-specific colour and movement identities, with smooth energy interpolation driving fixture brightness, movement speed, colour changes and Spark Fountain intensity.
+- Kept BPM/beat-offset synchronization and the elapsed music playback clock as the timing source. The energy profiles describe dynamics, not verified verse/chorus boundaries; manual section markers can be added after listening reviews.
+
 # BlockParty 1.4.25
 
 - Fixed song-vote attempt counters persisting between matches. All players receive a fresh three-selection allowance at match start and counters are cleared again when the match ends.
