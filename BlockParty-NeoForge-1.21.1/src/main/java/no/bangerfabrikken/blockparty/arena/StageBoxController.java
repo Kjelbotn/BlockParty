@@ -7,14 +7,14 @@ import no.bangerfabrikken.blockparty.BlockPartyMod;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.HashMap;
 import java.util.UUID;
 
 /**
- * Optional StageBox bridge. Reflection is intentional: BlockParty remains loadable
- * when StageBox is not installed, and no StageBox classes leak into our signatures.
+ * Optional StageBox bridge. Reflection keeps StageBox optional at runtime.
+ * BlockParty owns the show timing and colour; StageBox audio/speaker sync is never used.
  */
 final class StageBoxController {
     private static final String LIGHT = "com.example.stagebox.block.entity.StageLightBlockEntity";
@@ -22,23 +22,21 @@ final class StageBoxController {
     private static final String SETTINGS = "com.example.stagebox.spotlight.TrackingSpotlightSettings";
 
     private static boolean warnedMissing;
-    private static final Map<String, LightingState> ARENA_STATES = new HashMap<>();
-
-    private record LightingState(String phase, long beat) { }
+    private static boolean warnedLights;
+    private static boolean warnedSpotlights;
+    private static final Map<String, Integer> LAST_BRIGHTNESS = new HashMap<>();
+    private static final Map<String, Integer> LAST_COLOR = new HashMap<>();
 
     private StageBoxController() { }
 
     static void tick(ServerLevel level, BlockPos floorA, BlockPos floorB,
                      BlockPos regionA, BlockPos regionB, String phase,
-                     int bpm, UUID winnerId, ServerPlayer winner, long gameTick) {
+                     int bpm, int targetRgb, UUID winnerId, ServerPlayer winner, long gameTick) {
         if (level == null || floorA == null || floorB == null) return;
         try {
             ClassLoader loader = StageBoxController.class.getClassLoader();
             Class<?> lightClass = Class.forName(LIGHT, false, loader);
-            Class<?> spotlightClass = Class.forName(SPOTLIGHT, false, loader);
             List<?> lights = (List<?>) lightClass.getMethod("getLoadedLights",
-                    net.minecraft.world.level.Level.class).invoke(null, level);
-            List<?> spotlights = (List<?>) spotlightClass.getMethod("getLoadedSpotlights",
                     net.minecraft.world.level.Level.class).invoke(null, level);
 
             int minX = Math.min(floorA.getX(), floorB.getX()) - 12;
@@ -56,80 +54,126 @@ final class StageBoxController {
                 maxZ = Math.max(regionA.getZ(), regionB.getZ());
             }
 
-            String arenaKey = level.dimension().location() + ":"
-                    + minX + "," + minY + "," + minZ + ":" + maxX + "," + maxY + "," + maxZ;
-            LightingState previousState = ARENA_STATES.get(arenaKey);
-            boolean countdown = "COUNTDOWN".equals(phase) || "TELEPORT_COUNTDOWN".equals(phase);
-            boolean winnerShow = "FINISHING".equals(phase);
-            boolean activeMatch = !"WAITING".equals(phase) && !countdown && !winnerShow;
-            int baseColor = winnerShow ? 0xFFFF35 : countdown ? 0x16D9FF
-                    : activeMatch ? 0x18B9E8 : 0x00D9C7;
-            int beatColor = ((gameTick / Math.max(1, 1200 / Math.max(1, bpm))) & 1L) == 0
-                    ? baseColor : (winnerShow ? 0xFF38C8 : countdown ? 0xFFFFFF : 0x22F0A8);
-            long beat = bpm > 0 ? gameTick / Math.max(1, 1200 / bpm) : -1;
-            boolean beatChanged = previousState == null || beat != previousState.beat();
-            boolean stateChanged = previousState == null || !phase.equals(previousState.phase());
+            boolean lobby = "WAITING".equals(phase);
+            boolean floorGone = "FALL".equals(phase) || "WAITING_FOR_COLOR".equals(phase);
+            boolean showActive = !lobby && !floorGone;
+            int wantedColor = targetRgb >= 0 ? targetRgb & 0xFFFFFF : 0x16D9FF;
+            if ("COUNTDOWN".equals(phase) || "TELEPORT_COUNTDOWN".equals(phase)) wantedColor = 0x16D9FF;
+            if ("FINISHING".equals(phase)) wantedColor = 0xFFD84A;
 
             for (Object light : lights) {
                 BlockPos pos = (BlockPos) light.getClass().getMethod("getBlockPos").invoke(light);
                 if (!inside(pos, minX, maxX, minY, maxY, minZ, maxZ)) continue;
-                if ("WAITING".equals(phase)) {
-                    // Lobby is deliberately dark. Keep lights off even if one is newly placed.
-                    invoke(light, "applyPowerCommand", new Class<?>[]{boolean.class, BlockPos.class}, false, pos);
+                String key = level.dimension().location() + ":" + pos.asLong();
+
+                // Never allow StageBox's own speaker/audio synchronization to drive BlockParty lights.
+                invoke(light, "setSyncWithSpeaker",
+                        new Class<?>[]{boolean.class, BlockPos.class, boolean.class}, false, pos, true);
+
+                if (!showActive) {
+                    int old = LAST_BRIGHTNESS.getOrDefault(key, 0);
+                    int next = Math.max(0, old - 12); // gentle blackout over a few controller ticks
+                    invoke(light, "applyPowerCommand", new Class<?>[]{boolean.class, BlockPos.class},
+                            next > 0, pos);
+                    if (next > 0) invoke(light, "setBrightnessPercent",
+                            new Class<?>[]{int.class, BlockPos.class}, next, pos);
+                    LAST_BRIGHTNESS.put(key, next);
                     continue;
                 }
-                if (stateChanged || beatChanged) {
-                    invoke(light, "setSyncWithSpeaker", new Class<?>[]{boolean.class, BlockPos.class, boolean.class},
-                            false, pos, true);
-                    invoke(light, "applyPowerCommand", new Class<?>[]{boolean.class, BlockPos.class}, true, pos);
-                    invoke(light, "setColorRgb", new Class<?>[]{int.class, BlockPos.class}, beatColor, pos);
-                    invoke(light, "setBrightnessPercent", new Class<?>[]{int.class, BlockPos.class},
-                            winnerShow ? 100 : countdown ? 90 : 78, pos);
-                    invoke(light, "setSpeedPercent", new Class<?>[]{int.class, BlockPos.class},
-                            winnerShow ? 180 : countdown ? 125 : 100, pos);
-                }
-            }
 
-            for (Object spotlight : spotlights) {
-                BlockPos pos = (BlockPos) spotlight.getClass().getMethod("getBlockPos").invoke(spotlight);
-                if (!inside(pos, minX, maxX, minY, maxY, minZ, maxZ)) continue;
-                if (stateChanged || beatChanged) {
-                    Object old = spotlight.getClass().getMethod("getSettings").invoke(spotlight);
-                    Class<?> settingsClass = Class.forName(SETTINGS, false, loader);
-                    Constructor<?> ctor = settingsClass.getConstructor(boolean.class, boolean.class, int.class,
-                            UUID.class, String.class, int.class, int.class, int.class, int.class,
-                            int.class, int.class, int.class, int.class);
-                    int mode = winnerShow && winnerId != null ? 2 : activeMatch ? 1 : 0;
-                    UUID targetId = winnerShow ? winnerId : null;
-                    String targetName = winnerShow && winner != null ? winner.getGameProfile().getName() : "";
-                    Object settings = ctor.newInstance(!"WAITING".equals(phase), false, mode, targetId, targetName,
-                            (int) old.getClass().getMethod("trackingRangeBlocks").invoke(old),
-                            (int) old.getClass().getMethod("rotationSpeedPercent").invoke(old), beatColor,
-                            winnerShow ? 100 : 85,
-                            (int) old.getClass().getMethod("beamSizePercent").invoke(old),
-                            (int) old.getClass().getMethod("beamRangeBlocks").invoke(old),
-                            (int) old.getClass().getMethod("homePanDegrees").invoke(old),
-                            (int) old.getClass().getMethod("homeTiltDegrees").invoke(old));
-                    invoke(spotlight, "applySettings",
-                            new Class<?>[]{settingsClass, BlockPos.class, boolean.class}, settings, pos, true);
-                }
-            }
+                invoke(light, "applyPowerCommand", new Class<?>[]{boolean.class, BlockPos.class}, true, pos);
 
-            if (stateChanged || beatChanged) {
-                ARENA_STATES.put(arenaKey, new LightingState(phase, beat));
+                // Stable position-derived offsets give every fixture its own movement and pulse timing.
+                int seed = Math.floorMod(pos.hashCode(), 10_000);
+                double phaseOffset = (seed % 1000) / 1000.0 * Math.PI * 2.0;
+                double slowCycle = gameTick / (100.0 + (seed % 65));
+                double breath = 0.5 + 0.5 * Math.sin(slowCycle + phaseOffset);
+                double beatSeconds = bpm > 0 ? 1200.0 / bpm : 30.0;
+                double beatPhase = (gameTick / beatSeconds) * Math.PI * 2.0 + phaseOffset * 0.35;
+                // A restrained pulse on the beat, layered over a slower independent breathing fade.
+                double beatPulse = 0.5 + 0.5 * Math.sin(beatPhase);
+                int brightness = (int) Math.round(24 + breath * 20 + beatPulse * 9);
+                brightness = Math.max(18, Math.min(55, brightness));
+
+                int previousBrightness = LAST_BRIGHTNESS.getOrDefault(key, 18);
+                int smoothedBrightness = previousBrightness + Math.max(-6, Math.min(6, brightness - previousBrightness));
+                LAST_BRIGHTNESS.put(key, smoothedBrightness);
+                invoke(light, "setBrightnessPercent",
+                        new Class<?>[]{int.class, BlockPos.class}, smoothedBrightness, pos);
+
+                int previousColor = LAST_COLOR.getOrDefault(key, wantedColor);
+                int blendedColor = blendColor(previousColor, wantedColor, 0.28);
+                LAST_COLOR.put(key, blendedColor);
+                invoke(light, "setColorRgb", new Class<?>[]{int.class, BlockPos.class}, blendedColor, pos);
+
+                // Each fixture gets a slightly different, deliberately slow movement rate.
+                int speed = 28 + (seed % 5) * 5; // 28–48%, instead of the previous fast scanner motion
+                invoke(light, "setSpeedPercent", new Class<?>[]{int.class, BlockPos.class}, speed, pos);
+                invoke(light, "setBeamSizePercent", new Class<?>[]{int.class, BlockPos.class},
+                        28 + (seed % 4) * 5, pos);
+                invoke(light, "setBeamRangeBlocks", new Class<?>[]{int.class, BlockPos.class},
+                        18 + (seed % 5) * 2, pos);
             }
             warnedMissing = false;
+            warnedLights = false;
         } catch (ClassNotFoundException missing) {
             if (!warnedMissing) {
                 BlockPartyMod.LOGGER.info("StageBox not detected; BlockParty stage lighting remains disabled.");
                 warnedMissing = true;
             }
         } catch (Throwable error) {
-            if (!warnedMissing) {
-                BlockPartyMod.LOGGER.warn("StageBox integration encountered an error; BlockParty will continue without stage control.", error);
-                warnedMissing = true;
+            if (!warnedLights) {
+                BlockPartyMod.LOGGER.warn("StageBox stage-light control failed; BlockParty will continue.", error);
+                warnedLights = true;
             }
         }
+
+        // Tracking spotlights are deliberately isolated: a spotlight settings issue must never
+        // disable the ordinary Stage Lights above.
+        try {
+            if (winnerId == null || winner == null || !"FINISHING".equals(phase)) return;
+            ClassLoader loader = StageBoxController.class.getClassLoader();
+            Class<?> spotlightClass = Class.forName(SPOTLIGHT, false, loader);
+            List<?> spotlights = (List<?>) spotlightClass.getMethod("getLoadedSpotlights",
+                    net.minecraft.world.level.Level.class).invoke(null, level);
+            for (Object spotlight : spotlights) {
+                BlockPos pos = (BlockPos) spotlight.getClass().getMethod("getBlockPos").invoke(spotlight);
+                if (!inside(pos, Math.min(floorA.getX(), floorB.getX()) - 12,
+                        Math.max(floorA.getX(), floorB.getX()) + 12,
+                        Math.min(floorA.getY(), floorB.getY()) - 10,
+                        Math.max(floorA.getY(), floorB.getY()) + 40,
+                        Math.min(floorA.getZ(), floorB.getZ()) - 12,
+                        Math.max(floorA.getZ(), floorB.getZ()) + 12)) continue;
+                Object old = spotlight.getClass().getMethod("getSettings").invoke(spotlight);
+                Class<?> settingsClass = Class.forName(SETTINGS, false, loader);
+                Constructor<?> ctor = settingsClass.getConstructor(boolean.class, boolean.class, int.class,
+                        UUID.class, String.class, int.class, int.class, int.class, int.class,
+                        int.class, int.class, int.class, int.class);
+                Object settings = ctor.newInstance(true, false, 2, winnerId,
+                        winner.getGameProfile().getName(),
+                        old.getClass().getMethod("trackingRangeBlocks").invoke(old),
+                        35, 0xFFD84A, 65,
+                        old.getClass().getMethod("beamSizePercent").invoke(old),
+                        old.getClass().getMethod("beamRangeBlocks").invoke(old),
+                        old.getClass().getMethod("homePanDegrees").invoke(old),
+                        old.getClass().getMethod("homeTiltDegrees").invoke(old));
+                invoke(spotlight, "applySettings",
+                        new Class<?>[]{settingsClass, BlockPos.class, boolean.class}, settings, pos, true);
+            }
+            warnedSpotlights = false;
+        } catch (Throwable error) {
+            if (!warnedSpotlights) {
+                BlockPartyMod.LOGGER.warn("StageBox tracking spotlight could not be updated; regular lights are unaffected.", error);
+                warnedSpotlights = true;
+            }
+        }
+    }
+
+    private static int blendColor(int from, int to, double amount) {
+        int r = (int) Math.round(((from >> 16) & 255) * (1.0 - amount) + ((to >> 16) & 255) * amount);
+        int g = (int) Math.round(((from >> 8) & 255) * (1.0 - amount) + ((to >> 8) & 255) * amount);
+        int b = (int) Math.round((from & 255) * (1.0 - amount) + (to & 255) * amount);
+        return (r << 16) | (g << 8) | b;
     }
 
     private static boolean inside(BlockPos pos, int minX, int maxX, int minY, int maxY, int minZ, int maxZ) {
