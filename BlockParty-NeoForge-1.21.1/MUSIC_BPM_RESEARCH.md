@@ -1,77 +1,56 @@
-# BlockParty music BPM research
+# BlockParty main-arena BPM and beat-phase analysis
 
-This document records the BPM values bundled with the main and Xmas playlists.
+This file documents the 23 tracks that play in the main BlockParty arena, where StageBox lighting is installed. The Xmas playlist is intentionally outside this lighting analysis because the Xmas arena has no StageBox fixtures.
 
-## Method
+## Analysis source and method
 
-- Analysed the exact OGG files shipped in the BlockParty build, after the workflow's tempo-preserving loudness normalization.
-- Used onset-strength autocorrelation over multiple sections of each recording, not just the first few seconds.
-- Rounded the selected musical pulse to the nearest whole BPM for the playlist metadata.
-- Cross-checked commercially released recordings against public tempo references where an exact artist/recording match was available.
-- For half-time/double-time or triple-subdivision ambiguity, selected the pulse that best matches the musical beat of the bundled recording. These values describe the musical pulse, not every possible subdivision.
-- Tracks with tempo changes, spoken intros, waltz feel, or ambiguous subdivisions should be treated as approximate; the bundled audio remains the source of truth.
+- Analysed the exact OGG assets extracted from the successful BlockParty 1.5.32 build artifact. These are the normalized files that ship in the mod, not unrelated streaming versions.
+- Decoded the audio to mono for analysis and calculated spectral-flux onset strength.
+- Used onset-envelope autocorrelation over each complete recording, then repeated the analysis over the opening, middle, and closing sections (up to 30 seconds per section).
+- Chose a whole-number working BPM from the strongest consistent pulse. Half-time/double-time alternatives are noted where the onset pattern supports more than one musical interpretation.
+- Estimated each track's initial beat-grid phase from the onset envelope. `beatOffsetMs` is the estimated time from the start of the OGG to the first beat-grid pulse; it is rounded to 10 ms in the manifest and converted to Minecraft ticks at runtime.
+- These are signal-analysis estimates, not a claim of perfect human-verified tempo transcription. Songs with changing tempo, sparse intros, swing, or half/double-time ambiguity need listening confirmation against the in-game light output.
 
 ## Main playlist
 
-| Track | BPM | Basis |
-|---|---:|---|
-| BlockParty — Bangerfabrikken | 131 | Bundled OGG analysis |
-| Odin er en alkis - Moon Edition — Bangerfabrikken | 138 | Bundled OGG analysis |
-| Stille Anders [Indiepop] — Bangerfabrikken | 125 | Bundled OGG analysis |
-| Hjulene på bussen (til Olli) — Bangerfabrikken | 146 | Bundled OGG analysis |
-| Odin er en terrorist — Bangerfabrikken | 154 | Bundled OGG analysis |
-| 2014 Launchpad Mix — Exige | 126 | Bundled OGG analysis |
-| Hau Hau Hau — Bangerfabrikken | 94 | Bundled OGG analysis |
-| Fest hos Toby — Bangerfabrikken | 94 | Bundled OGG analysis; half-time pulse selected |
-| Konfliktpartiet — Bangerfabrikken | 142 | Bundled OGG analysis |
-| HMS er best! — Bangerfabrikken | 131 | Bundled OGG analysis |
-| Damer, Objekter — StianNorway | 85 | Bundled OGG analysis; variable sections |
-| Vi må ikke si et ord — StianNorway | 119 | Bundled OGG analysis |
-| Plastisk Kirurgi — Luxus Leverpostei | 136 | Audio analysis; public reference also reports about 136 |
-| Pinkys Sang — Kaptein Sabeltann | 115 | Public tempo reference, cross-checked against bundled OGG |
-| §95 — Luxus Leverpostei | 140 | Bundled OGG analysis |
-| Sur Mus — Luxus Leverpostei | 79 | Bundled OGG analysis; half-time pulse selected |
-| Little Girls [PedoBear] — Oingo Boingo | 172 | Bundled OGG analysis |
-| Inni Hodet Ditt — BareTruls | 109 | Bundled OGG analysis |
-| Odin er en alkis [Dubstep] — Bangerfabrikken | 140 | Bundled OGG analysis |
-| 99 Luftballons — Nena | 97 | Public tempo reference, cross-checked against bundled OGG |
-| Det Går Likar No — D.D.E. | 129 | Bundled OGG analysis |
-| Dåseduft i luften — Kjell "Kjellen" Bigset | 78 | Bundled OGG analysis; waltz/half-time pulse selected |
-| Pink Cloud (feat. Max Collins) — Pegboard Nerds | 164 | Bundled OGG analysis |
+| Track ID | Working BPM | Beat offset | Notes |
+|---|---:|---:|---|
+| `bangerfabrikken` | 129 | 380 ms | Strong, consistent ~129 BPM pulse |
+| `odin_moon` | 136 | 260 ms | 68 BPM half-time alternative; 136 selected |
+| `stille_anders` | 123 | 480 ms | Sections vary around 123–129; 123 is full-track estimate |
+| `hjulene_pa_bussen_olli` | 144 | 360 ms | ~144 BPM; 72 BPM half-time alternative |
+| `odin_terrorist` | 152 | 60 ms | ~152 BPM; 78 BPM half-time alternative |
+| `exige_2014_launchpad_mix` | 129 | 280 ms | Consistent ~129 BPM autocorrelation |
+| `hau_hau_hau` | 92 | 380 ms | 92 BPM pulse; 185 BPM double-time alternative |
+| `fest_hos_toby` | 96 | 50 ms | ~96 BPM; section estimates vary slightly |
+| `konfliktpartiet` | 144 | 150 ms | Strong ~144 BPM pulse |
+| `hms_er_best` | 129 | 390 ms | Strong ~129 BPM pulse |
+| `stianorway_damer_objekter` | 65 | 710 ms | ~65 BPM dominates; ~129 BPM double-time alternative |
+| `stianorway_vi_maa_ikke_si_et_ord` | 118 | 170 ms | ~118 BPM in middle/closing sections |
+| `luxus_leverpostei_plastisk_kirurgi` | 136 | 150 ms | ~136 BPM; 68 BPM half-time alternative |
+| `kaptein_sabeltann_pinkys_sang` | 118 | 150 ms | ~118 BPM in the bundled recording |
+| `luxus_leverpostei_195` | 144 | 40 ms | ~144 BPM; 70 BPM half-time alternative |
+| `luxus_leverpostei_sur_mus` | 78 | 150 ms | ~78 BPM; 162 BPM double-time alternative |
+| `oingo_boingo_little_girls_pedobear` | 172 | 220 ms | Strong ~172 BPM pulse; 86 BPM half-time alternative |
+| `inni_hodet_ditt` | 108 | 80 ms | ~108 BPM |
+| `odin_alkis_dubstep` | 144 | 150 ms | ~144 BPM; 70 BPM half-time alternative |
+| `nena_99_luftballons` | 96 | 220 ms | ~96 BPM in most sections; later section differs |
+| `det_gar_likar_no` | 129 | 260 ms | Strong ~129 BPM; 65 BPM half-time alternative |
+| `daseduft_i_luften` | 78 | 510 ms | ~78 BPM; later section has additional subdivisions |
+| `pink_cloud` | 83 | 390 ms | ~83 BPM half-time pulse; ~162 BPM double-time alternative |
 
-## Xmas playlist
+## Runtime synchronization
 
-| Track | BPM | Basis |
-|---|---:|---|
-| It's the Most Wonderful Time of the Year — Andy Williams | 68 | Bundled OGG analysis; waltz pulse selected from triplet subdivision |
-| All I Want For Christmas Is You — Mariah Carey | 150 | Public tempo reference, cross-checked against bundled OGG |
-| Nissen Må Skjerpe Seg — PrebzOgDennis ft. Vidar Villa | 85 | Bundled OGG analysis; half-time pulse selected |
-| La Det Snø — PrebzOgDennis | 85 | Bundled OGG analysis; half-time pulse selected |
-| Last Christmas — Wham! | 108 | Public tempo reference, cross-checked against bundled OGG |
-| Jingle Bell Rock — Bobby Helms | 120 | Public tempo reference, cross-checked against bundled OGG |
-| Spikk a Bitte Little — Travellin' Strawberries | 142 | Bundled OGG analysis |
-| Spikke Sage Lime Banke — Per Asplin | 91 | Bundled OGG analysis; half-time pulse selected |
-| Odin er en alkis (jul) — Bangerfabrikken | 144 | Bundled OGG analysis |
-| En stjerne skinner i natt — Oslo Gospelkor | 76 | Public tempo reference, cross-checked against bundled OGG |
-| The Støvel Dance — Travellin' Strawberries | 125 | Bundled OGG analysis |
-| Deilig er jorden — Sølvguttene | 83 | Public tempo reference, cross-checked against bundled OGG |
-| Svingensongen — Jul i Svingen | 140 | Bundled OGG analysis; half-time alternative also detected |
-| Mamsen og Lillegutt — Jul i Blåfjell | 125 | Bundled OGG analysis |
-| Den lure nissen — Jul i Svingen | 106 | Bundled OGG analysis |
-| Julekveldsvisa — D.D.E. | 89 | Bundled OGG analysis |
-| Rockin' Around The Christmas Tree — Brenda Lee | 142 | Public tempo reference, cross-checked against bundled OGG |
+- The main playlist stores both `bpm` and `beatOffsetMs`.
+- `MusicTrackManager` converts the phase offset to 50 ms server ticks.
+- StageBox uses the selected track's elapsed playback clock, subtracts the track-specific beat offset, and retains fractional ticks-per-beat (`1200 / BPM`) rather than rounding the beat length.
+- Fixtures use different subdivisions (every beat, every second beat, every fourth beat, and offbeat accents), but all subdivisions derive from the same track clock.
+- StageBox updates at 10 Hz. This gives a 100 ms control-update interval; the actual visible flash also depends on StageBox's client-side rendering and audio playback scheduling.
 
-## External cross-checks
+## Maintenance
 
-- [Pinkys Sang — GetSongBPM](https://getsongbpm.com/song/pinkys-sang/GRL6rK)
-- [Plastisk Kirurgi — ChordU](https://chordu.com/chords-tabs-luxus-leverpostei-plastisk-kirurgi-id_SbAp3-JgA40)
-- [99 Luftballons — SongData](https://songdata.io/track/2IJftBfq7pJ43tfnOR0RB3/99-Luftballons-by-Nena)
-- [Last Christmas — Tunebat](https://tunebat-production-ui.azurewebsites.net/Info/Last-Christmas-Wham-/2FRnf9qhLbvw8fu4IBXx78)
-- [Jingle Bell Rock — American Heart Association](https://www.heart.org/en/news/2024/12/11/walking-in-a-rhythmic-wonderland-with-holiday-songs-that-could-help-save-lives)
-- [All I Want for Christmas Is You — BPM reference](https://joebennett.files.wordpress.com/2017/12/musical-and-lyric-traits-in-the-uk_s-favourite-christmas-songs1.pdf)
-- [En stjerne skinner i natt — SongBPM](https://songbpm.com/%40oslo-gospel-choir/en-stjerne-skinner-i-natt-934f16dc-2b3a-48c2-bc62-c12cfd8ba50d)
-- [Deilig er jorden — SongBPM](https://songbpm.com/%40solvguttene/deilig-er-jorden-txfo8)
+Every main-arena track must have:
+- `bpm`: integer from 60 to 220.
+- `beatOffsetMs`: integer from 0 to 5000.
 
-## Maintenance rule
-
-Every active playlist entry must have a BPM between 60 and 220. The build workflow rejects missing or zero BPM values so a new song cannot silently fall back to the old generic 40 BPM light pulse.
+The build workflow rejects main-arena tracks missing either value. Xmas playlist tracks do not need BPM metadata for StageBox because the Xmas arena has no StageBox lighting.
