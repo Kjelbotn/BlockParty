@@ -25,12 +25,6 @@ final class StageBoxController {
     private static boolean warnedMissing;
     private static boolean warnedLights;
     private static boolean warnedSpotlights;
-    private static boolean reportedLightDiscovery;
-    private static boolean reportedFountainDiscovery;
-    private static int lastLoadedLightCount = -1;
-    private static int lastManagedLightCount = -1;
-    private static int lastLoadedFountainCount = -1;
-    private static int lastManagedFountainCount = -1;
     private static final Map<String, Integer> LAST_BRIGHTNESS = new HashMap<>();
     private static final Map<String, Integer> LAST_COLOR = new HashMap<>();
 
@@ -80,11 +74,17 @@ final class StageBoxController {
                 managedLights++;
                 String key = level.dimension().location() + ":" + pos.asLong();
 
+                // Keep roughly 60% of fixtures active at once; rotate the inactive group
+                // every eight beats so the stage has breathing room without going dark.
+                double gateBeatTicks = bpm > 0 ? 1200.0 / bpm : 30.0;
+                long gateCycle = gameTick / Math.max(1L, (long) Math.ceil(gateBeatTicks * 8.0));
+                boolean fixtureShowActive = showActive && Math.floorMod(seed + (int) gateCycle, 5) < 3;
+
                 // Never allow StageBox's own speaker/audio synchronization to drive BlockParty lights.
                 invoke(light, "setSyncWithSpeaker",
                         new Class<?>[]{boolean.class, BlockPos.class, boolean.class}, false, pos, true);
 
-                if (!showActive) {
+                if (!fixtureShowActive) {
                     int old = LAST_BRIGHTNESS.getOrDefault(key, 0);
                     int next = Math.max(0, old - 55); // fast blackout, normally within one controller update
                     if (next > 0) invoke(light, "setBrightnessPercent",
@@ -99,32 +99,29 @@ final class StageBoxController {
 
                 // Stable position-derived offsets give every fixture its own movement and pulse timing.
                 int seed = Math.floorMod(pos.hashCode(), 10_000);
-                double phaseOffset = (seed % 1000) / 1000.0 * Math.PI * 2.0;
-                double slowCycle = gameTick / (100.0 + (seed % 65));
-                double breath = 0.5 + 0.5 * Math.sin(slowCycle + phaseOffset);
                 double beatTicks = bpm > 0 ? 1200.0 / bpm : 30.0;
-                double beatPhase = (gameTick / beatTicks) * Math.PI * 2.0 + phaseOffset * 0.35;
-                // A short, clear beat accent on top of a slow independent breathing fade.
-                double beatPulse = Math.pow(Math.max(0.0, Math.sin(beatPhase)), 5.0);
-                int brightness = (int) Math.round(22 + breath * 15 + beatPulse * 18);
-                brightness = Math.max(18, Math.min(55, brightness));
+                double beatPhase = ((gameTick % Math.max(1L, (long) Math.ceil(beatTicks))) / beatTicks) * Math.PI * 2.0;
+                // All fixtures share the exact same music-clock beat phase. A sharp
+                // accent on beat one makes BPM synchronization visibly readable.
+                double beatPulse = Math.pow(Math.max(0.0, Math.cos(beatPhase)), 12.0);
+                double slowCycle = gameTick / (150.0 + (seed % 45));
+                double breath = 0.5 + 0.5 * Math.sin(slowCycle + (seed % 1000) / 1000.0 * Math.PI * 2.0);
+                int brightness = (int) Math.round(12 + breath * 5 + beatPulse * 27);
+                brightness = Math.max(10, Math.min(44, brightness));
 
                 int previousBrightness = LAST_BRIGHTNESS.getOrDefault(key, 0);
-                // Fast attack when the floor returns; keep the fade-in short and visible.
-                int smoothedBrightness = previousBrightness + Math.max(-55, Math.min(55, brightness - previousBrightness));
+                int smoothedBrightness = previousBrightness + Math.max(-55, Math.min(35, brightness - previousBrightness));
                 LAST_BRIGHTNESS.put(key, smoothedBrightness);
                 invoke(light, "setBrightnessPercent",
                         new Class<?>[]{int.class, BlockPos.class}, smoothedBrightness, pos);
 
-                int previousColor = LAST_COLOR.getOrDefault(key, wantedColor);
-                // Faster colour transitions make each newly selected target obvious.
-                // Change colour every four musical beats, with a different hue offset
-                // per fixture. This keeps the show tied to the selected track while
-                // preventing every lamp from sitting on the floor's cyan/blue shade.
-                double colorBeatTicks = bpm > 0 ? 1200.0 / bpm : 30.0;
-                long colorCycle = (long) Math.floor(gameTick / (colorBeatTicks * 4.0));
-                float fixtureHueOffset = (float) ((colorCycle * 0.125 + (seed % 1000) / 1000.0) % 1.0);
-                int animatedColor = rotateHue(wantedColor, fixtureHueOffset);
+                // Use a restrained concert palette instead of unrestricted random hues.
+                // Every four beats the palette advances; fixture offsets keep the stage varied.
+                long colorCycle = gameTick / Math.max(1L, (long) Math.ceil(beatTicks * 4.0));
+                int[] palette = {0x35C9FF, 0x8B5CF6, 0xEC4899, 0xFFD166};
+                int paletteIndex = Math.floorMod((int) (colorCycle + seed / 3), palette.length);
+                int animatedColor = finishing ? 0xFFD84A : palette[paletteIndex];
+                int previousColor = LAST_COLOR.getOrDefault(key, animatedColor);
                 int blendedColor = blendColor(previousColor, animatedColor, 0.72);
                 LAST_COLOR.put(key, blendedColor);
                 invoke(light, "setColorRgb", new Class<?>[]{int.class, BlockPos.class}, blendedColor, pos);
@@ -135,28 +132,19 @@ final class StageBoxController {
                 // its own interval and offset. This breaks up synchronized sweeps.
                 long movementCycle = gameTick / (90L + (seed % 7) * 20L);
                 int effectMode = Math.floorMod((int) (seed + movementCycle), 3);
-                int speed = 10 + Math.floorMod(seed * 3 + (int) movementCycle * 5, 23); // 10–32%, per-fixture variation
+                int speed = 8 + Math.floorMod(seed * 3 + (int) movementCycle * 5, 15); // 8–22%, more deliberate movement
                 invoke(light, "setEffectMode", new Class<?>[]{int.class, BlockPos.class}, effectMode, pos);
                 invoke(light, "setSpeedPercent", new Class<?>[]{int.class, BlockPos.class}, speed, pos);
                 boolean wideSpread = Math.floorMod(seed + (int) (movementCycle / 2L), 2) == 0;
                 invoke(light, "setDiscoWideSpread", new Class<?>[]{boolean.class, BlockPos.class},
                         wideSpread, pos);
                 invoke(light, "setBeamSizePercent", new Class<?>[]{int.class, BlockPos.class},
-                        24 + (seed % 5) * 4, pos);
+                        14 + (seed % 4) * 3, pos);
                 // StageBox supports 32–256 blocks. Use a genuinely long throw so
                 // beams can reach the dancefloor from high-mounted fixtures.
                 invoke(light, "setBeamRangeBlocks", new Class<?>[]{int.class, BlockPos.class},
-                        176 + (seed % 5) * 16, pos);
+                        128 + (seed % 4) * 16, pos);
             }
-            // Report discovery changes instead of silently assuming configured fixtures exist.
-            if (!reportedLightDiscovery || lights.size() != lastLoadedLightCount || managedLights != lastManagedLightCount) {
-                BlockPartyMod.LOGGER.info("StageBox lights: {} loaded, {} inside arena bounds (phase={}, active={}).",
-                        lights.size(), managedLights, phase, showActive);
-                reportedLightDiscovery = true;
-                lastLoadedLightCount = lights.size();
-                lastManagedLightCount = managedLights;
-            }
-
             warnedMissing = false;
             warnedLights = false;
         } catch (ClassNotFoundException missing) {
@@ -209,13 +197,6 @@ final class StageBoxController {
                 }
             }
 
-            if (!reportedFountainDiscovery || fountains.size() != lastLoadedFountainCount || managedFountains != lastManagedFountainCount) {
-                BlockPartyMod.LOGGER.info("StageBox fountains: {} loaded, {} inside arena bounds (phase={}, active={}).",
-                        fountains.size(), managedFountains, phase, showActive);
-                reportedFountainDiscovery = true;
-                lastLoadedFountainCount = fountains.size();
-                lastManagedFountainCount = managedFountains;
-            }
         } catch (ClassNotFoundException missingFountain) {
             if (!warnedMissing) {
                 BlockPartyMod.LOGGER.info("StageBox Spark Fountains not detected; ordinary Stage Lights remain available.");
