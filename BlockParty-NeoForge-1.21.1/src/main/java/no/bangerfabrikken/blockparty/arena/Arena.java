@@ -3023,7 +3023,7 @@ public final class Arena {
                     && !"daseduft_i_luften".equals(selectedMusicTrackId)
                     ? Math.max(0, TELEPORT_COUNTDOWN_TICKS - timerTicks) : -1;
             StageBoxController.tick(level, pos1, pos2, regionPos1, regionPos2,
-                    phase.name(), stageBpm, stageTrack == null ? 0 : stageTrack.beatOffsetTicks(),
+                    phase.name(), selectedMusicTrackId, stageBpm, stageTrack == null ? 0 : stageTrack.beatOffsetTicks(),
                     preMatchCountdownElapsed, matchWinnerId, stageWinner, stageMusicTick);
         }
         tickSpecialSongScreen();
