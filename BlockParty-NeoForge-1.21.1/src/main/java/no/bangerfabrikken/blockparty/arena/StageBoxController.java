@@ -34,7 +34,7 @@ final class StageBoxController {
 
     static void tick(ServerLevel level, BlockPos floorA, BlockPos floorB,
                      BlockPos regionA, BlockPos regionB, String phase,
-                     int bpm, int beatOffsetTicks, int targetRgb, UUID winnerId, ServerPlayer winner, long gameTick) {
+                     int bpm, int beatOffsetTicks, UUID winnerId, ServerPlayer winner, long gameTick) {
         if (level == null || floorA == null || floorB == null) return;
         int minX = Math.min(floorA.getX(), floorB.getX()) - 12;
         int maxX = Math.max(floorA.getX(), floorB.getX()) + 12;
