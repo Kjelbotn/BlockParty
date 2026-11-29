@@ -65,9 +65,6 @@ final class StageBoxController {
             boolean playablePhase = "PREPARE".equals(phase)
                     || "MEMORY_REVEAL".equals(phase) || "MEMORY_FIND".equals(phase);
             boolean showActive = playablePhase || finishing;
-            int wantedColor = targetRgb >= 0 ? targetRgb & 0xFFFFFF : 0x16D9FF;
-            if (finishing) wantedColor = 0xFFD84A;
-
             int managedLights = 0;
             for (Object light : lights) {
                 BlockPos pos = (BlockPos) light.getClass().getMethod("getBlockPos").invoke(light);
@@ -139,10 +136,8 @@ final class StageBoxController {
                 LAST_COLOR.put(key, blendedColor);
                 invoke(light, "setColorRgb", new Class<?>[]{int.class, BlockPos.class}, blendedColor, pos);
 
-                // StageBox has three native motion patterns. Distribute them by fixture
-                // position and vary speed so adjacent fixtures do not sweep in lockstep.
-                // Rotate each fixture through StageBox's native movement patterns at
-                // its own interval and offset. This breaks up synchronized sweeps.
+                // StageBox's native Rotate / Sparkle / Orbit modes are distributed by
+                // fixture and changed on four-bar phrases to create concert-style sections.
                 long phraseIndex = Math.max(0L, beatIndex) / 16L;
                 long movementCycle = phraseIndex + Math.floorMod(seed, 3);
                 // StageBox's native Rotate / Sparkle / Orbit modes are assigned in
