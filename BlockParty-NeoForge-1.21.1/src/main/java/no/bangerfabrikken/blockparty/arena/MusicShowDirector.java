@@ -57,8 +57,11 @@ final class MusicShowDirector {
         load();
         int[] envelope = ENERGY.get(trackId);
         if (envelope == null || envelope.length == 0) return 55;
-        int index = (int) Math.max(0L, elapsedTicks / WINDOW_TICKS);
-        return envelope[Math.min(index, envelope.length - 1)];
+        double position = Math.max(0L, elapsedTicks) / (double) WINDOW_TICKS;
+        int index = (int) Math.floor(position);
+        if (index >= envelope.length - 1) return envelope[envelope.length - 1];
+        double fraction = position - index;
+        return (int) Math.round(envelope[index] * (1.0 - fraction) + envelope[index + 1] * fraction);
     }
 
     /** Stable per-track variation, not random flicker: the same song keeps its identity. */
