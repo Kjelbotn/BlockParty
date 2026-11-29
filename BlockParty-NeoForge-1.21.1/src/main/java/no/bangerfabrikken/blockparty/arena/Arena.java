@@ -3037,7 +3037,7 @@ public final class Arena {
         // giving fast tracks a 50 ms control resolution instead of 100 ms.
         if (pos1 != null && pos2 != null) {
             Track stageTrack = selectedMusicTrackId == null ? null : MusicTrackManager.get(id, selectedMusicTrackId);
-            int stageBpm = stageTrack == null ? 0 : stageTrack.bpm();
+            double stageBpm = stageTrack == null ? 0.0 : stageTrack.bpm();
             // Use the server's elapsed playback clock so the light pulse follows the
             // selected BlockParty track rather than an unrelated world/server tick.
             long stageMusicTick = stageTrack != null && musicTicksRemaining > 0
@@ -3049,7 +3049,7 @@ public final class Arena {
                     && !"daseduft_i_luften".equals(selectedMusicTrackId)
                     ? Math.max(0, TELEPORT_COUNTDOWN_TICKS - timerTicks) : -1;
             StageBoxController.tick(level, pos1, pos2, regionPos1, regionPos2,
-                    phase.name(), selectedMusicTrackId, stageBpm, stageTrack == null ? 0 : stageTrack.beatOffsetTicks(),
+                    phase.name(), selectedMusicTrackId, stageBpm, stageTrack == null ? 0.0 : stageTrack.beatOffsetMs() / 50.0,
                     preMatchCountdownElapsed, matchWinnerId, stageWinner, stageMusicTick);
         }
         tickSpecialSongScreen();
