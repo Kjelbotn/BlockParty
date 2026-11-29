@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import no.bangerfabrikken.blockparty.BlockPartyMod;
 
+import java.awt.Color;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.util.HashMap;
@@ -117,18 +118,29 @@ final class StageBoxController {
 
                 int previousColor = LAST_COLOR.getOrDefault(key, wantedColor);
                 // Faster colour transitions make each newly selected target obvious.
-                int blendedColor = blendColor(previousColor, wantedColor, 0.58);
+                // Change colour every four musical beats, with a different hue offset
+                // per fixture. This keeps the show tied to the selected track while
+                // preventing every lamp from sitting on the floor's cyan/blue shade.
+                double colorBeatTicks = bpm > 0 ? 1200.0 / bpm : 30.0;
+                long colorCycle = (long) Math.floor(gameTick / (colorBeatTicks * 4.0));
+                float fixtureHueOffset = (float) ((colorCycle * 0.125 + (seed % 1000) / 1000.0) % 1.0);
+                int animatedColor = rotateHue(wantedColor, fixtureHueOffset);
+                int blendedColor = blendColor(previousColor, animatedColor, 0.72);
                 LAST_COLOR.put(key, blendedColor);
                 invoke(light, "setColorRgb", new Class<?>[]{int.class, BlockPos.class}, blendedColor, pos);
 
                 // StageBox has three native motion patterns. Distribute them by fixture
                 // position and vary speed so adjacent fixtures do not sweep in lockstep.
-                int effectMode = seed % 3;
-                int speed = 12 + (seed % 9) * 2; // 12–28%, slow concert movement
+                // Rotate each fixture through StageBox's native movement patterns at
+                // its own interval and offset. This breaks up synchronized sweeps.
+                long movementCycle = gameTick / (90L + (seed % 7) * 20L);
+                int effectMode = Math.floorMod((int) (seed + movementCycle), 3);
+                int speed = 10 + Math.floorMod(seed * 3 + (int) movementCycle * 5, 23); // 10–32%, per-fixture variation
                 invoke(light, "setEffectMode", new Class<?>[]{int.class, BlockPos.class}, effectMode, pos);
                 invoke(light, "setSpeedPercent", new Class<?>[]{int.class, BlockPos.class}, speed, pos);
+                boolean wideSpread = Math.floorMod(seed + (int) (movementCycle / 2L), 2) == 0;
                 invoke(light, "setDiscoWideSpread", new Class<?>[]{boolean.class, BlockPos.class},
-                        (seed % 2) == 0, pos);
+                        wideSpread, pos);
                 invoke(light, "setBeamSizePercent", new Class<?>[]{int.class, BlockPos.class},
                         24 + (seed % 5) * 4, pos);
                 // StageBox supports 32–256 blocks. Use a genuinely long throw so
@@ -285,6 +297,17 @@ final class StageBoxController {
             }
         }
         return bestId;
+    }
+
+    private static int rotateHue(int rgb, float hueOffset) {
+        int red = (rgb >> 16) & 255;
+        int green = (rgb >> 8) & 255;
+        int blue = rgb & 255;
+        float[] hsb = Color.RGBtoHSB(red, green, blue, null);
+        // Give very desaturated/near-white floor colours enough saturation to read as lighting.
+        float saturation = Math.max(0.72F, hsb[1]);
+        float hue = (hsb[0] + hueOffset) % 1.0F;
+        return Color.HSBtoRGB(hue, saturation, Math.max(0.55F, hsb[2])) & 0xFFFFFF;
     }
 
     private static int blendColor(int from, int to, double amount) {
