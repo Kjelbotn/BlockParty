@@ -24,6 +24,12 @@ final class StageBoxController {
     private static boolean warnedMissing;
     private static boolean warnedLights;
     private static boolean warnedSpotlights;
+    private static boolean reportedLightDiscovery;
+    private static boolean reportedFountainDiscovery;
+    private static int lastLoadedLightCount = -1;
+    private static int lastManagedLightCount = -1;
+    private static int lastLoadedFountainCount = -1;
+    private static int lastManagedFountainCount = -1;
     private static final Map<String, Integer> LAST_BRIGHTNESS = new HashMap<>();
     private static final Map<String, Integer> LAST_COLOR = new HashMap<>();
 
@@ -54,19 +60,22 @@ final class StageBoxController {
                 maxZ = Math.max(regionA.getZ(), regionB.getZ());
             }
 
-            // Lobby countdowns are still lobby time: keep every fixture dark until
-            // the first actual round begins. PREPARE is the playable round phase.
+            // Keep lights active from the public countdown through gameplay. The only
+            // intentional blackouts are the falling-floor transitions and the lobby.
+            // A missing target colour must never disable the complete lighting show.
+            boolean lobby = "WAITING".equals(phase);
             boolean floorGone = "FALL".equals(phase) || "WAITING_FOR_COLOR".equals(phase);
             boolean finishing = "FINISHING".equals(phase);
-            boolean playablePhase = "PREPARE".equals(phase)
-                    || "MEMORY_REVEAL".equals(phase) || "MEMORY_FIND".equals(phase);
-            boolean showActive = !floorGone && (playablePhase || finishing) && targetRgb >= 0;
-            int wantedColor = targetRgb >= 0 ? targetRgb & 0xFFFFFF : 0x000000;
+            boolean showActive = !lobby && !floorGone;
+            int wantedColor = targetRgb >= 0 ? targetRgb & 0xFFFFFF : 0x16D9FF;
+            if ("COUNTDOWN".equals(phase) || "TELEPORT_COUNTDOWN".equals(phase)) wantedColor = 0x16D9FF;
             if (finishing) wantedColor = 0xFFD84A;
 
+            int managedLights = 0;
             for (Object light : lights) {
                 BlockPos pos = (BlockPos) light.getClass().getMethod("getBlockPos").invoke(light);
                 if (!inside(pos, minX, maxX, minY, maxY, minZ, maxZ)) continue;
+                managedLights++;
                 String key = level.dimension().location() + ":" + pos.asLong();
 
                 // Never allow StageBox's own speaker/audio synchronization to drive BlockParty lights.
@@ -125,16 +134,48 @@ final class StageBoxController {
                 invoke(light, "setBeamRangeBlocks", new Class<?>[]{int.class, BlockPos.class},
                         176 + (seed % 5) * 16, pos);
             }
-            // Spark Fountains are independently discovered by BlockParty; no Speaker/Wire is needed.
+            // Report discovery changes instead of silently assuming configured fixtures exist.
+            if (!reportedLightDiscovery || lights.size() != lastLoadedLightCount || managedLights != lastManagedLightCount) {
+                BlockPartyMod.LOGGER.info("StageBox lights: {} loaded, {} inside arena bounds (phase={}, active={}).",
+                        lights.size(), managedLights, phase, showActive);
+                reportedLightDiscovery = true;
+                lastLoadedLightCount = lights.size();
+                lastManagedLightCount = managedLights;
+            }
+
+            warnedMissing = false;
+            warnedLights = false;
+        } catch (ClassNotFoundException missing) {
+            if (!warnedMissing) {
+                BlockPartyMod.LOGGER.info("StageBox not detected; BlockParty stage lighting remains disabled.");
+                warnedMissing = true;
+            }
+        } catch (Throwable error) {
+            if (!warnedLights) {
+                BlockPartyMod.LOGGER.warn("StageBox stage-light control failed; BlockParty will continue.", error);
+                warnedLights = true;
+            }
+        }
+
+        // Spark Fountains are optional and independently isolated: a missing class,
+        // unsupported settings API or fountain failure cannot interrupt ordinary lights.
+        try {
+            ClassLoader loader = StageBoxController.class.getClassLoader();
             Class<?> fountainClass = Class.forName("com.example.stagebox.block.entity.SparkFountainBlockEntity", false, loader);
             Class<?> settingsClass = Class.forName("com.example.stagebox.spark.SparkFountainSettings", false, loader);
             List<?> fountains = (List<?>) fountainClass.getMethod("getLoadedFountains",
                     net.minecraft.world.level.Level.class).invoke(null, level);
             Constructor<?> fountainCtor = settingsClass.getConstructor(boolean.class, boolean.class,
                     int.class, int.class, int.class, int.class, int.class, int.class, int.class, int.class, int.class);
+            int managedFountains = 0;
+            boolean lobby = "WAITING".equals(phase);
+            boolean floorGone = "FALL".equals(phase) || "WAITING_FOR_COLOR".equals(phase);
+            boolean finishing = "FINISHING".equals(phase);
+            boolean showActive = !lobby && !floorGone;
             for (Object fountain : fountains) {
                 BlockPos pos = (BlockPos) fountain.getClass().getMethod("getBlockPos").invoke(fountain);
                 if (!inside(pos, minX, maxX, minY, maxY, minZ, maxZ)) continue;
+                managedFountains++;
                 String key = level.dimension().location() + ":fountain:" + pos.asLong();
                 boolean enabled = showActive && targetRgb >= 0;
                 int fountainColor = targetRgb >= 0 ? nearestFountainColor(loader, targetRgb) : 0;
@@ -154,18 +195,17 @@ final class StageBoxController {
                 }
             }
 
-            warnedMissing = false;
-            warnedLights = false;
-        } catch (ClassNotFoundException missing) {
-            if (!warnedMissing) {
-                BlockPartyMod.LOGGER.info("StageBox not detected; BlockParty stage lighting remains disabled.");
-                warnedMissing = true;
+            if (!reportedFountainDiscovery || fountains.size() != lastLoadedFountainCount || managedFountains != lastManagedFountainCount) {
+                BlockPartyMod.LOGGER.info("StageBox fountains: {} loaded, {} inside arena bounds (phase={}, active={}).",
+                        fountains.size(), managedFountains, phase, showActive);
+                reportedFountainDiscovery = true;
+                lastLoadedFountainCount = fountains.size();
+                lastManagedFountainCount = managedFountains;
             }
-        } catch (Throwable error) {
-            if (!warnedLights) {
-                BlockPartyMod.LOGGER.warn("StageBox stage-light control failed; BlockParty will continue.", error);
-                warnedLights = true;
-            }
+        } catch (ClassNotFoundException missingFountain) {
+            // Fountains are optional; ordinary Stage Lights continue normally.
+        } catch (Throwable fountainError) {
+            BlockPartyMod.LOGGER.warn("StageBox Spark Fountain control failed; ordinary Stage Lights remain active.", fountainError);
         }
 
         // Tracking spotlights are deliberately isolated: a spotlight settings issue must never
