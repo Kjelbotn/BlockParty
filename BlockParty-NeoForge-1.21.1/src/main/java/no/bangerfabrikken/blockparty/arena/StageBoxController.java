@@ -100,6 +100,7 @@ final class StageBoxController {
                 // Stable position-derived offsets give every fixture its own movement and pulse timing.
                 int seed = Math.floorMod(pos.hashCode(), 10_000);
                 double beatTicks = bpm > 0 ? 1200.0 / bpm : 30.0;
+                // Keep fractional beat lengths intact (e.g. 127 BPM); do not round ticks per beat.
                 double beatPhase = (gameTick / beatTicks) * Math.PI * 2.0;
                 // All fixtures share the exact same music-clock beat phase. A sharp
                 // accent on beat one makes BPM synchronization visibly readable.
