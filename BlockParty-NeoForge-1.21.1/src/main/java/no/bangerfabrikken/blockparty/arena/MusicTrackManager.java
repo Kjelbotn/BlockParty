@@ -26,7 +26,7 @@ public final class MusicTrackManager {
 
     private MusicTrackManager() { }
 
-    public record Track(String id, String name, String artist, int bpm, double durationSeconds,
+    public record Track(String id, String name, String artist, int bpm, int beatOffsetTicks, double durationSeconds,
                         ResourceLocation soundId) {
         public int durationTicks() {
             return Math.max(1, (int) Math.round(durationSeconds * 20.0));
@@ -87,8 +87,12 @@ public final class MusicTrackManager {
                     continue;
                 }
                 int bpm = readInt(entry, "bpm", 0);
-                if (bpm < 0 || bpm > 400) bpm = 0;
-                tracks.put(id, new Track(id, name, artist, bpm, duration(durations, id, 180.0), soundId));
+                if (bpm < 60 || bpm > 220) bpm = 0;
+                int beatOffsetMs = readInt(entry, "beatOffsetMs", 0);
+                if (beatOffsetMs < 0 || beatOffsetMs > 10_000) beatOffsetMs = 0;
+                int beatOffsetTicks = Math.max(0, Math.round(beatOffsetMs / 50.0F));
+                tracks.put(id, new Track(id, name, artist, bpm, beatOffsetTicks,
+                        duration(durations, id, 180.0), soundId));
             }
         } catch (Exception exception) {
             BlockPartyMod.LOGGER.error("Could not load BlockParty {} playlist.", playlistId, exception);
