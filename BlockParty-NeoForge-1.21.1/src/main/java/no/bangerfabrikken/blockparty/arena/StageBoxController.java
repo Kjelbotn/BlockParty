@@ -61,15 +61,15 @@ final class StageBoxController {
             List<?> lights = (List<?>) lightClass.getMethod("getLoadedLights",
                     net.minecraft.world.level.Level.class).invoke(null, level);
 
-            // Keep lights active from the public countdown through gameplay. The only
-            // intentional blackouts are the falling-floor transitions and the lobby.
-            // A missing target colour must never disable the complete lighting show.
-            boolean lobby = "WAITING".equals(phase);
+            // Keep every fixture dark in the lobby and during both countdown phases.
+            // Lights are active only while a round is actually being played, plus the
+            // winner presentation. Missing target RGB must not disable the light show.
             boolean floorGone = "FALL".equals(phase) || "WAITING_FOR_COLOR".equals(phase);
             boolean finishing = "FINISHING".equals(phase);
-            boolean showActive = !lobby && !floorGone;
+            boolean playablePhase = "PREPARE".equals(phase)
+                    || "MEMORY_REVEAL".equals(phase) || "MEMORY_FIND".equals(phase);
+            boolean showActive = playablePhase || finishing;
             int wantedColor = targetRgb >= 0 ? targetRgb & 0xFFFFFF : 0x16D9FF;
-            if ("COUNTDOWN".equals(phase) || "TELEPORT_COUNTDOWN".equals(phase)) wantedColor = 0x16D9FF;
             if (finishing) wantedColor = 0xFFD84A;
 
             int managedLights = 0;
@@ -85,7 +85,7 @@ final class StageBoxController {
 
                 if (!showActive) {
                     int old = LAST_BRIGHTNESS.getOrDefault(key, 0);
-                    int next = Math.max(0, old - 28); // quick 0.5–0.75s blackout
+                    int next = Math.max(0, old - 55); // fast blackout, normally within one controller update
                     if (next > 0) invoke(light, "setBrightnessPercent",
                             new Class<?>[]{int.class, BlockPos.class}, next, pos);
                     invoke(light, "applyPowerCommand", new Class<?>[]{boolean.class, BlockPos.class},
@@ -109,7 +109,8 @@ final class StageBoxController {
                 brightness = Math.max(18, Math.min(55, brightness));
 
                 int previousBrightness = LAST_BRIGHTNESS.getOrDefault(key, 0);
-                int smoothedBrightness = previousBrightness + Math.max(-18, Math.min(18, brightness - previousBrightness));
+                // Fast attack when the floor returns; keep the fade-in short and visible.
+                int smoothedBrightness = previousBrightness + Math.max(-55, Math.min(55, brightness - previousBrightness));
                 LAST_BRIGHTNESS.put(key, smoothedBrightness);
                 invoke(light, "setBrightnessPercent",
                         new Class<?>[]{int.class, BlockPos.class}, smoothedBrightness, pos);
