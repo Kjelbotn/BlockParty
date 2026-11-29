@@ -13,6 +13,7 @@ on:
       - 'release/**'
       - feature/1.5.25-stagebox-integration
       - fix/1.5.30-stagebox-light-regression
+      - feature/1.5.35-song-structure-and-yay-fix
   pull_request:
     branches:
       - main
@@ -186,6 +187,7 @@ jobs:
           grep -Fxq "assets/blockparty/music_playlist.json" "$RUNNER_TEMP/blockparty-jar-contents.txt"
           grep -Fxq "assets/blockparty/xmas_music_playlist.json" "$RUNNER_TEMP/blockparty-jar-contents.txt"
           grep -Fxq "assets/blockparty/music_durations.properties" "$RUNNER_TEMP/blockparty-jar-contents.txt"
+          grep -Fxq "assets/blockparty/music_show_profiles.json" "$RUNNER_TEMP/blockparty-jar-contents.txt"
           grep -Fxq "assets/blockparty/schematics/xmas.schem.b64" "$RUNNER_TEMP/blockparty-jar-contents.txt"
 
           python3 - "$RUNNER_TEMP/blockparty-jar-contents.txt" <<'PY'
