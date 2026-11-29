@@ -125,7 +125,6 @@ final class StageBoxController {
                 BlockPos pos = (BlockPos) fountain.getClass().getMethod("getBlockPos").invoke(fountain);
                 if (!inside(pos, minX, maxX, minY, maxY, minZ, maxZ)) continue;
                 String key = level.dimension().location() + ":fountain:" + pos.asLong();
-                Object oldSettings = fountain.getClass().getMethod("getSettings").invoke(fountain);
                 boolean enabled = showActive && targetRgb >= 0;
                 int fountainColor = targetRgb >= 0 ? nearestFountainColor(loader, targetRgb) : 0;
                 int seed = Math.floorMod(pos.hashCode(), 10_000);
@@ -206,7 +205,7 @@ final class StageBoxController {
         Object[] colors = (Object[]) colorClass.getMethod("values").invoke(null);
         int bestId = 0;
         long bestDistance = Long.MAX_VALUE;
-        for (int i = 0; i < colors.length; i++) {
+        // RAINBOW is a special effect, not a solid colour; do not select it as the nearest match.\n        for (int i = 0; i < colors.length - 1; i++) {
             Object color = colors[i];
             int candidate = (int) colorClass.getMethod("rgb").invoke(color);
             long dr = ((rgb >> 16) & 255) - ((candidate >> 16) & 255);
