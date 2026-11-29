@@ -20,6 +20,33 @@ final class StageBoxController {
     private static final String LIGHT = "com.example.stagebox.block.entity.StageLightBlockEntity";
     private static final String SPOTLIGHT = "com.example.stagebox.block.entity.TrackingSpotlightBlockEntity";
     private static final String SETTINGS = "com.example.stagebox.spotlight.TrackingSpotlightSettings";
+    private record SectionLook(int[] palette, int brightness, int pulse, int speed,
+                               int effectMode, boolean wideSpread, int beamSize, int fountainMode) { }
+
+    private static SectionLook sectionLook(String type) {
+        return switch (type) {
+            case "INTRO_TREKKSPILL" -> new SectionLook(
+                    new int[]{0xFFD166, 0xFFF1C1, 0xD97706, 0xFFF7E6}, 25, 12, 7, 0, false, 10, 0);
+            case "INTRO_FULL" -> new SectionLook(
+                    new int[]{0xFFD166, 0x35C9FF, 0xFFF1C1, 0x8B5CF6}, 38, 20, 13, 2, true, 17, 2);
+            case "VERSE_1", "VERSE_2" -> new SectionLook(
+                    new int[]{0x22D3EE, 0x2563EB, 0x14B8A6, 0xA3E635}, 36, 22, 12, 0, false, 17, 1);
+            case "PRE_CHORUS_1", "PRE_CHORUS_2", "PRE_CHORUS_3" -> new SectionLook(
+                    new int[]{0x8B5CF6, 0xEC4899, 0x6366F1, 0xF0ABFC}, 57, 34, 25, 2, true, 25, 5);
+            case "CHORUS_1", "CHORUS_2", "CHORUS_3" -> new SectionLook(
+                    new int[]{0xFF1744, 0xFFD600, 0x00E5FF, 0xF500FF}, 88, 42, 43, 1, true, 36, 8);
+            case "PRE_VERSE" -> new SectionLook(
+                    new int[]{0x2563EB, 0x0F172A, 0x38BDF8, 0x1D4ED8}, 29, 14, 9, 0, false, 12, 0);
+            case "INTERLUDE" -> new SectionLook(
+                    new int[]{0x06B6D4, 0x7C3AED, 0x0EA5E9, 0xC4B5FD}, 34, 18, 10, 2, true, 19, 3);
+            case "SOLO" -> new SectionLook(
+                    new int[]{0xF97316, 0xFDE047, 0xEC4899, 0xFFFFFF}, 66, 36, 32, 1, true, 31, 7);
+            case "OUTRO" -> new SectionLook(
+                    new int[]{0xFFD166, 0xF97316, 0xFFF1C1, 0x7C2D12}, 42, 16, 9, 0, false, 15, 1);
+            default -> null;
+        };
+    }
+
     private static final int[] CONCERT_PALETTE = {
             0x35C9FF, 0x8B5CF6, 0xEC4899, 0xFFD166, 0x22C55E, 0xF97316
     };
@@ -68,6 +95,8 @@ final class StageBoxController {
                     && preMatchCountdownElapsedTicks < 100;
             boolean showActive = playablePhase || preMatchSequence;
             int musicEnergy = MusicShowDirector.energy(trackId, gameTick);
+            String sectionType = MusicShowDirector.sectionType(trackId, gameTick);
+            SectionLook showLook = sectionLook(sectionType);
             int songStyle = MusicShowDirector.style(trackId);
             int[][] songPalettes = {
                     {0x22D3EE,0x2563EB,0xA78BFA,0xF0ABFC},
@@ -77,7 +106,7 @@ final class StageBoxController {
                     {0xFDE047,0xFB923C,0xF43F5E,0xF8FAFC},
                     {0x38BDF8,0x818CF8,0xC084FC,0xF0FDFA}
             };
-            int[] songPalette = songPalettes[songStyle];
+            int[] songPalette = showLook != null ? showLook.palette() : songPalettes[songStyle];
             int managedLights = 0;
             for (Object light : lights) {
                 BlockPos pos = (BlockPos) light.getClass().getMethod("getBlockPos").invoke(light);
@@ -156,7 +185,9 @@ final class StageBoxController {
                 double slowCycle = gameTick / (150.0 + (seed % 45));
                 double breath = 0.5 + 0.5 * Math.sin(slowCycle + (seed % 1000) / 1000.0 * Math.PI * 2.0);
                 int energyLift = musicEnergy < 25 ? -7 : musicEnergy < 50 ? 0 : musicEnergy < 72 ? 8 : 16;
-                int brightness = (int) Math.round(22 + breath * 8 + beatPulse * (musicEnergy >= 72 ? 55 : 36) + energyLift);
+                int baseBrightness = showLook != null ? showLook.brightness() : 22 + energyLift;
+                int pulseStrength = showLook != null ? showLook.pulse() : (musicEnergy >= 72 ? 55 : 36);
+                int brightness = (int) Math.round(baseBrightness + breath * 8 + beatPulse * pulseStrength);
                 brightness = Math.max(18, Math.min(92, brightness));
 
                 int previousBrightness = LAST_BRIGHTNESS.getOrDefault(key, 0);
@@ -183,16 +214,20 @@ final class StageBoxController {
                 long movementCycle = phraseIndex + Math.floorMod(seed, 3) + songStyle;
                 // StageBox's native Rotate / Sparkle / Orbit modes are assigned in
                 // staggered groups, then change together on musical 4-bar phrases.
-                int effectMode = musicEnergy < 25 ? 0 : Math.floorMod((int) (seed + movementCycle + songStyle), 3);
-                int speed = (musicEnergy >= 72 ? 24 : musicEnergy < 25 ? 7 : 14)
-                        + Math.floorMod(seed * 3 + (int) movementCycle * 5, 12);
+                int effectMode = showLook != null ? showLook.effectMode()
+                        : (musicEnergy < 25 ? 0 : Math.floorMod((int) (seed + movementCycle + songStyle), 3));
+                int speed = (showLook != null ? showLook.speed()
+                        : (musicEnergy >= 72 ? 24 : musicEnergy < 25 ? 7 : 14))
+                        + Math.floorMod(seed * 3 + (int) movementCycle * 5, showLook != null ? 7 : 12);
                 invoke(light, "setEffectMode", new Class<?>[]{int.class, BlockPos.class}, effectMode, pos);
                 invoke(light, "setSpeedPercent", new Class<?>[]{int.class, BlockPos.class}, speed, pos);
-                boolean wideSpread = Math.floorMod(seed + (int) (movementCycle / 2L), 2) == 0;
+                boolean wideSpread = showLook != null
+                        ? (showLook.wideSpread() || Math.floorMod(seed, 4) == 0)
+                        : Math.floorMod(seed + (int) (movementCycle / 2L), 2) == 0;
                 invoke(light, "setDiscoWideSpread", new Class<?>[]{boolean.class, BlockPos.class},
                         wideSpread, pos);
                 invoke(light, "setBeamSizePercent", new Class<?>[]{int.class, BlockPos.class},
-                        18 + (seed % 4) * 3, pos);
+                        (showLook != null ? showLook.beamSize() : 18 + (seed % 4) * 3), pos);
                 // StageBox supports 32–256 blocks. Use a genuinely long throw so
                 // beams can reach the dancefloor from high-mounted fixtures.
                 invoke(light, "setBeamRangeBlocks", new Class<?>[]{int.class, BlockPos.class},
@@ -237,13 +272,19 @@ final class StageBoxController {
                 String key = level.dimension().location() + ":fountain:" + pos.asLong();
                 boolean enabled = showActive;
                 int musicEnergy = MusicShowDirector.energy(trackId, gameTick);
+                String sectionType = MusicShowDirector.sectionType(trackId, gameTick);
+                SectionLook showLook = sectionLook(sectionType);
                 int style = MusicShowDirector.style(trackId);
-                int[] fountainPalette = {0x22D3EE,0xF97316,0x34D399,0xE879F9,0xFDE047,0x38BDF8};
-                int fountainColor = nearestFountainColor(loader, fountainPalette[style]);
+                int[] fountainPalette = showLook != null ? showLook.palette()
+                        : new int[]{0x22D3EE,0xF97316,0x34D399,0xE879F9,0xFDE047,0x38BDF8};
+                int fountainColor = nearestFountainColor(loader, fountainPalette[Math.floorMod(
+                        (int) (fountainBar + pos.asLong()), fountainPalette.length)]);
                 int seed = Math.floorMod(pos.hashCode(), 10_000);
-                // Rotate through all ten native spark patterns on 4-bar phrases.
-                int mode = Math.floorMod((int) (fountainBar / 4L + seed), 10);
-                int intensity = enabled ? (musicEnergy >= 72 ? 88 : musicEnergy >= 45 ? 62 : 36) : 0;
+                // Hand-authored song sections choose distinct fountain patterns as well as intensity.
+                int mode = showLook != null ? Math.floorMod(showLook.fountainMode() + seed, 10)
+                        : Math.floorMod((int) (fountainBar / 4L + seed), 10);
+                int intensity = enabled ? (showLook != null ? showLook.brightness()
+                        : (musicEnergy >= 72 ? 88 : musicEnergy >= 45 ? 62 : 36)) : 0;
                 Object settings = fountainCtor.newInstance(enabled, false, mode,
                         5 + seed % 3, 55 + seed % 16, intensity,
                         48 + seed % 18, 36, 35 + seed % 31,
