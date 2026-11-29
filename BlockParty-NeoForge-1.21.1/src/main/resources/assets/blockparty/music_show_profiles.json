@@ -449,20 +449,104 @@
         3
       ],
       "sections": [
-        {"start": 0, "end": 8, "type": "INTRO_TREKKSPILL", "energyStart": 16, "energyEnd": 20},
-        {"start": 8, "end": 19, "type": "INTRO_FULL", "energyStart": 24, "energyEnd": 34},
-        {"start": 19, "end": 35, "type": "VERSE_1", "energyStart": 34, "energyEnd": 40},
-        {"start": 35, "end": 51, "type": "PRE_CHORUS_1", "energyStart": 48, "energyEnd": 72},
-        {"start": 51, "end": 68, "type": "CHORUS_1", "energyStart": 88, "energyEnd": 92},
-        {"start": 68, "end": 71, "type": "PRE_VERSE", "energyStart": 28, "energyEnd": 30},
-        {"start": 71, "end": 87, "type": "VERSE_2", "energyStart": 34, "energyEnd": 42},
-        {"start": 87, "end": 104, "type": "PRE_CHORUS_2", "energyStart": 48, "energyEnd": 74},
-        {"start": 104, "end": 118, "type": "CHORUS_2", "energyStart": 88, "energyEnd": 94},
-        {"start": 118, "end": 133, "type": "INTERLUDE", "energyStart": 24, "energyEnd": 30},
-        {"start": 133, "end": 148, "type": "SOLO", "energyStart": 62, "energyEnd": 72},
-        {"start": 148, "end": 164, "type": "PRE_CHORUS_3", "energyStart": 50, "energyEnd": 76},
-        {"start": 164, "end": 186, "type": "CHORUS_3", "energyStart": 90, "energyEnd": 96},
-        {"start": 186, "end": 195, "type": "OUTRO", "energyStart": 32, "energyEnd": 8}
+        {
+          "start": 0,
+          "end": 8,
+          "type": "INTRO_TREKKSPILL",
+          "energyStart": 16,
+          "energyEnd": 20
+        },
+        {
+          "start": 8,
+          "end": 19,
+          "type": "INTRO_FULL",
+          "energyStart": 24,
+          "energyEnd": 34
+        },
+        {
+          "start": 19,
+          "end": 35,
+          "type": "VERSE_1",
+          "energyStart": 34,
+          "energyEnd": 40
+        },
+        {
+          "start": 35,
+          "end": 51,
+          "type": "PRE_CHORUS_1",
+          "energyStart": 48,
+          "energyEnd": 72
+        },
+        {
+          "start": 51,
+          "end": 68,
+          "type": "CHORUS_1",
+          "energyStart": 88,
+          "energyEnd": 92
+        },
+        {
+          "start": 68,
+          "end": 71,
+          "type": "PRE_VERSE",
+          "energyStart": 28,
+          "energyEnd": 30
+        },
+        {
+          "start": 71,
+          "end": 87,
+          "type": "VERSE_2",
+          "energyStart": 34,
+          "energyEnd": 42
+        },
+        {
+          "start": 87,
+          "end": 104,
+          "type": "PRE_CHORUS_2",
+          "energyStart": 48,
+          "energyEnd": 74
+        },
+        {
+          "start": 104,
+          "end": 118,
+          "type": "CHORUS_2",
+          "energyStart": 88,
+          "energyEnd": 94
+        },
+        {
+          "start": 118,
+          "end": 133,
+          "type": "INTERLUDE",
+          "energyStart": 24,
+          "energyEnd": 30
+        },
+        {
+          "start": 133,
+          "end": 148,
+          "type": "SOLO",
+          "energyStart": 62,
+          "energyEnd": 72
+        },
+        {
+          "start": 148,
+          "end": 164,
+          "type": "PRE_CHORUS_3",
+          "energyStart": 50,
+          "energyEnd": 76
+        },
+        {
+          "start": 164,
+          "end": 186,
+          "type": "CHORUS_3",
+          "energyStart": 90,
+          "energyEnd": 96
+        },
+        {
+          "start": 186,
+          "end": 195,
+          "type": "OUTRO",
+          "energyStart": 32,
+          "energyEnd": 8
+        }
       ]
     },
     "daseduft_i_luften": {
@@ -484,6 +568,92 @@
         42,
         17,
         0
+      ],
+      "sections": [
+        {
+          "start": 0,
+          "end": 8.79,
+          "type": "INTRO_TREKKSPILL",
+          "energyStart": 22,
+          "energyEnd": 43
+        },
+        {
+          "start": 8.79,
+          "end": 33.4,
+          "type": "VERSE_1",
+          "energyStart": 67,
+          "energyEnd": 88
+        },
+        {
+          "start": 33.4,
+          "end": 35.71,
+          "type": "PRE_CHORUS_1",
+          "energyStart": 83,
+          "energyEnd": 50
+        },
+        {
+          "start": 35.71,
+          "end": 60.92,
+          "type": "CHORUS_1",
+          "energyStart": 70,
+          "energyEnd": 88
+        },
+        {
+          "start": 60.92,
+          "end": 68.06,
+          "type": "SOLO",
+          "energyStart": 77,
+          "energyEnd": 81
+        },
+        {
+          "start": 68.06,
+          "end": 92.29,
+          "type": "VERSE_2",
+          "energyStart": 73,
+          "energyEnd": 75
+        },
+        {
+          "start": 92.29,
+          "end": 94.58,
+          "type": "PRE_CHORUS_2",
+          "energyStart": 42,
+          "energyEnd": 17
+        },
+        {
+          "start": 94.58,
+          "end": 120.11,
+          "type": "CHORUS_2",
+          "energyStart": 17,
+          "energyEnd": 0
+        },
+        {
+          "start": 120.11,
+          "end": 122.97,
+          "type": "PRE_CHORUS_3",
+          "energyStart": 0,
+          "energyEnd": 37
+        },
+        {
+          "start": 122.97,
+          "end": 146.97,
+          "type": "CHORUS_3",
+          "energyStart": 37,
+          "energyEnd": 70
+        },
+        {
+          "start": 146.97,
+          "end": 154.26,
+          "type": "SOLO",
+          "energyStart": 77,
+          "energyEnd": 81
+        },
+        {
+          "start": 154.26,
+          "end": 168,
+          "type": "OUTRO",
+          "energyStart": 73,
+          "energyEnd": 0
+        }
       ]
     },
     "pink_cloud": {
