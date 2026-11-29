@@ -2,6 +2,7 @@ package no.bangerfabrikken.blockparty.arena;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonParser;
 import no.bangerfabrikken.blockparty.BlockPartyMod;
 
@@ -10,6 +11,8 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Audio-derived lighting direction for the main playlist.
@@ -21,6 +24,8 @@ import java.util.Map;
 final class MusicShowDirector {
     private static final int WINDOW_TICKS = 10 * 20;
     private static final Map<String, int[]> ENERGY = new HashMap<>();
+    private static final Map<String, List<Section>> SECTIONS = new HashMap<>();
+    private record Section(double startSeconds, double endSeconds, double energyStart, double energyEnd) { }
     private static boolean loaded;
 
     private MusicShowDirector() { }
@@ -46,6 +51,26 @@ final class MusicShowDirector {
                     envelope[i] = Math.max(0, Math.min(100, values.getAsJsonArray().get(i).getAsInt()));
                 }
                 if (envelope.length > 0) ENERGY.put(entry.getKey(), envelope);
+
+                JsonElement sectionElement = entry.getValue().getAsJsonObject().get("sections");
+                if (sectionElement != null && sectionElement.isJsonArray()) {
+                    List<Section> sections = new ArrayList<>();
+                    for (JsonElement sectionValue : sectionElement.getAsJsonArray()) {
+                        if (!sectionValue.isJsonObject()) continue;
+                        JsonObject section = sectionValue.getAsJsonObject();
+                        double start = section.get("start").getAsDouble();
+                        double end = section.get("end").getAsDouble();
+                        double energyStart = Math.max(0.0, Math.min(100.0, section.get("energyStart").getAsDouble()));
+                        double energyEnd = Math.max(0.0, Math.min(100.0, section.get("energyEnd").getAsDouble()));
+                        if (start >= 0.0 && end > start) {
+                            sections.add(new Section(start, end, energyStart, energyEnd));
+                        }
+                    }
+                    if (!sections.isEmpty()) {
+                        sections.sort((a, b) -> Double.compare(a.startSeconds(), b.startSeconds()));
+                        SECTIONS.put(entry.getKey(), List.copyOf(sections));
+                    }
+                }
             }
             BlockPartyMod.LOGGER.info("Loaded {} per-track BlockParty lighting profiles.", ENERGY.size());
         } catch (Exception error) {
@@ -55,6 +80,21 @@ final class MusicShowDirector {
 
     static int energy(String trackId, long elapsedTicks) {
         load();
+        List<Section> sections = SECTIONS.get(trackId);
+        if (sections != null && !sections.isEmpty()) {
+            double seconds = Math.max(0L, elapsedTicks) / 20.0;
+            for (Section section : sections) {
+                if (seconds >= section.startSeconds() && seconds < section.endSeconds()) {
+                    double progress = (seconds - section.startSeconds())
+                            / (section.endSeconds() - section.startSeconds());
+                    return (int) Math.round(section.energyStart()
+                            + (section.energyEnd() - section.energyStart()) * progress);
+                }
+            }
+            if (seconds < sections.get(0).startSeconds()) return (int) Math.round(sections.get(0).energyStart());
+            return (int) Math.round(sections.get(sections.size() - 1).energyEnd());
+        }
+
         int[] envelope = ENERGY.get(trackId);
         if (envelope == null || envelope.length == 0) return 55;
         double position = Math.max(0L, elapsedTicks) / (double) WINDOW_TICKS;
