@@ -1,3 +1,9 @@
+# BlockParty 1.5.37
+
+- Added a hand-mapped song structure for "Det Går Likar No", covering the two-part intro, verses, pre-choruses, choruses, pre-verse, interlude, solo and outro using the supplied timestamps.
+- The manually mapped sections now drive the song's lighting energy envelope, including gradual builds through pre-choruses, stronger choruses, a moderately energetic solo and a fade-down outro.
+- Other songs continue using their measured audio-energy profiles until their structures are manually reviewed.
+
 # BlockParty 1.5.36
 
 - Added per-track StageBox lighting direction for all 23 tracks in the main playlist, using measured audio-energy envelopes from the bundled OGG files.
