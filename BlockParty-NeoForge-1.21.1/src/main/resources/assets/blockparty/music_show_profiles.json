@@ -447,6 +447,22 @@
         41,
         19,
         3
+      ],
+      "sections": [
+        {"start": 0, "end": 8, "type": "INTRO_TREKKSPILL", "energyStart": 16, "energyEnd": 20},
+        {"start": 8, "end": 19, "type": "INTRO_FULL", "energyStart": 24, "energyEnd": 34},
+        {"start": 19, "end": 35, "type": "VERSE_1", "energyStart": 34, "energyEnd": 40},
+        {"start": 35, "end": 51, "type": "PRE_CHORUS_1", "energyStart": 48, "energyEnd": 72},
+        {"start": 51, "end": 68, "type": "CHORUS_1", "energyStart": 88, "energyEnd": 92},
+        {"start": 68, "end": 71, "type": "PRE_VERSE", "energyStart": 28, "energyEnd": 30},
+        {"start": 71, "end": 87, "type": "VERSE_2", "energyStart": 34, "energyEnd": 42},
+        {"start": 87, "end": 104, "type": "PRE_CHORUS_2", "energyStart": 48, "energyEnd": 74},
+        {"start": 104, "end": 118, "type": "CHORUS_2", "energyStart": 88, "energyEnd": 94},
+        {"start": 118, "end": 133, "type": "INTERLUDE", "energyStart": 24, "energyEnd": 30},
+        {"start": 133, "end": 148, "type": "SOLO", "energyStart": 62, "energyEnd": 72},
+        {"start": 148, "end": 164, "type": "PRE_CHORUS_3", "energyStart": 50, "energyEnd": 76},
+        {"start": 164, "end": 186, "type": "CHORUS_3", "energyStart": 90, "energyEnd": 96},
+        {"start": 186, "end": 195, "type": "OUTRO", "energyStart": 32, "energyEnd": 8}
       ]
     },
     "daseduft_i_luften": {
