@@ -39,26 +39,27 @@ final class StageBoxController {
                      BlockPos regionA, BlockPos regionB, String phase,
                      int bpm, int targetRgb, UUID winnerId, ServerPlayer winner, long gameTick) {
         if (level == null || floorA == null || floorB == null) return;
+        int minX = Math.min(floorA.getX(), floorB.getX()) - 12;
+        int maxX = Math.max(floorA.getX(), floorB.getX()) + 12;
+        int minZ = Math.min(floorA.getZ(), floorB.getZ()) - 12;
+        int maxZ = Math.max(floorA.getZ(), floorB.getZ()) + 12;
+        int minY = Math.min(floorA.getY(), floorB.getY()) - 10;
+        int maxY = Math.max(floorA.getY(), floorB.getY()) + 40;
+        if (regionA != null && regionB != null) {
+            minX = Math.min(regionA.getX(), regionB.getX());
+            maxX = Math.max(regionA.getX(), regionB.getX());
+            minY = Math.min(regionA.getY(), regionB.getY()) - 2;
+            maxY = Math.max(regionA.getY(), regionB.getY()) + 40;
+            minZ = Math.min(regionA.getZ(), regionB.getZ());
+            maxZ = Math.max(regionA.getZ(), regionB.getZ());
+        }
+
+        // Ordinary Stage Lights are the primary show and have their own isolated failure boundary.
         try {
             ClassLoader loader = StageBoxController.class.getClassLoader();
             Class<?> lightClass = Class.forName(LIGHT, false, loader);
             List<?> lights = (List<?>) lightClass.getMethod("getLoadedLights",
                     net.minecraft.world.level.Level.class).invoke(null, level);
-
-            int minX = Math.min(floorA.getX(), floorB.getX()) - 12;
-            int maxX = Math.max(floorA.getX(), floorB.getX()) + 12;
-            int minZ = Math.min(floorA.getZ(), floorB.getZ()) - 12;
-            int maxZ = Math.max(floorA.getZ(), floorB.getZ()) + 12;
-            int minY = Math.min(floorA.getY(), floorB.getY()) - 10;
-            int maxY = Math.max(floorA.getY(), floorB.getY()) + 40;
-            if (regionA != null && regionB != null) {
-                minX = Math.min(regionA.getX(), regionB.getX());
-                maxX = Math.max(regionA.getX(), regionB.getX());
-                minY = Math.min(regionA.getY(), regionB.getY()) - 2;
-                maxY = Math.max(regionA.getY(), regionB.getY()) + 40;
-                minZ = Math.min(regionA.getZ(), regionB.getZ());
-                maxZ = Math.max(regionA.getZ(), regionB.getZ());
-            }
 
             // Keep lights active from the public countdown through gameplay. The only
             // intentional blackouts are the falling-floor transitions and the lobby.
@@ -207,6 +208,7 @@ final class StageBoxController {
         } catch (Throwable fountainError) {
             BlockPartyMod.LOGGER.warn("StageBox Spark Fountain control failed; ordinary Stage Lights remain active.", fountainError);
         }
+
 
         // Tracking spotlights are deliberately isolated: a spotlight settings issue must never
         // disable the ordinary Stage Lights above.
