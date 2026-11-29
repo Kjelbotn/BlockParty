@@ -120,8 +120,10 @@ final class StageBoxController {
                         (seed % 2) == 0, pos);
                 invoke(light, "setBeamSizePercent", new Class<?>[]{int.class, BlockPos.class},
                         24 + (seed % 5) * 4, pos);
+                // StageBox supports 32–256 blocks. Use a genuinely long throw so
+                // beams can reach the dancefloor from high-mounted fixtures.
                 invoke(light, "setBeamRangeBlocks", new Class<?>[]{int.class, BlockPos.class},
-                        18 + (seed % 5) * 2, pos);
+                        176 + (seed % 5) * 16, pos);
             }
             // Spark Fountains are independently discovered by BlockParty; no Speaker/Wire is needed.
             Class<?> fountainClass = Class.forName("com.example.stagebox.block.entity.SparkFountainBlockEntity", false, loader);
