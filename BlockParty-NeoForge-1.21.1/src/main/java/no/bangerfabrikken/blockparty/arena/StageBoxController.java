@@ -36,7 +36,7 @@ final class StageBoxController {
     static void tick(ServerLevel level, BlockPos floorA, BlockPos floorB,
                      BlockPos regionA, BlockPos regionB, String phase,
                      int bpm, int beatOffsetTicks, int preMatchCountdownElapsedTicks,
-                     UUID winnerId, ServerPlayer winner, long gameTick) {
+                     String trackId, UUID winnerId, ServerPlayer winner, long gameTick) {
         if (level == null || floorA == null || floorB == null) return;
         int minX = Math.min(floorA.getX(), floorB.getX()) - 12;
         int maxX = Math.max(floorA.getX(), floorB.getX()) + 12;
@@ -122,6 +122,13 @@ final class StageBoxController {
                             liftToSky ? 24 : 12, pos);
                     invoke(light, "setBeamRangeBlocks", new Class<?>[]{int.class, BlockPos.class},
                             192, pos);
+                    continue;
+                }
+
+                // Dåseduft i luften has a hand-authored cue sheet, timed from the actual
+                // client playback clock. The callouts are accented independently of BPM.
+                if ("daseduft_i_luften".equals(trackId)) {
+                    applyDaseduftCue(light, pos, key, seed, gameTick);
                     continue;
                 }
 
@@ -222,6 +229,11 @@ final class StageBoxController {
                 managedFountains++;
                 String key = level.dimension().location() + ":fountain:" + pos.asLong();
                 boolean enabled = showActive;
+                if ("daseduft_i_luften".equals(trackId)) {
+                    int songSecond = (int) (gameTick / 20L);
+                    enabled = showActive && songSecond < 168
+                            && (songSecond < 60 || songSecond >= 60 && songSecond < 168);
+                }
                 int paletteIndex = Math.floorMod((int) (fountainBar + pos.hashCode()), CONCERT_PALETTE.length);
                 int fountainColor = nearestFountainColor(loader, CONCERT_PALETTE[paletteIndex]);
                 int seed = Math.floorMod(pos.hashCode(), 10_000);
@@ -347,6 +359,70 @@ final class StageBoxController {
             }
         }
         return bestId;
+    }
+
+    private static void applyDaseduftCue(Object light, BlockPos pos, String key,
+                                          int seed, long playbackTicks) throws Exception {
+        double seconds = Math.max(0.0, playbackTicks / 20.0);
+        // Cue-sheet sections: intro, verses, choruses, sax solos and outro.
+        int color;
+        int mode;
+        int speed;
+        int brightness;
+        int beam;
+        boolean wide;
+        if (seconds < 8.79) { color=0x35C9FF; mode=0; speed=18; brightness=42; beam=18; wide=false; }
+        else if (seconds < 33.40) { color=0x22C55E; mode=1; speed=15; brightness=48; beam=22; wide=false; }
+        else if (seconds < 35.71) { color=0xFFD166; mode=2; speed=27; brightness=94; beam=12; wide=false; }
+        else if (seconds < 60.92) { color=0xEC4899; mode=2; speed=24; brightness=82; beam=30; wide=true; }
+        else if (seconds < 68.06) { color=0x8B5CF6; mode=1; speed=29; brightness=88; beam=36; wide=true; }
+        else if (seconds < 92.29) { color=0x22C55E; mode=0; speed=17; brightness=50; beam=22; wide=false; }
+        else if (seconds < 94.58) { color=0xFFD166; mode=2; speed=28; brightness=96; beam=12; wide=false; }
+        else if (seconds < 120.11) { color=0xEC4899; mode=2; speed=25; brightness=84; beam=32; wide=true; }
+        else if (seconds < 122.97) { color=0xFFD166; mode=1; speed=30; brightness=98; beam=12; wide=false; }
+        else if (seconds < 146.97) { color=0xF97316; mode=2; speed=27; brightness=92; beam=34; wide=true; }
+        else if (seconds < 154.26) { color=0xEC4899; mode=2; speed=30; brightness=96; beam=38; wide=true; }
+        else if (seconds < 168.0) { color=0x8B5CF6; mode=1; speed=28; brightness=88; beam=40; wide=true; }
+        else {
+            invoke(light, "setBrightnessPercent", new Class<?>[]{int.class, BlockPos.class}, 0, pos);
+            invoke(light, "applyPowerCommand", new Class<?>[]{boolean.class, BlockPos.class}, false, pos);
+            LAST_BRIGHTNESS.put(key, 0);
+            return;
+        }
+
+        // Distinct fixture offsets create a moving, multi-colour stage rather than a wall of identical beams.
+        int fixtureColor = switch (Math.floorMod(seed / 7, 4)) {
+            case 0 -> color;
+            case 1 -> blendColor(color, 0x35C9FF, 0.28);
+            case 2 -> blendColor(color, 0xFFFFFF, 0.18);
+            default -> blendColor(color, 0x8B5CF6, 0.24);
+        };
+        boolean vocalHit = nearCue(seconds, 0.28) || nearCue(seconds, 0.86)
+                || nearCue(seconds, 1.35) || nearCue(seconds, 33.40)
+                || nearCue(seconds, 34.21) || nearCue(seconds, 35.04)
+                || nearCue(seconds, 92.29) || nearCue(seconds, 93.08)
+                || nearCue(seconds, 93.83) || nearCue(seconds, 120.11)
+                || nearCue(seconds, 121.01) || nearCue(seconds, 121.98);
+        boolean finalHit = nearCue(seconds, 168.0);
+        int pulse = vocalHit ? 100 : brightness + (int) Math.round(8.0 * Math.sin(seconds * 2.8 + seed));
+        invoke(light, "applyPowerCommand", new Class<?>[]{boolean.class, BlockPos.class}, true, pos);
+        invoke(light, "setBrightnessPercent", new Class<?>[]{int.class, BlockPos.class},
+                Math.min(100, pulse), pos);
+        invoke(light, "setColorRgb", new Class<?>[]{int.class, BlockPos.class}, fixtureColor, pos);
+        invoke(light, "setEffectMode", new Class<?>[]{int.class, BlockPos.class}, mode, pos);
+        invoke(light, "setSpeedPercent", new Class<?>[]{int.class, BlockPos.class},
+                Math.max(10, Math.min(35, speed + Math.floorMod(seed, 5) - 2)), pos);
+        invoke(light, "setDiscoWideSpread", new Class<?>[]{boolean.class, BlockPos.class}, wide, pos);
+        invoke(light, "setBeamSizePercent", new Class<?>[]{int.class, BlockPos.class},
+                Math.min(50, beam + Math.floorMod(seed, 4) * 2), pos);
+        invoke(light, "setBeamRangeBlocks", new Class<?>[]{int.class, BlockPos.class},
+                160 + Math.floorMod(seed, 4) * 16, pos);
+        LAST_BRIGHTNESS.put(key, pulse);
+        LAST_COLOR.put(key, fixtureColor);
+    }
+
+    private static boolean nearCue(double seconds, double cueSeconds) {
+        return Math.abs(seconds - cueSeconds) <= 0.16;
     }
 
     private static int blendColor(int from, int to, double amount) {
