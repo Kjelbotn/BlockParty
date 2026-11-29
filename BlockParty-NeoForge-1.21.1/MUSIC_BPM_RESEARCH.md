@@ -45,7 +45,7 @@ This file documents the 23 tracks that play in the main BlockParty arena, where 
 - `MusicTrackManager` converts the phase offset to 50 ms server ticks.
 - StageBox uses the selected track's elapsed playback clock, subtracts the track-specific beat offset, and retains fractional ticks-per-beat (`1200 / BPM`) rather than rounding the beat length.
 - Fixtures use different subdivisions (every beat, every second beat, every fourth beat, and offbeat accents), but all subdivisions derive from the same track clock.
-- StageBox updates at 10 Hz. This gives a 100 ms control-update interval; the actual visible flash also depends on StageBox's client-side rendering and audio playback scheduling.
+- StageBox control is updated every server tick (20 Hz), giving a 50 ms control-update interval; the actual visible flash also depends on StageBox's client-side rendering and audio playback scheduling.
 
 ## Maintenance
 
