@@ -179,7 +179,7 @@ final class StageBoxController {
                 managedFountains++;
                 String key = level.dimension().location() + ":fountain:" + pos.asLong();
                 boolean enabled = showActive && targetRgb >= 0;
-                int fountainColor = targetRgb >= 0 ? nearestFountainColor(loader, targetRgb) : 0;
+                int fountainColor = targetRgb >= 0 ? nearestFountainColor(loader, targetRgb) : 0x16D9FF;
                 int seed = Math.floorMod(pos.hashCode(), 10_000);
                 // Use restrained patterns and stagger their phases by fixture position.
                 int mode = new int[]{0, 2, 5, 9, 6, 0, 2, 5}[seed % 8];
@@ -204,7 +204,10 @@ final class StageBoxController {
                 lastManagedFountainCount = managedFountains;
             }
         } catch (ClassNotFoundException missingFountain) {
-            // Fountains are optional; ordinary Stage Lights continue normally.
+            if (!warnedMissing) {
+                BlockPartyMod.LOGGER.info("StageBox Spark Fountains not detected; ordinary Stage Lights remain available.");
+                warnedMissing = true;
+            }
         } catch (Throwable fountainError) {
             BlockPartyMod.LOGGER.warn("StageBox Spark Fountain control failed; ordinary Stage Lights remain active.", fountainError);
         }
