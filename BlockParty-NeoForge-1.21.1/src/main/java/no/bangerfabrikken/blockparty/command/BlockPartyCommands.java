@@ -135,6 +135,10 @@ public final class BlockPartyCommands {
                         .requires(source -> source.hasPermission(2))
                         .then(Commands.argument("id", StringArgumentType.word())
                                 .executes(context -> start(context.getSource(), StringArgumentType.getString(context, "id")))))
+                .then(Commands.literal("debug")
+                        .requires(source -> source.hasPermission(2))
+                        .then(Commands.argument("id", StringArgumentType.word())
+                                .executes(context -> debug(context.getSource(), StringArgumentType.getString(context, "id")))))
                 .then(Commands.literal("forcestart")
                         .requires(source -> source.hasPermission(2))
                         .then(Commands.argument("id", StringArgumentType.word())
@@ -652,6 +656,24 @@ public final class BlockPartyCommands {
         return 1;
     }
 
+    private static int debug(CommandSourceStack source, String id) throws CommandSyntaxException {
+        ServerPlayer controller = source.getPlayerOrException();
+        Arena arena = getArena(source, id);
+        if (arena == null) return 0;
+        if (!arena.containsPlayer(controller.getUUID())) {
+            source.sendFailure(Component.literal("Bli med i lobbyen først med /bp join " + id + ", og stem på ønsket låt før du starter Debug Mode."));
+            return 0;
+        }
+        try {
+            arena.startDebug(source.getServer(), controller);
+            source.sendSuccess(() -> Component.literal("Debug Mode startet i arenaen \"" + id + "\". Du blir værende i lobbyen; matchen kjører uten dansere.").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD), true);
+            return 1;
+        } catch (IllegalStateException exception) {
+            source.sendFailure(Component.literal(exception.getMessage()));
+            return 0;
+        }
+    }
+
     private static int forceStart(CommandSourceStack source, String id) {
         Arena arena = getArena(source, id);
         if (arena == null) return 0;
@@ -817,7 +839,7 @@ public final class BlockPartyCommands {
         source.sendSuccess(() -> Component.literal("/bp paste-arena-text <id> [north|south|east|west] – plasser farge-/rundedisplayet"), false);
         source.sendSuccess(() -> Component.literal("Høyreklikk den turkise Join-stjernen i lobbyen for å bli med. /bp join <id> er fortsatt tilgjengelig som reserve."), false);
         source.sendSuccess(() -> Component.literal("Høyreklikk Music Vote-boken for å stemme på musikk | /bp leave – forlat"), false);
-        source.sendSuccess(() -> Component.literal("/bp start <id> – start manuelt | /bp forcestart <id> – admin solo-test (1 spiller) | /bp stop <id> – stopp"), false);
+        source.sendSuccess(() -> Component.literal("/bp start <id> – start manuelt | /bp forcestart <id> – admin solo-test | /bp debug <id> – kjør en tom testmatch fra lobbyen | /bp stop <id> – stopp"), false);
         source.sendSuccess(() -> Component.literal("Alle matcher har opptil 25 runder. Rundetiden blir kortere utover i matchen."), false);
         source.sendSuccess(() -> Component.literal("/bp list – vis arenaer | /bp status <id> – vis status"), false);
         source.sendSuccess(() -> Component.literal("/bp leaderboard – se topp 5 | /bp rank – spillerprofil | /bp ranklist – alle ranker og poengkrav"), false);
