@@ -12,6 +12,7 @@ on:
       - release/1.4.20
       - 'release/**'
       - feature/1.5.25-stagebox-integration
+      - fix/1.5.30-stagebox-light-regression
   pull_request:
     branches:
       - main
