@@ -73,6 +73,7 @@ final class StageBoxController {
                 if (!inside(pos, minX, maxX, minY, maxY, minZ, maxZ)) continue;
                 managedLights++;
                 String key = level.dimension().location() + ":" + pos.asLong();
+                int seed = Math.floorMod(pos.hashCode(), 10_000);
 
                 // Keep roughly 60% of fixtures active at once; rotate the inactive group
                 // every eight beats so the stage has breathing room without going dark.
@@ -98,7 +99,6 @@ final class StageBoxController {
                 invoke(light, "applyPowerCommand", new Class<?>[]{boolean.class, BlockPos.class}, true, pos);
 
                 // Stable position-derived offsets give every fixture its own movement and pulse timing.
-                int seed = Math.floorMod(pos.hashCode(), 10_000);
                 double beatTicks = bpm > 0 ? 1200.0 / bpm : 30.0;
                 // Keep fractional beat lengths intact (e.g. 127 BPM); do not round ticks per beat.
                 double beatPhase = (gameTick / beatTicks) * Math.PI * 2.0;
