@@ -259,6 +259,9 @@ public final class Arena {
     private int previousPattern = -1;
     private final List<Integer> recentPatterns = new ArrayList<>();
     private boolean soloMode;
+    /** True while running a no-player rehearsal controlled from the lobby. */
+    private boolean debugMode;
+    private UUID debugBotId;
     private UUID lastEliminatedPlayer;
     private UUID matchWinnerId;
     private final List<String> lastPodium = new ArrayList<>();
@@ -819,6 +822,27 @@ public final class Arena {
         start(player.getServer());
     }
 
+    /** Starts a complete match rehearsal while the administrator remains in the lobby. */
+    public void startDebug(MinecraftServer server, ServerPlayer controller) {
+        if (controller == null || !players.contains(controller.getUUID())) {
+            throw new IllegalStateException("Du må være påmeldt i arenaens lobby før du starter Debug Mode.");
+        }
+        if (phase != Phase.WAITING && phase != Phase.COUNTDOWN && phase != Phase.TELEPORT_COUNTDOWN) {
+            throw new IllegalStateException("Arenaen kjører allerede.");
+        }
+        debugMode = true;
+        debugBotId = UUID.randomUUID();
+        try {
+            start(server);
+        } catch (RuntimeException exception) {
+            debugMode = false;
+            debugBotId = null;
+            throw exception;
+        }
+        broadcast(Component.literal("DEBUG MODE: Matchen kjøres uten dansere. Musikk, lys og runder testes automatisk; ingen statistikk registreres.")
+                .withStyle(ChatFormatting.AQUA));
+    }
+
     public void start(MinecraftServer server) {
         if (phase != Phase.WAITING && phase != Phase.COUNTDOWN && phase != Phase.TELEPORT_COUNTDOWN) {
             throw new IllegalStateException("Arenaen kjører allerede.");
@@ -862,7 +886,8 @@ public final class Arena {
         }
         updateArenaWelcomeDisplay();
         alive.clear();
-        alive.addAll(players);
+        if (debugMode && debugBotId != null) alive.add(debugBotId);
+        else alive.addAll(players);
         eliminatedPlayers.clear();
         pendingEliminations.clear();
         lastEliminatedPlayer = null;
@@ -890,7 +915,7 @@ public final class Arena {
         rainbowRushColors.clear();
         invisibleColorsHidden = false;
         previousPattern = -1;
-        soloMode = players.size() == 1;
+        soloMode = debugMode || players.size() == 1;
         activeBeacons.clear();
         lastPowerupRound = -10;
         colorRainCharges = 0;
@@ -926,6 +951,7 @@ public final class Arena {
         for (UUID uuid : players) matchStartPersonalBest.put(uuid, PlayerStatsManager.getRecord(uuid).personalBest());
         // The lobby countdown has ended; players are teleported before the final countdown.
         for (UUID uuid : new ArrayList<>(alive)) {
+            if (debugMode && uuid.equals(debugBotId)) continue;
             ServerPlayer player = server.getPlayerList().getPlayer(uuid);
             if (player == null) {
                 alive.remove(uuid);
@@ -4730,6 +4756,27 @@ public final class Arena {
 
     private void resolveRound() {
         pendingEliminations.clear();
+        // A rehearsal has no physical dancers to eliminate. Keep its virtual survivor
+        // alive so the normal FALL/round-transition pipeline can run to completion.
+        if (debugMode) {
+            playSound(ModSounds.ROUND_END, SoundSource.PLAYERS, 0.65F, 1.0F);
+            removeActiveBeacon();
+            clearActivePowerUps(level.getServer());
+            for (Map.Entry<BlockPos, BlockState> entry : floorSnapshot.entrySet()) {
+                DyeColor color = BlockPartyColors.getColor(entry.getValue());
+                if (infectedFloorBlocks.contains(entry.getKey())
+                        || (color != targetColor && (secondaryTargetColor == null || color != secondaryTargetColor))) {
+                    level.setBlock(entry.getKey(), Blocks.AIR.defaultBlockState(), 3);
+                }
+            }
+            infectedFloorBlocks.clear();
+            pendingTntRainBombs.clear();
+            pauseMusic();
+            phase = Phase.FALL;
+            timerTicks = getFallDurationTicks();
+            broadcastActionBar(Component.literal("✖ STOP! ✖").withStyle(ChatFormatting.RED));
+            return;
+        }
         for (UUID uuid : alive) {
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(uuid);
             if (player == null) {
@@ -4880,6 +4927,22 @@ public final class Arena {
 
     private void declareWinner() {
         if (phase == Phase.FINISHING) return;
+        if (debugMode) {
+            stopMusic();
+            colorRainCharges = 0;
+            pendingColorRainBlocks.clear();
+            clearActivePowerUps(level.getServer());
+            removeActiveBeacon();
+            restoreOriginalFloor();
+            matchWinnerId = null;
+            lastPodium.clear();
+            lastPodiumPlayers.clear();
+            broadcast(Component.literal("DEBUG MODE fullført: " + round + " runder testet. Ingen spillerstatistikk ble endret.")
+                    .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
+            phase = Phase.FINISHING;
+            timerTicks = 120;
+            return;
+        }
         stopMusic();
         colorRainCharges = 0;
         pendingColorRainBlocks.clear();
@@ -5114,6 +5177,8 @@ public final class Arena {
         lastPowerupRound = -10;
         soloMode = false;
         lastEliminatedPlayer = null;
+        debugMode = false;
+        debugBotId = null;
         if (level != null && originalDayTime != Long.MIN_VALUE) {
             level.setDayTime(originalDayTime);
             if (originalDaylightCycle != null) {
