@@ -182,15 +182,13 @@ final class StageBoxController {
             Constructor<?> fountainCtor = settingsClass.getConstructor(boolean.class, boolean.class,
                     int.class, int.class, int.class, int.class, int.class, int.class, int.class, int.class, int.class);
             int managedFountains = 0;
-            boolean lobby = "WAITING".equals(phase);
-            boolean floorGone = "FALL".equals(phase) || "WAITING_FOR_COLOR".equals(phase);
             boolean finishing = "FINISHING".equals(phase);
-            boolean showActive = !lobby && !floorGone;
-            int managedFountains = 0;
+            boolean playablePhase = "PREPARE".equals(phase)
+                    || "MEMORY_REVEAL".equals(phase) || "MEMORY_FIND".equals(phase);
+            boolean showActive = playablePhase || finishing;
             for (Object fountain : fountains) {
                 BlockPos pos = (BlockPos) fountain.getClass().getMethod("getBlockPos").invoke(fountain);
                 if (!inside(pos, minX, maxX, minY, maxY, minZ, maxZ)) continue;
-                managedFountains++;
                 managedFountains++;
                 String key = level.dimension().location() + ":fountain:" + pos.asLong();
                 boolean enabled = showActive && targetRgb >= 0;
@@ -211,13 +209,6 @@ final class StageBoxController {
                 }
             }
 
-            if (!reportedFountainDiscovery || fountains.size() != lastLoadedFountainCount || managedFountains != lastManagedFountainCount) {
-                BlockPartyMod.LOGGER.info("StageBox fountains: {} loaded, {} inside arena bounds (phase={}, active={}).",
-                        fountains.size(), managedFountains, phase, showActive);
-                reportedFountainDiscovery = true;
-                lastLoadedFountainCount = fountains.size();
-                lastManagedFountainCount = managedFountains;
-            }
             if (!reportedFountainDiscovery || fountains.size() != lastLoadedFountainCount || managedFountains != lastManagedFountainCount) {
                 BlockPartyMod.LOGGER.info("StageBox fountains: {} loaded, {} inside arena bounds (phase={}, active={}).",
                         fountains.size(), managedFountains, phase, showActive);
