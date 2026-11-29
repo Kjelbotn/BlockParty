@@ -1,3 +1,9 @@
+# BlockParty 1.5.39
+
+- Fixed per-song StageBox choreography: hand-authored section types now select distinct palettes, brightness/pulse strength, movement modes, speed, beam spread/size and Spark Fountain patterns/intensity.
+- Applied the supplied Det Går Likar No timeline as explicit intro, verse, pre-chorus, chorus, pre-verse, interlude, solo and outro looks. Section changes follow the elapsed song playback clock and BPM beat pulse.
+- Kept generic energy-envelope behaviour as the fallback for tracks without hand-authored section markers.
+
 # Changelog
 
 ## 1.4.65
