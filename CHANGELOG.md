@@ -1,3 +1,10 @@
+# BlockParty 1.5.42
+
+- Added a hand-authored lighting structure for “Dåseduft i luften” using the existing per-track music show director.
+- The song now transitions through its intro, verses, pre-choruses, choruses, saxophone solos and outro with section-specific palettes, brightness, movement, beam spread and Spark Fountain patterns.
+- The song's spoken count-in remains excluded from the generic five-second pre-match lighting cue.
+- Preserved the 1.5.41 music-show architecture and all other newer changes.
+
 # BlockParty 1.5.38
 
 - Added admin-only `/bp debug <id>` for a complete no-player rehearsal controlled from the lobby.
