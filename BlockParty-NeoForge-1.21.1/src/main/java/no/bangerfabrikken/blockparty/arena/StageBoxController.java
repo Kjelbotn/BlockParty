@@ -34,7 +34,7 @@ final class StageBoxController {
     private StageBoxController() { }
 
     static void tick(ServerLevel level, BlockPos floorA, BlockPos floorB,
-                     BlockPos regionA, BlockPos regionB, String phase,
+                     BlockPos regionA, BlockPos regionB, String phase, String trackId,
                      int bpm, int beatOffsetTicks, int preMatchCountdownElapsedTicks,
                      UUID winnerId, ServerPlayer winner, long gameTick) {
         if (level == null || floorA == null || floorB == null) return;
@@ -67,6 +67,17 @@ final class StageBoxController {
             boolean preMatchSequence = preMatchCountdownElapsedTicks >= 0
                     && preMatchCountdownElapsedTicks < 100;
             boolean showActive = playablePhase || preMatchSequence;
+            int musicEnergy = MusicShowDirector.energy(trackId, gameTick);
+            int songStyle = MusicShowDirector.style(trackId);
+            int[][] songPalettes = {
+                    {0x22D3EE,0x2563EB,0xA78BFA,0xF0ABFC},
+                    {0xF97316,0xFACC15,0xEF4444,0xFB7185},
+                    {0x34D399,0x14B8A6,0x60A5FA,0xA3E635},
+                    {0xE879F9,0xA855F7,0x6366F1,0xF472B6},
+                    {0xFDE047,0xFB923C,0xF43F5E,0xF8FAFC},
+                    {0x38BDF8,0x818CF8,0xC084FC,0xF0FDFA}
+            };
+            int[] songPalette = songPalettes[songStyle];
             int managedLights = 0;
             for (Object light : lights) {
                 BlockPos pos = (BlockPos) light.getClass().getMethod("getBlockPos").invoke(light);
@@ -80,7 +91,8 @@ final class StageBoxController {
                 double gateBeatTicks = bpm > 0 ? 1200.0 / bpm : 30.0;
                 long gateElapsedTicks = Math.max(0L, gameTick - beatOffsetTicks);
                 long gateCycle = (long) Math.floor(gateElapsedTicks / (gateBeatTicks * 8.0));
-                boolean fixtureShowActive = preMatchSequence || (showActive && Math.floorMod(seed + (int) gateCycle, 5) < 3);
+                boolean fixtureShowActive = preMatchSequence || (showActive
+                        && (musicEnergy >= 72 || Math.floorMod(seed + (int) gateCycle, 5) < 3));
 
                 // Never allow StageBox's own speaker/audio synchronization to drive BlockParty lights.
                 invoke(light, "setSyncWithSpeaker",
@@ -143,8 +155,9 @@ final class StageBoxController {
 
                 double slowCycle = gameTick / (150.0 + (seed % 45));
                 double breath = 0.5 + 0.5 * Math.sin(slowCycle + (seed % 1000) / 1000.0 * Math.PI * 2.0);
-                int brightness = (int) Math.round(26 + breath * 9 + beatPulse * 43);
-                brightness = Math.max(24, Math.min(80, brightness));
+                int energyLift = musicEnergy < 25 ? -7 : musicEnergy < 50 ? 0 : musicEnergy < 72 ? 8 : 16;
+                int brightness = (int) Math.round(22 + breath * 8 + beatPulse * (musicEnergy >= 72 ? 55 : 36) + energyLift);
+                brightness = Math.max(18, Math.min(92, brightness));
 
                 int previousBrightness = LAST_BRIGHTNESS.getOrDefault(key, 0);
                 int smoothedBrightness = previousBrightness + Math.max(-55, Math.min(35, brightness - previousBrightness));
@@ -154,11 +167,11 @@ final class StageBoxController {
 
                 // Use a restrained concert palette instead of unrestricted random hues.
                 // Every four beats the palette advances; fixture offsets keep the stage varied.
-                long colorCycle = Math.max(0L, beatIndex) / 4L;
-                int paletteIndex = Math.floorMod((int) (colorCycle + seed / 3), CONCERT_PALETTE.length);
+                long colorCycle = Math.max(0L, beatIndex) / (musicEnergy >= 72 ? 2L : 4L);
+                int paletteIndex = Math.floorMod((int) (colorCycle + seed / 3), songPalette.length);
                 // Keep the full concert palette during the winner presentation too.
                 // Only the dedicated winner-tracking spotlight uses the gold accent.
-                int animatedColor = CONCERT_PALETTE[paletteIndex];
+                int animatedColor = songPalette[paletteIndex];
                 int previousColor = LAST_COLOR.getOrDefault(key, animatedColor);
                 int blendedColor = blendColor(previousColor, animatedColor, 0.72);
                 LAST_COLOR.put(key, blendedColor);
@@ -166,12 +179,13 @@ final class StageBoxController {
 
                 // StageBox's native Rotate / Sparkle / Orbit modes are distributed by
                 // fixture and changed on four-bar phrases to create concert-style sections.
-                long phraseIndex = Math.max(0L, beatIndex) / 16L;
-                long movementCycle = phraseIndex + Math.floorMod(seed, 3);
+                long phraseIndex = Math.max(0L, beatIndex) / (musicEnergy >= 72 ? 8L : 16L);
+                long movementCycle = phraseIndex + Math.floorMod(seed, 3) + songStyle;
                 // StageBox's native Rotate / Sparkle / Orbit modes are assigned in
                 // staggered groups, then change together on musical 4-bar phrases.
-                int effectMode = Math.floorMod((int) (seed + movementCycle), 3);
-                int speed = 12 + Math.floorMod(seed * 3 + (int) movementCycle * 5, 17); // 12–28%
+                int effectMode = musicEnergy < 25 ? 0 : Math.floorMod((int) (seed + movementCycle + songStyle), 3);
+                int speed = (musicEnergy >= 72 ? 24 : musicEnergy < 25 ? 7 : 14)
+                        + Math.floorMod(seed * 3 + (int) movementCycle * 5, 12);
                 invoke(light, "setEffectMode", new Class<?>[]{int.class, BlockPos.class}, effectMode, pos);
                 invoke(light, "setSpeedPercent", new Class<?>[]{int.class, BlockPos.class}, speed, pos);
                 boolean wideSpread = Math.floorMod(seed + (int) (movementCycle / 2L), 2) == 0;
@@ -222,12 +236,14 @@ final class StageBoxController {
                 managedFountains++;
                 String key = level.dimension().location() + ":fountain:" + pos.asLong();
                 boolean enabled = showActive;
-                int paletteIndex = Math.floorMod((int) (fountainBar + pos.hashCode()), CONCERT_PALETTE.length);
-                int fountainColor = nearestFountainColor(loader, CONCERT_PALETTE[paletteIndex]);
+                int musicEnergy = MusicShowDirector.energy(trackId, gameTick);
+                int style = MusicShowDirector.style(trackId);
+                int[] fountainPalette = {0x22D3EE,0xF97316,0x34D399,0xE879F9,0xFDE047,0x38BDF8};
+                int fountainColor = nearestFountainColor(loader, fountainPalette[style]);
                 int seed = Math.floorMod(pos.hashCode(), 10_000);
                 // Rotate through all ten native spark patterns on 4-bar phrases.
                 int mode = Math.floorMod((int) (fountainBar / 4L + seed), 10);
-                int intensity = enabled ? (Math.floorMod((int) fountainBeat, 4) == 0 ? 76 : 56 + seed % 9) : 0;
+                int intensity = enabled ? (musicEnergy >= 72 ? 88 : musicEnergy >= 45 ? 62 : 36) : 0;
                 Object settings = fountainCtor.newInstance(enabled, false, mode,
                         5 + seed % 3, 55 + seed % 16, intensity,
                         48 + seed % 18, 36, 35 + seed % 31,
