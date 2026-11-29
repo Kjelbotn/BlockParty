@@ -77,7 +77,7 @@ final class StageBoxController {
                 // Keep roughly 60% of fixtures active at once; rotate the inactive group
                 // every eight beats so the stage has breathing room without going dark.
                 double gateBeatTicks = bpm > 0 ? 1200.0 / bpm : 30.0;
-                long gateCycle = gameTick / Math.max(1L, (long) Math.ceil(gateBeatTicks * 8.0));
+                long gateCycle = (long) Math.floor(gameTick / (gateBeatTicks * 8.0));
                 boolean fixtureShowActive = showActive && Math.floorMod(seed + (int) gateCycle, 5) < 3;
 
                 // Never allow StageBox's own speaker/audio synchronization to drive BlockParty lights.
@@ -100,7 +100,7 @@ final class StageBoxController {
                 // Stable position-derived offsets give every fixture its own movement and pulse timing.
                 int seed = Math.floorMod(pos.hashCode(), 10_000);
                 double beatTicks = bpm > 0 ? 1200.0 / bpm : 30.0;
-                double beatPhase = ((gameTick % Math.max(1L, (long) Math.ceil(beatTicks))) / beatTicks) * Math.PI * 2.0;
+                double beatPhase = (gameTick / beatTicks) * Math.PI * 2.0;
                 // All fixtures share the exact same music-clock beat phase. A sharp
                 // accent on beat one makes BPM synchronization visibly readable.
                 double beatPulse = Math.pow(Math.max(0.0, Math.cos(beatPhase)), 12.0);
@@ -117,7 +117,7 @@ final class StageBoxController {
 
                 // Use a restrained concert palette instead of unrestricted random hues.
                 // Every four beats the palette advances; fixture offsets keep the stage varied.
-                long colorCycle = gameTick / Math.max(1L, (long) Math.ceil(beatTicks * 4.0));
+                long colorCycle = (long) Math.floor(gameTick / (beatTicks * 4.0));
                 int[] palette = {0x35C9FF, 0x8B5CF6, 0xEC4899, 0xFFD166};
                 int paletteIndex = Math.floorMod((int) (colorCycle + seed / 3), palette.length);
                 int animatedColor = finishing ? 0xFFD84A : palette[paletteIndex];
