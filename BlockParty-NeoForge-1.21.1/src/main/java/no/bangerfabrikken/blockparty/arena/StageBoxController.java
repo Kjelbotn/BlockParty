@@ -5,7 +5,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import no.bangerfabrikken.blockparty.BlockPartyMod;
 
-import java.awt.Color;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.util.HashMap;
@@ -21,6 +20,9 @@ final class StageBoxController {
     private static final String LIGHT = "com.example.stagebox.block.entity.StageLightBlockEntity";
     private static final String SPOTLIGHT = "com.example.stagebox.block.entity.TrackingSpotlightBlockEntity";
     private static final String SETTINGS = "com.example.stagebox.spotlight.TrackingSpotlightSettings";
+    private static final int[] CONCERT_PALETTE = {
+            0x35C9FF, 0x8B5CF6, 0xEC4899, 0xFFD166, 0x22C55E, 0xF97316
+    };
 
     private static boolean warnedMissing;
     private static boolean warnedLights;
@@ -32,7 +34,7 @@ final class StageBoxController {
 
     static void tick(ServerLevel level, BlockPos floorA, BlockPos floorB,
                      BlockPos regionA, BlockPos regionB, String phase,
-                     int bpm, int targetRgb, UUID winnerId, ServerPlayer winner, long gameTick) {
+                     int bpm, int beatOffsetTicks, int targetRgb, UUID winnerId, ServerPlayer winner, long gameTick) {
         if (level == null || floorA == null || floorB == null) return;
         int minX = Math.min(floorA.getX(), floorB.getX()) - 12;
         int maxX = Math.max(floorA.getX(), floorB.getX()) + 12;
@@ -77,7 +79,8 @@ final class StageBoxController {
                 // Keep roughly 60% of fixtures active at once; rotate the inactive group
                 // every eight beats so the stage has breathing room without going dark.
                 double gateBeatTicks = bpm > 0 ? 1200.0 / bpm : 30.0;
-                long gateCycle = (long) Math.floor(gameTick / (gateBeatTicks * 8.0));
+                long gateElapsedTicks = Math.max(0L, gameTick - beatOffsetTicks);
+                long gateCycle = (long) Math.floor(gateElapsedTicks / (gateBeatTicks * 8.0));
                 boolean fixtureShowActive = showActive && Math.floorMod(seed + (int) gateCycle, 5) < 3;
 
                 // Never allow StageBox's own speaker/audio synchronization to drive BlockParty lights.
@@ -98,23 +101,25 @@ final class StageBoxController {
                 invoke(light, "applyPowerCommand", new Class<?>[]{boolean.class, BlockPos.class}, true, pos);
 
                 // Stable position-derived offsets give every fixture its own movement and pulse timing.
-                double beatTicks = 1200.0 / bpm;
-                // Keep fractional beat lengths intact. Every fixture stays locked to the
-                // same track clock, but uses a different musical subdivision/pattern.
-                double beatPosition = gameTick / beatTicks;
+                double beatTicks = bpm > 0 ? 1200.0 / bpm : 30.0;
+                // Beat zero is the first measured musical transient, not necessarily
+                // the first audio sample. Fractional BPM timing remains unrounded.
+                long elapsedBeatTicks = gameTick - beatOffsetTicks;
+                double beatPosition = elapsedBeatTicks / beatTicks;
                 long beatIndex = (long) Math.floor(beatPosition);
                 double beatFraction = beatPosition - beatIndex;
                 int rhythmGroup = Math.floorMod(seed, 4);
                 double pulsePhase = rhythmGroup == 3 ? (beatFraction - 0.5) * Math.PI * 2.0
                         : beatFraction * Math.PI * 2.0;
-                double beatPulse = Math.pow(Math.max(0.0, Math.cos(pulsePhase)), 5.0);
+                double beatPulse = gameTick < beatOffsetTicks ? 0.0
+                        : Math.pow(Math.max(0.0, Math.cos(pulsePhase)), 5.0);
                 if (rhythmGroup == 1 && Math.floorMod(beatIndex, 2) != 0) beatPulse = 0.0;
                 if (rhythmGroup == 2 && Math.floorMod(beatIndex, 4) != 0) beatPulse = 0.0;
 
                 double slowCycle = gameTick / (150.0 + (seed % 45));
                 double breath = 0.5 + 0.5 * Math.sin(slowCycle + (seed % 1000) / 1000.0 * Math.PI * 2.0);
-                int brightness = (int) Math.round(22 + breath * 8 + beatPulse * 40);
-                brightness = Math.max(18, Math.min(72, brightness));
+                int brightness = (int) Math.round(26 + breath * 9 + beatPulse * 43);
+                brightness = Math.max(24, Math.min(80, brightness));
 
                 int previousBrightness = LAST_BRIGHTNESS.getOrDefault(key, 0);
                 int smoothedBrightness = previousBrightness + Math.max(-55, Math.min(35, brightness - previousBrightness));
@@ -124,10 +129,11 @@ final class StageBoxController {
 
                 // Use a restrained concert palette instead of unrestricted random hues.
                 // Every four beats the palette advances; fixture offsets keep the stage varied.
-                long colorCycle = (long) Math.floor(gameTick / (beatTicks * 4.0));
-                int[] palette = {0x35C9FF, 0x8B5CF6, 0xEC4899, 0xFFD166};
-                int paletteIndex = Math.floorMod((int) (colorCycle + seed / 3), palette.length);
-                int animatedColor = finishing ? 0xFFD84A : palette[paletteIndex];
+                long colorCycle = Math.max(0L, beatIndex) / 4L;
+                int paletteIndex = Math.floorMod((int) (colorCycle + seed / 3), CONCERT_PALETTE.length);
+                // Keep the full concert palette during the winner presentation too.
+                // Only the dedicated winner-tracking spotlight uses the gold accent.
+                int animatedColor = CONCERT_PALETTE[paletteIndex];
                 int previousColor = LAST_COLOR.getOrDefault(key, animatedColor);
                 int blendedColor = blendColor(previousColor, animatedColor, 0.72);
                 LAST_COLOR.put(key, blendedColor);
@@ -137,9 +143,12 @@ final class StageBoxController {
                 // position and vary speed so adjacent fixtures do not sweep in lockstep.
                 // Rotate each fixture through StageBox's native movement patterns at
                 // its own interval and offset. This breaks up synchronized sweeps.
-                long movementCycle = gameTick / (90L + (seed % 7) * 20L);
+                long phraseIndex = Math.max(0L, beatIndex) / 16L;
+                long movementCycle = phraseIndex + Math.floorMod(seed, 3);
+                // StageBox's native Rotate / Sparkle / Orbit modes are assigned in
+                // staggered groups, then change together on musical 4-bar phrases.
                 int effectMode = Math.floorMod((int) (seed + movementCycle), 3);
-                int speed = 8 + Math.floorMod(seed * 3 + (int) movementCycle * 5, 15); // 8–22%, more deliberate movement
+                int speed = 12 + Math.floorMod(seed * 3 + (int) movementCycle * 5, 17); // 12–28%
                 invoke(light, "setEffectMode", new Class<?>[]{int.class, BlockPos.class}, effectMode, pos);
                 invoke(light, "setSpeedPercent", new Class<?>[]{int.class, BlockPos.class}, speed, pos);
                 boolean wideSpread = Math.floorMod(seed + (int) (movementCycle / 2L), 2) == 0;
@@ -181,17 +190,22 @@ final class StageBoxController {
             boolean playablePhase = "PREPARE".equals(phase)
                     || "MEMORY_REVEAL".equals(phase) || "MEMORY_FIND".equals(phase);
             boolean showActive = playablePhase || finishing;
+            double fountainBeatTicks = bpm > 0 ? 1200.0 / bpm : 30.0;
+            long fountainElapsed = Math.max(0L, gameTick - beatOffsetTicks);
+            long fountainBeat = (long) Math.floor(fountainElapsed / fountainBeatTicks);
+            long fountainBar = fountainBeat / 4L;
             for (Object fountain : fountains) {
                 BlockPos pos = (BlockPos) fountain.getClass().getMethod("getBlockPos").invoke(fountain);
                 if (!inside(pos, minX, maxX, minY, maxY, minZ, maxZ)) continue;
                 managedFountains++;
                 String key = level.dimension().location() + ":fountain:" + pos.asLong();
-                boolean enabled = showActive && targetRgb >= 0;
-                int fountainColor = targetRgb >= 0 ? nearestFountainColor(loader, targetRgb) : 0x16D9FF;
+                boolean enabled = showActive;
+                int paletteIndex = Math.floorMod((int) (fountainBar + pos.hashCode()), CONCERT_PALETTE.length);
+                int fountainColor = nearestFountainColor(loader, CONCERT_PALETTE[paletteIndex]);
                 int seed = Math.floorMod(pos.hashCode(), 10_000);
-                // Use restrained patterns and stagger their phases by fixture position.
-                int mode = new int[]{0, 2, 5, 9, 6, 0, 2, 5}[seed % 8];
-                int intensity = enabled ? 48 + seed % 13 : 0;
+                // Rotate through all ten native spark patterns on 4-bar phrases.
+                int mode = Math.floorMod((int) (fountainBar / 4L + seed), 10);
+                int intensity = enabled ? (Math.floorMod((int) fountainBeat, 4) == 0 ? 76 : 56 + seed % 9) : 0;
                 Object settings = fountainCtor.newInstance(enabled, false, mode,
                         5 + seed % 3, 55 + seed % 16, intensity,
                         48 + seed % 18, 36, 35 + seed % 31,
@@ -276,17 +290,6 @@ final class StageBoxController {
             }
         }
         return bestId;
-    }
-
-    private static int rotateHue(int rgb, float hueOffset) {
-        int red = (rgb >> 16) & 255;
-        int green = (rgb >> 8) & 255;
-        int blue = rgb & 255;
-        float[] hsb = Color.RGBtoHSB(red, green, blue, null);
-        // Give very desaturated/near-white floor colours enough saturation to read as lighting.
-        float saturation = Math.max(0.72F, hsb[1]);
-        float hue = (hsb[0] + hueOffset) % 1.0F;
-        return Color.HSBtoRGB(hue, saturation, Math.max(0.55F, hsb[2])) & 0xFFFFFF;
     }
 
     private static int blendColor(int from, int to, double amount) {
