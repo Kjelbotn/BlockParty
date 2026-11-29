@@ -3012,7 +3012,8 @@ public final class Arena {
             int stageBpm = stageTrack == null ? 0 : stageTrack.bpm();
             ServerPlayer stageWinner = matchWinnerId == null ? null : server.getPlayerList().getPlayer(matchWinnerId);
             StageBoxController.tick(level, pos1, pos2, regionPos1, regionPos2,
-                    phase.name(), stageBpm, matchWinnerId, stageWinner, scoreboardTick);
+                    phase.name(), stageBpm, targetColor == null ? -1 : targetColor.getTextureDiffuseColor(),
+                    matchWinnerId, stageWinner, scoreboardTick);
         }
         tickSpecialSongScreen();
         tickColorScanners(server);
