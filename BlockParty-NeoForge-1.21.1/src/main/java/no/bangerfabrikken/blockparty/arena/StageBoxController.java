@@ -205,7 +205,8 @@ final class StageBoxController {
         Object[] colors = (Object[]) colorClass.getMethod("values").invoke(null);
         int bestId = 0;
         long bestDistance = Long.MAX_VALUE;
-        // RAINBOW is a special effect, not a solid colour; do not select it as the nearest match.\n        for (int i = 0; i < colors.length - 1; i++) {
+        // RAINBOW is a special effect, not a solid colour; do not select it as the nearest match.
+        for (int i = 0; i < colors.length - 1; i++) {
             Object color = colors[i];
             int candidate = (int) colorClass.getMethod("rgb").invoke(color);
             long dr = ((rgb >> 16) & 255) - ((candidate >> 16) & 255);
