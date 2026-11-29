@@ -1,3 +1,10 @@
+# BlockParty 1.5.35
+
+- Added a dedicated timestamp-driven StageBox concert sequence for “Dåseduft i luften”, following the supplied count-in, verse, chorus, saxophone and outro markers.
+- Added distinct lighting treatments for verses, choruses, saxophone passages and vocal callouts, with brighter accents on “EN / TO / TRE”, “FOR / DET / VAR” and “DA / BLE / DET”.
+- Spark Fountains now follow the song-specific performance window and shut off at the track's 2:48 ending.
+- The special song's existing spoken count-in remains excluded from the generic five-second pre-match cue; all other tracks retain their existing lighting behavior.
+
 # BlockParty 1.4.25
 
 - Fixed song-vote attempt counters persisting between matches. All players receive a fresh three-selection allowance at match start and counters are cleared again when the match ends.
