@@ -34,7 +34,7 @@ final class StageBoxController {
             case "PRE_CHORUS_1", "PRE_CHORUS_2", "PRE_CHORUS_3" -> new SectionLook(
                     new int[]{0x8B5CF6, 0xEC4899, 0x6366F1, 0xF0ABFC}, 57, 34, 25, 2, true, 25, 5);
             case "CHORUS_1", "CHORUS_2", "CHORUS_3" -> new SectionLook(
-                    new int[]{0xFF1744, 0xFFD600, 0x00E5FF, 0xF500FF}, 88, 42, 43, 1, true, 36, 8);
+                    new int[]{0xFF1744, 0xFFD600, 0x00E5FF, 0xF500FF}, 88, 48, 50, 1, true, 36, 8);
             case "PRE_VERSE" -> new SectionLook(
                     new int[]{0x2563EB, 0x0F172A, 0x38BDF8, 0x1D4ED8}, 29, 14, 9, 0, false, 12, 0);
             case "INTERLUDE" -> new SectionLook(
@@ -62,7 +62,7 @@ final class StageBoxController {
 
     static void tick(ServerLevel level, BlockPos floorA, BlockPos floorB,
                      BlockPos regionA, BlockPos regionB, String phase, String trackId,
-                     int bpm, int beatOffsetTicks, int preMatchCountdownElapsedTicks,
+                     double bpm, double beatOffsetTicks, int preMatchCountdownElapsedTicks,
                      UUID winnerId, ServerPlayer winner, long gameTick) {
         if (level == null || floorA == null || floorB == null) return;
         int minX = Math.min(floorA.getX(), floorB.getX()) - 12;
@@ -118,7 +118,7 @@ final class StageBoxController {
                 // Keep roughly 60% of fixtures active at once; rotate the inactive group
                 // every eight beats so the stage has breathing room without going dark.
                 double gateBeatTicks = bpm > 0 ? 1200.0 / bpm : 30.0;
-                long gateElapsedTicks = Math.max(0L, gameTick - beatOffsetTicks);
+                double gateElapsedTicks = Math.max(0.0, gameTick - beatOffsetTicks);
                 long gateCycle = (long) Math.floor(gateElapsedTicks / (gateBeatTicks * 8.0));
                 boolean fixtureShowActive = preMatchSequence || (showActive
                         && (musicEnergy >= 72 || Math.floorMod(seed + (int) gateCycle, 5) < 3));
@@ -170,7 +170,7 @@ final class StageBoxController {
                 double beatTicks = bpm > 0 ? 1200.0 / bpm : 30.0;
                 // Beat zero is the first measured musical transient, not necessarily
                 // the first audio sample. Fractional BPM timing remains unrounded.
-                long elapsedBeatTicks = gameTick - beatOffsetTicks;
+                double elapsedBeatTicks = gameTick - beatOffsetTicks;
                 double beatPosition = elapsedBeatTicks / beatTicks;
                 long beatIndex = (long) Math.floor(beatPosition);
                 double beatFraction = beatPosition - beatIndex;
@@ -210,20 +210,21 @@ final class StageBoxController {
 
                 // StageBox's native Rotate / Sparkle / Orbit modes are distributed by
                 // fixture and changed on four-bar phrases to create concert-style sections.
-                long phraseIndex = Math.max(0L, beatIndex) / (musicEnergy >= 72 ? 8L : 16L);
-                long movementCycle = phraseIndex + Math.floorMod(seed, 3) + songStyle;
-                // StageBox's native Rotate / Sparkle / Orbit modes are assigned in
-                // staggered groups, then change together on musical 4-bar phrases.
+                // Keep each fixture's movement pattern stable for the whole musical section.
+                // Reassigning StageBox modes on beat/bar counters can snap a lamp to a new target.
+                // A tiny slow speed wave adds life while its native movement remains continuous.
                 int effectMode = showLook != null ? showLook.effectMode()
-                        : (musicEnergy < 25 ? 0 : Math.floorMod((int) (seed + movementCycle + songStyle), 3));
-                int speed = (showLook != null ? showLook.speed()
+                        : (musicEnergy < 25 ? 0 : Math.floorMod(seed + songStyle, 3));
+                int baseSpeed = (showLook != null ? showLook.speed()
                         : (musicEnergy >= 72 ? 24 : musicEnergy < 25 ? 7 : 14))
-                        + Math.floorMod(seed * 3 + (int) movementCycle * 5, showLook != null ? 7 : 12);
+                        + Math.floorMod(seed * 3 + songStyle * 5, showLook != null ? 7 : 12);
+                int speed = Math.max(5, Math.min(75, baseSpeed
+                        + (int) Math.round(Math.sin(gameTick / 70.0 + seed * 0.013) * 2.0)));
                 invoke(light, "setEffectMode", new Class<?>[]{int.class, BlockPos.class}, effectMode, pos);
                 invoke(light, "setSpeedPercent", new Class<?>[]{int.class, BlockPos.class}, speed, pos);
                 boolean wideSpread = showLook != null
                         ? (showLook.wideSpread() || Math.floorMod(seed, 4) == 0)
-                        : Math.floorMod(seed + (int) (movementCycle / 2L), 2) == 0;
+                        : Math.floorMod(seed + songStyle, 2) == 0;
                 invoke(light, "setDiscoWideSpread", new Class<?>[]{boolean.class, BlockPos.class},
                         wideSpread, pos);
                 invoke(light, "setBeamSizePercent", new Class<?>[]{int.class, BlockPos.class},
@@ -262,7 +263,7 @@ final class StageBoxController {
                     || "MEMORY_REVEAL".equals(phase) || "MEMORY_FIND".equals(phase))
                     && preMatchCountdownElapsedTicks < 0;
             double fountainBeatTicks = bpm > 0 ? 1200.0 / bpm : 30.0;
-            long fountainElapsed = Math.max(0L, gameTick - beatOffsetTicks);
+            double fountainElapsed = Math.max(0.0, gameTick - beatOffsetTicks);
             long fountainBeat = (long) Math.floor(fountainElapsed / fountainBeatTicks);
             long fountainBar = fountainBeat / 4L;
             for (Object fountain : fountains) {
