@@ -114,6 +114,36 @@ final class StageBoxController {
                 invoke(light, "setBeamRangeBlocks", new Class<?>[]{int.class, BlockPos.class},
                         18 + (seed % 5) * 2, pos);
             }
+            // Spark Fountains are independently discovered by BlockParty; no Speaker/Wire is needed.
+            Class<?> fountainClass = Class.forName("com.example.stagebox.block.entity.SparkFountainBlockEntity", false, loader);
+            Class<?> settingsClass = Class.forName("com.example.stagebox.spark.SparkFountainSettings", false, loader);
+            List<?> fountains = (List<?>) fountainClass.getMethod("getLoadedFountains",
+                    net.minecraft.world.level.Level.class).invoke(null, level);
+            Constructor<?> fountainCtor = settingsClass.getConstructor(boolean.class, boolean.class,
+                    int.class, int.class, int.class, int.class, int.class, int.class, int.class, int.class, int.class);
+            for (Object fountain : fountains) {
+                BlockPos pos = (BlockPos) fountain.getClass().getMethod("getBlockPos").invoke(fountain);
+                if (!inside(pos, minX, maxX, minY, maxY, minZ, maxZ)) continue;
+                String key = level.dimension().location() + ":fountain:" + pos.asLong();
+                Object oldSettings = fountain.getClass().getMethod("getSettings").invoke(fountain);
+                boolean enabled = showActive && targetRgb >= 0;
+                int fountainColor = targetRgb >= 0 ? nearestFountainColor(loader, targetRgb) : 0;
+                int seed = Math.floorMod(pos.hashCode(), 10_000);
+                // Use restrained patterns and stagger their phases by fixture position.
+                int mode = new int[]{0, 2, 5, 9, 6, 0, 2, 5}[seed % 8];
+                int intensity = enabled ? 48 + seed % 13 : 0;
+                Object settings = fountainCtor.newInstance(enabled, false, mode,
+                        5 + seed % 3, 55 + seed % 16, intensity,
+                        48 + seed % 18, 36, 35 + seed % 31,
+                        30 + seed % 31, fountainColor);
+                String signature = settings.toString();
+                if (!signature.equals(LAST_FOUNTAIN_STATE.get(key))) {
+                    invoke(fountain, "applySettings",
+                            new Class<?>[]{settingsClass, BlockPos.class, boolean.class}, settings, pos, true);
+                    LAST_FOUNTAIN_STATE.put(key, signature);
+                }
+            }
+
             warnedMissing = false;
             warnedLights = false;
         } catch (ClassNotFoundException missing) {
@@ -167,6 +197,28 @@ final class StageBoxController {
                 warnedSpotlights = true;
             }
         }
+    }
+
+    private static final Map<String, String> LAST_FOUNTAIN_STATE = new HashMap<>();
+
+    private static int nearestFountainColor(ClassLoader loader, int rgb) throws Exception {
+        Class<?> colorClass = Class.forName("com.example.stagebox.spark.SparkFountainColor", false, loader);
+        Object[] colors = (Object[]) colorClass.getMethod("values").invoke(null);
+        int bestId = 0;
+        long bestDistance = Long.MAX_VALUE;
+        for (int i = 0; i < colors.length; i++) {
+            Object color = colors[i];
+            int candidate = (int) colorClass.getMethod("rgb").invoke(color);
+            long dr = ((rgb >> 16) & 255) - ((candidate >> 16) & 255);
+            long dg = ((rgb >> 8) & 255) - ((candidate >> 8) & 255);
+            long db = (rgb & 255) - (candidate & 255);
+            long distance = dr * dr + dg * dg + db * db;
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                bestId = i;
+            }
+        }
+        return bestId;
     }
 
     private static int blendColor(int from, int to, double amount) {
