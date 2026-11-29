@@ -34,7 +34,8 @@ final class StageBoxController {
 
     static void tick(ServerLevel level, BlockPos floorA, BlockPos floorB,
                      BlockPos regionA, BlockPos regionB, String phase,
-                     int bpm, int beatOffsetTicks, UUID winnerId, ServerPlayer winner, long gameTick) {
+                     int bpm, int beatOffsetTicks, int preMatchCountdownElapsedTicks,
+                     UUID winnerId, ServerPlayer winner, long gameTick) {
         if (level == null || floorA == null || floorB == null) return;
         int minX = Math.min(floorA.getX(), floorB.getX()) - 12;
         int maxX = Math.max(floorA.getX(), floorB.getX()) + 12;
@@ -58,13 +59,13 @@ final class StageBoxController {
             List<?> lights = (List<?>) lightClass.getMethod("getLoadedLights",
                     net.minecraft.world.level.Level.class).invoke(null, level);
 
-            // Keep every fixture dark in the lobby and during both countdown phases.
-            // Lights are active only while a round is actually being played, plus the
-            // winner presentation. Missing target RGB must not disable the light show.
-            boolean finishing = "FINISHING".equals(phase);
+            // Match-end is a hard blackout. Only live gameplay and the dedicated
+            // five-second pre-match cue may energize ordinary Stage Lights.
             boolean playablePhase = "PREPARE".equals(phase)
                     || "MEMORY_REVEAL".equals(phase) || "MEMORY_FIND".equals(phase);
-            boolean showActive = playablePhase || finishing;
+            boolean preMatchSequence = preMatchCountdownElapsedTicks >= 0
+                    && preMatchCountdownElapsedTicks < 100;
+            boolean showActive = playablePhase || preMatchSequence;
             int managedLights = 0;
             for (Object light : lights) {
                 BlockPos pos = (BlockPos) light.getClass().getMethod("getBlockPos").invoke(light);
@@ -96,6 +97,32 @@ final class StageBoxController {
                 }
 
                 invoke(light, "applyPowerCommand", new Class<?>[]{boolean.class, BlockPos.class}, true, pos);
+
+                // The pre-match cue is deliberately independent of music timing:
+                // a straight, narrow floor sweep for three seconds, then a rising
+                // fan/beam lift for the final two seconds.
+                if (preMatchSequence) {
+                    boolean liftToSky = preMatchCountdownElapsedTicks >= 60;
+                    int cueColor = liftToSky ? 0xB56CFF : 0x35C9FF;
+                    int previousColor = LAST_COLOR.getOrDefault(key, cueColor);
+                    int cueBlend = blendColor(previousColor, cueColor, 0.48);
+                    LAST_COLOR.put(key, cueBlend);
+                    LAST_BRIGHTNESS.put(key, liftToSky ? 72 : 64);
+                    invoke(light, "setBrightnessPercent", new Class<?>[]{int.class, BlockPos.class},
+                            liftToSky ? 72 : 64, pos);
+                    invoke(light, "setColorRgb", new Class<?>[]{int.class, BlockPos.class}, cueBlend, pos);
+                    invoke(light, "setEffectMode", new Class<?>[]{int.class, BlockPos.class},
+                            liftToSky ? 2 : 0, pos);
+                    invoke(light, "setSpeedPercent", new Class<?>[]{int.class, BlockPos.class},
+                            liftToSky ? 14 : 18, pos);
+                    invoke(light, "setDiscoWideSpread", new Class<?>[]{boolean.class, BlockPos.class},
+                            liftToSky, pos);
+                    invoke(light, "setBeamSizePercent", new Class<?>[]{int.class, BlockPos.class},
+                            liftToSky ? 24 : 12, pos);
+                    invoke(light, "setBeamRangeBlocks", new Class<?>[]{int.class, BlockPos.class},
+                            192, pos);
+                    continue;
+                }
 
                 // Stable position-derived offsets give every fixture its own movement and pulse timing.
                 double beatTicks = bpm > 0 ? 1200.0 / bpm : 30.0;
@@ -181,10 +208,9 @@ final class StageBoxController {
             Constructor<?> fountainCtor = settingsClass.getConstructor(boolean.class, boolean.class,
                     int.class, int.class, int.class, int.class, int.class, int.class, int.class, int.class, int.class);
             int managedFountains = 0;
-            boolean finishing = "FINISHING".equals(phase);
-            boolean playablePhase = "PREPARE".equals(phase)
-                    || "MEMORY_REVEAL".equals(phase) || "MEMORY_FIND".equals(phase);
-            boolean showActive = playablePhase || finishing;
+            boolean showActive = ("PREPARE".equals(phase)
+                    || "MEMORY_REVEAL".equals(phase) || "MEMORY_FIND".equals(phase))
+                    && preMatchCountdownElapsedTicks < 0;
             double fountainBeatTicks = bpm > 0 ? 1200.0 / bpm : 30.0;
             long fountainElapsed = Math.max(0L, gameTick - beatOffsetTicks);
             long fountainBeat = (long) Math.floor(fountainElapsed / fountainBeatTicks);
@@ -223,42 +249,67 @@ final class StageBoxController {
         }
 
 
-        // Tracking spotlights are deliberately isolated: a spotlight settings issue must never
-        // disable the ordinary Stage Lights above.
+        // Tracking Spotlights provide the directional five-second pre-match cue.
+        // Their fixed pan points down the centre line of the dancefloor, then their
+        // tilt rises smoothly toward the sky. Outside that cue they are hard-disabled,
+        // including throughout FINISHING and the lobby.
         try {
-            if (winnerId == null || winner == null || !"FINISHING".equals(phase)) return;
             ClassLoader loader = StageBoxController.class.getClassLoader();
             Class<?> spotlightClass = Class.forName(SPOTLIGHT, false, loader);
             List<?> spotlights = (List<?>) spotlightClass.getMethod("getLoadedSpotlights",
                     net.minecraft.world.level.Level.class).invoke(null, level);
+            Class<?> settingsClass = Class.forName(SETTINGS, false, loader);
+            Constructor<?> ctor = settingsClass.getConstructor(boolean.class, boolean.class, int.class,
+                    UUID.class, String.class, int.class, int.class, int.class, int.class,
+                    int.class, int.class, int.class, int.class);
+            boolean cueActive = preMatchCountdownElapsedTicks >= 0
+                    && preMatchCountdownElapsedTicks < 100;
+            int centerX = (floorA.getX() + floorB.getX()) / 2;
+            int centerZ = (floorA.getZ() + floorB.getZ()) / 2;
+            int floorY = Math.min(floorA.getY(), floorB.getY());
             for (Object spotlight : spotlights) {
                 BlockPos pos = (BlockPos) spotlight.getClass().getMethod("getBlockPos").invoke(spotlight);
-                if (!inside(pos, Math.min(floorA.getX(), floorB.getX()) - 12,
-                        Math.max(floorA.getX(), floorB.getX()) + 12,
-                        Math.min(floorA.getY(), floorB.getY()) - 10,
-                        Math.max(floorA.getY(), floorB.getY()) + 40,
-                        Math.min(floorA.getZ(), floorB.getZ()) - 12,
-                        Math.max(floorA.getZ(), floorB.getZ()) + 12)) continue;
+                if (!inside(pos, minX, maxX, minY, maxY, minZ, maxZ)) continue;
                 Object old = spotlight.getClass().getMethod("getSettings").invoke(spotlight);
-                Class<?> settingsClass = Class.forName(SETTINGS, false, loader);
-                Constructor<?> ctor = settingsClass.getConstructor(boolean.class, boolean.class, int.class,
-                        UUID.class, String.class, int.class, int.class, int.class, int.class,
-                        int.class, int.class, int.class, int.class);
-                Object settings = ctor.newInstance(true, false, 2, winnerId,
-                        winner.getGameProfile().getName(),
-                        old.getClass().getMethod("trackingRangeBlocks").invoke(old),
-                        35, 0xFFD84A, 65,
-                        old.getClass().getMethod("beamSizePercent").invoke(old),
-                        old.getClass().getMethod("beamRangeBlocks").invoke(old),
-                        old.getClass().getMethod("homePanDegrees").invoke(old),
-                        old.getClass().getMethod("homeTiltDegrees").invoke(old));
-                invoke(spotlight, "applySettings",
-                        new Class<?>[]{settingsClass, BlockPos.class, boolean.class}, settings, pos, true);
+                int trackingRange = (int) old.getClass().getMethod("trackingRangeBlocks").invoke(old);
+                int beamSize = (int) old.getClass().getMethod("beamSizePercent").invoke(old);
+                int beamRange = (int) old.getClass().getMethod("beamRangeBlocks").invoke(old);
+                int homePan = (int) old.getClass().getMethod("homePanDegrees").invoke(old);
+                int homeTilt = (int) old.getClass().getMethod("homeTiltDegrees").invoke(old);
+                if (cueActive) {
+                    double dx = centerX + 0.5 - (pos.getX() + 0.5);
+                    double dz = centerZ + 0.5 - (pos.getZ() + 0.5);
+                    int pan = (int) Math.round(Math.toDegrees(Math.atan2(dx, dz)));
+                    double horizontalDistance = Math.max(1.0, Math.sqrt(dx * dx + dz * dz));
+                    double downAngle = Math.toDegrees(Math.atan2(pos.getY() - floorY, horizontalDistance));
+                    int elapsed = preMatchCountdownElapsedTicks;
+                    // Hold the beam on the floor for three seconds, then lift it
+                    // progressively until it points almost vertically skyward.
+                    double liftProgress = Math.max(0.0, Math.min(1.0, (elapsed - 60) / 39.0));
+                    int tilt = (int) Math.round(downAngle + (-82.0 - downAngle) * liftProgress);
+                    int cueColor = elapsed < 60 ? 0x35C9FF : 0xB56CFF;
+                    int cueBrightness = elapsed < 60 ? 72 : 86;
+                    Object settings = ctor.newInstance(true, false, 0, null, "",
+                            trackingRange, cueBrightness, cueColor, 70,
+                            Math.max(beamSize, 30), Math.max(beamRange, 192), pan, tilt);
+                    invoke(spotlight, "applySettings",
+                            new Class<?>[]{settingsClass, BlockPos.class, boolean.class}, settings, pos, true);
+                } else {
+                    Object settings = ctor.newInstance(false, false, 0, null, "",
+                            trackingRange, 0, 0x000000, 0, beamSize, beamRange, homePan, homeTilt);
+                    invoke(spotlight, "applySettings",
+                            new Class<?>[]{settingsClass, BlockPos.class, boolean.class}, settings, pos, true);
+                }
             }
             warnedSpotlights = false;
+        } catch (ClassNotFoundException missingSpotlights) {
+            if (!warnedSpotlights) {
+                BlockPartyMod.LOGGER.info("StageBox Tracking Spotlights not detected; Stage Lights still provide the show.");
+                warnedSpotlights = true;
+            }
         } catch (Throwable error) {
             if (!warnedSpotlights) {
-                BlockPartyMod.LOGGER.warn("StageBox tracking spotlight could not be updated; regular lights are unaffected.", error);
+                BlockPartyMod.LOGGER.warn("StageBox tracking spotlight cue could not be updated; regular lights are unaffected.", error);
                 warnedSpotlights = true;
             }
         }
