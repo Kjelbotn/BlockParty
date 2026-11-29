@@ -25,7 +25,7 @@ final class MusicShowDirector {
     private static final int WINDOW_TICKS = 10 * 20;
     private static final Map<String, int[]> ENERGY = new HashMap<>();
     private static final Map<String, List<Section>> SECTIONS = new HashMap<>();
-    private record Section(double startSeconds, double endSeconds, double energyStart, double energyEnd) { }
+    private record Section(double startSeconds, double endSeconds, String type, double energyStart, double energyEnd) { }
     private static boolean loaded;
 
     private MusicShowDirector() { }
@@ -63,7 +63,8 @@ final class MusicShowDirector {
                         double energyStart = Math.max(0.0, Math.min(100.0, section.get("energyStart").getAsDouble()));
                         double energyEnd = Math.max(0.0, Math.min(100.0, section.get("energyEnd").getAsDouble()));
                         if (start >= 0.0 && end > start) {
-                            sections.add(new Section(start, end, energyStart, energyEnd));
+                            String type = section.has("type") ? section.get("type").getAsString() : "GENERIC";
+                            sections.add(new Section(start, end, type, energyStart, energyEnd));
                         }
                     }
                     if (!sections.isEmpty()) {
@@ -102,6 +103,19 @@ final class MusicShowDirector {
         if (index >= envelope.length - 1) return envelope[envelope.length - 1];
         double fraction = position - index;
         return (int) Math.round(envelope[index] * (1.0 - fraction) + envelope[index + 1] * fraction);
+    }
+
+    /** Returns the hand-authored structural section active at the selected song clock. */
+    static String sectionType(String trackId, long elapsedTicks) {
+        load();
+        List<Section> sections = SECTIONS.get(trackId);
+        if (sections == null || sections.isEmpty()) return "GENERIC";
+        double seconds = Math.max(0L, elapsedTicks) / 20.0;
+        for (Section section : sections) {
+            if (seconds >= section.startSeconds() && seconds < section.endSeconds()) return section.type();
+        }
+        if (seconds < sections.get(0).startSeconds()) return sections.get(0).type();
+        return sections.get(sections.size() - 1).type();
     }
 
     /** Stable per-track variation, not random flicker: the same song keeps its identity. */
