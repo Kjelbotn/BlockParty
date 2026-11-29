@@ -1,3 +1,9 @@
+# BlockParty 1.5.40
+
+- Improved beat timing precision: playlists now accept fractional BPM and preserve beat offsets at millisecond resolution instead of rounding to 50 ms server ticks.
+- Prevented mid-section lighting jumps by keeping each fixture's movement mode and spread stable for the full verse/pre-chorus/chorus section. Movement speed now has a subtle continuous variation, and chorus movement is more energetic.
+- Removed phrase-counter-driven movement reassignment that could make StageBox lamps snap to new positions in the middle of a verse or chorus.
+
 # BlockParty 1.5.39
 
 - Fixed per-song StageBox choreography: hand-authored section types now select distinct palettes, brightness/pulse strength, movement modes, speed, beam spread/size and Spark Fountain patterns/intensity.
