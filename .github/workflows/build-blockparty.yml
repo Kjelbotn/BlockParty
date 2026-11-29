@@ -95,9 +95,9 @@ jobs:
                   for field in ("name", "artist"):
                       if not isinstance(entry.get(field), str) or not entry[field].strip():
                           raise SystemExit(f"Track {track_id} needs a non-empty {field}")
-                  bpm = entry.get("bpm", 0)
-                  if not isinstance(bpm, int) or bpm < 0 or bpm > 400:
-                      raise SystemExit(f"Track {track_id} has an invalid bpm value: {bpm!r}")
+                  bpm = entry.get("bpm")
+                  if not isinstance(bpm, int) or bpm < 60 or bpm > 220:
+                      raise SystemExit(f"Track {track_id} must have a measured bpm between 60 and 220; got {bpm!r}")
                   audio_file = music_dir / f"{track_id}.ogg"
                   if not audio_file.is_file() or audio_file.stat().st_size == 0:
                       raise SystemExit(f"Missing or empty playlist audio file: {audio_file}")
