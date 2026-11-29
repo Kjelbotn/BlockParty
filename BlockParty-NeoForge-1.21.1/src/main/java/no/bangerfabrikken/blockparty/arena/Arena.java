@@ -3007,7 +3007,7 @@ public final class Arena {
         if (phase == Phase.WAITING && scoreboardTick % 100 == 0) refreshLobbyLeaderboard();
         // Xmas arena text is event-driven only; never poll/refresh it on a timer.
         tickMusicEffects();
-        if (scoreboardTick % 5 == 0 && pos1 != null && pos2 != null) {
+        if (scoreboardTick % 2 == 0 && pos1 != null && pos2 != null) {
             Track stageTrack = selectedMusicTrackId == null ? null : MusicTrackManager.get(id, selectedMusicTrackId);
             int stageBpm = stageTrack == null ? 0 : stageTrack.bpm();
             // Use the server's elapsed playback clock so the light pulse follows the
