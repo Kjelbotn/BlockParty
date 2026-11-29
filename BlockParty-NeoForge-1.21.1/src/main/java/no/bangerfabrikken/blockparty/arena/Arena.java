@@ -3017,9 +3017,14 @@ public final class Arena {
             long stageMusicTick = stageTrack != null && musicTicksRemaining > 0
                     ? Math.max(0L, stageTrack.durationTicks() - musicTicksRemaining) : 0L;
             ServerPlayer stageWinner = matchWinnerId == null ? null : server.getPlayerList().getPlayer(matchWinnerId);
+            // The regular five-second floor countdown gets its own lighting cue.
+            // Dåseduft uses its spoken musical count-in and is deliberately excluded.
+            int preMatchCountdownElapsed = phase == Phase.TELEPORT_COUNTDOWN
+                    && !"daseduft_i_luften".equals(selectedMusicTrackId)
+                    ? Math.max(0, TELEPORT_COUNTDOWN_TICKS - timerTicks) : -1;
             StageBoxController.tick(level, pos1, pos2, regionPos1, regionPos2,
                     phase.name(), stageBpm, stageTrack == null ? 0 : stageTrack.beatOffsetTicks(),
-                    matchWinnerId, stageWinner, stageMusicTick);
+                    preMatchCountdownElapsed, matchWinnerId, stageWinner, stageMusicTick);
         }
         tickSpecialSongScreen();
         tickColorScanners(server);
