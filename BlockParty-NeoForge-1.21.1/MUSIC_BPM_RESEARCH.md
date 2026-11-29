@@ -4,7 +4,7 @@ This document records the BPM values bundled with the main and Xmas playlists.
 
 ## Method
 
-- Analysed the exact OGG files shipped in the BlockParty build, after the workflow's lossless-tempo-preserving loudness normalization.
+- Analysed the exact OGG files shipped in the BlockParty build, after the workflow's tempo-preserving loudness normalization.
 - Used onset-strength autocorrelation over multiple sections of each recording, not just the first few seconds.
 - Rounded the selected musical pulse to the nearest whole BPM for the playlist metadata.
 - Cross-checked commercially released recordings against public tempo references where an exact artist/recording match was available.
