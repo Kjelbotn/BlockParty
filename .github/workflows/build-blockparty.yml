@@ -72,7 +72,7 @@ jobs:
           # Read the playlist manifest as the single source of truth. This removes the
           # per-song hard-coded lists that previously had to be updated in this workflow.
           python3 - "$playlist_file" "$xmas_playlist_file" "$music_events" "$music_dir" > "$track_ids_file" <<'PY'
-          import json, pathlib, re, sys
+          import json, math, pathlib, re, sys
           main_path, xmas_path, sound_events_path, music_dir = map(pathlib.Path, sys.argv[1:])
           sound_events = json.loads(sound_events_path.read_text(encoding="utf-8"))
           playlists = [(main_path, json.loads(main_path.read_text(encoding="utf-8"))),
@@ -100,7 +100,7 @@ jobs:
                   # measured tempo and beat-grid phase only for that active light show.
                   if playlist_path == main_path:
                       bpm = entry.get("bpm")
-                      if not isinstance(bpm, int) or bpm < 60 or bpm > 220:
+                      if isinstance(bpm, bool) or not isinstance(bpm, (int, float)) or not math.isfinite(bpm) or bpm < 60 or bpm > 220:
                           raise SystemExit(f"Main-arena track {track_id} needs BPM between 60 and 220; got {bpm!r}")
                       beat_offset_ms = entry.get("beatOffsetMs")
                       if not isinstance(beat_offset_ms, int) or beat_offset_ms < 0 or beat_offset_ms > 5000:
