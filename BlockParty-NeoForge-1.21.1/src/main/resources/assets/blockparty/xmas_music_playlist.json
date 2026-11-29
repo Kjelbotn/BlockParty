@@ -4,103 +4,103 @@
       "id": "andy_most_wonderful",
       "name": "It's the Most Wonderful Time of the Year",
       "artist": "Andy Williams",
-      "bpm": 0
+      "bpm": 68
     },
     {
       "id": "mariah_all_i_want",
       "name": "All I Want For Christmas Is You",
       "artist": "Mariah Carey",
-      "bpm": 0
+      "bpm": 150
     },
     {
       "id": "prebz_nissen_skarpe",
       "name": "Nissen Må Skjerpe Seg",
       "artist": "PrebzOgDennis ft. Vidar Villa",
-      "bpm": 0
+      "bpm": 85
     },
     {
       "id": "prebz_la_det_sno",
       "name": "La Det Snø",
       "artist": "PrebzOgDennis",
-      "bpm": 0
+      "bpm": 85
     },
     {
       "id": "wham_last_christmas",
       "name": "Last Christmas",
       "artist": "Wham!",
-      "bpm": 0
+      "bpm": 108
     },
     {
       "id": "bobby_jingle_bell_rock",
       "name": "Jingle Bell Rock",
       "artist": "Bobby Helms",
-      "bpm": 0
+      "bpm": 120
     },
     {
       "id": "travellin_spikk_a_bitte_little",
       "name": "Spikk a Bitte Little",
       "artist": "Travellin' Strawberries",
-      "bpm": 0
+      "bpm": 142
     },
     {
       "id": "per_asplin_spikke_sage_lime_banke",
       "name": "Spikke Sage Lime Banke",
       "artist": "Per Asplin",
-      "bpm": 0
+      "bpm": 91
     },
     {
       "id": "odin_jul",
       "name": "Odin er en alkis (jul)",
       "artist": "Bangerfabrikken",
-      "bpm": 0
+      "bpm": 144
     },
     {
       "id": "oslo_gospelkor_en_stjerne_skinner_i_natt",
       "name": "En stjerne skinner i natt",
       "artist": "Oslo Gospelkor",
-      "bpm": 0
+      "bpm": 76
     },
     {
       "id": "travellin_strawberries_the_stovel_dance",
       "name": "The Støvel Dance",
       "artist": "Travellin' Strawberries",
-      "bpm": 0
+      "bpm": 125
     },
     {
       "id": "solvguttene_deilig_er_jorden",
       "name": "Deilig er jorden",
       "artist": "Sølvguttene",
-      "bpm": 0
+      "bpm": 83
     },
     {
       "id": "svingensongen",
       "name": "Svingensongen",
       "artist": "Jul i Svingen",
-      "bpm": 0
+      "bpm": 140
     },
     {
       "id": "mamsen_og_lillegutt",
       "name": "Mamsen og Lillegutt",
       "artist": "Jul i Blåfjell",
-      "bpm": 0
+      "bpm": 125
     },
     {
       "id": "den_lure_nissen",
       "name": "Den lure nissen",
       "artist": "Jul i Svingen",
-      "bpm": 0
+      "bpm": 106
     },
     {
       "id": "julekveldsvisa",
       "name": "Julekveldsvisa",
       "artist": "D.D.E.",
-      "bpm": 0
+      "bpm": 89
     },
     {
       "id": "rockin_around_the_christmas_tree",
       "name": "Rockin' Around The Christmas Tree",
       "artist": "Brenda Lee",
-      "bpm": 0
+      "bpm": 142
     }
   ]
 }
