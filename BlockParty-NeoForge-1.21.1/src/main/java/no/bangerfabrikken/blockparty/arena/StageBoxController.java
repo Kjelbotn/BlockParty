@@ -54,12 +54,15 @@ final class StageBoxController {
                 maxZ = Math.max(regionA.getZ(), regionB.getZ());
             }
 
-            boolean lobby = "WAITING".equals(phase);
+            // Lobby countdowns are still lobby time: keep every fixture dark until
+            // the first actual round begins. PREPARE is the playable round phase.
             boolean floorGone = "FALL".equals(phase) || "WAITING_FOR_COLOR".equals(phase);
-            boolean showActive = !lobby && !floorGone;
-            int wantedColor = targetRgb >= 0 ? targetRgb & 0xFFFFFF : 0x16D9FF;
-            if ("COUNTDOWN".equals(phase) || "TELEPORT_COUNTDOWN".equals(phase)) wantedColor = 0x16D9FF;
-            if ("FINISHING".equals(phase)) wantedColor = 0xFFD84A;
+            boolean finishing = "FINISHING".equals(phase);
+            boolean playablePhase = "PREPARE".equals(phase)
+                    || "MEMORY_REVEAL".equals(phase) || "MEMORY_FIND".equals(phase);
+            boolean showActive = !floorGone && (playablePhase || finishing) && targetRgb >= 0;
+            int wantedColor = targetRgb >= 0 ? targetRgb & 0xFFFFFF : 0x000000;
+            if (finishing) wantedColor = 0xFFD84A;
 
             for (Object light : lights) {
                 BlockPos pos = (BlockPos) light.getClass().getMethod("getBlockPos").invoke(light);
@@ -72,11 +75,11 @@ final class StageBoxController {
 
                 if (!showActive) {
                     int old = LAST_BRIGHTNESS.getOrDefault(key, 0);
-                    int next = Math.max(0, old - 12); // gentle blackout over a few controller ticks
-                    invoke(light, "applyPowerCommand", new Class<?>[]{boolean.class, BlockPos.class},
-                            next > 0, pos);
+                    int next = Math.max(0, old - 28); // quick 0.5–0.75s blackout
                     if (next > 0) invoke(light, "setBrightnessPercent",
                             new Class<?>[]{int.class, BlockPos.class}, next, pos);
+                    invoke(light, "applyPowerCommand", new Class<?>[]{boolean.class, BlockPos.class},
+                            next > 0, pos);
                     LAST_BRIGHTNESS.put(key, next);
                     continue;
                 }
@@ -88,29 +91,35 @@ final class StageBoxController {
                 double phaseOffset = (seed % 1000) / 1000.0 * Math.PI * 2.0;
                 double slowCycle = gameTick / (100.0 + (seed % 65));
                 double breath = 0.5 + 0.5 * Math.sin(slowCycle + phaseOffset);
-                double beatSeconds = bpm > 0 ? 1200.0 / bpm : 30.0;
-                double beatPhase = (gameTick / beatSeconds) * Math.PI * 2.0 + phaseOffset * 0.35;
-                // A restrained pulse on the beat, layered over a slower independent breathing fade.
-                double beatPulse = 0.5 + 0.5 * Math.sin(beatPhase);
-                int brightness = (int) Math.round(24 + breath * 20 + beatPulse * 9);
+                double beatTicks = bpm > 0 ? 1200.0 / bpm : 30.0;
+                double beatPhase = (gameTick / beatTicks) * Math.PI * 2.0 + phaseOffset * 0.35;
+                // A short, clear beat accent on top of a slow independent breathing fade.
+                double beatPulse = Math.pow(Math.max(0.0, Math.sin(beatPhase)), 5.0);
+                int brightness = (int) Math.round(22 + breath * 15 + beatPulse * 18);
                 brightness = Math.max(18, Math.min(55, brightness));
 
-                int previousBrightness = LAST_BRIGHTNESS.getOrDefault(key, 18);
-                int smoothedBrightness = previousBrightness + Math.max(-6, Math.min(6, brightness - previousBrightness));
+                int previousBrightness = LAST_BRIGHTNESS.getOrDefault(key, 0);
+                int smoothedBrightness = previousBrightness + Math.max(-18, Math.min(18, brightness - previousBrightness));
                 LAST_BRIGHTNESS.put(key, smoothedBrightness);
                 invoke(light, "setBrightnessPercent",
                         new Class<?>[]{int.class, BlockPos.class}, smoothedBrightness, pos);
 
                 int previousColor = LAST_COLOR.getOrDefault(key, wantedColor);
-                int blendedColor = blendColor(previousColor, wantedColor, 0.28);
+                // Faster colour transitions make each newly selected target obvious.
+                int blendedColor = blendColor(previousColor, wantedColor, 0.58);
                 LAST_COLOR.put(key, blendedColor);
                 invoke(light, "setColorRgb", new Class<?>[]{int.class, BlockPos.class}, blendedColor, pos);
 
-                // Each fixture gets a slightly different, deliberately slow movement rate.
-                int speed = 28 + (seed % 5) * 5; // 28–48%, instead of the previous fast scanner motion
+                // StageBox has three native motion patterns. Distribute them by fixture
+                // position and vary speed so adjacent fixtures do not sweep in lockstep.
+                int effectMode = seed % 3;
+                int speed = 12 + (seed % 9) * 2; // 12–28%, slow concert movement
+                invoke(light, "setEffectMode", new Class<?>[]{int.class, BlockPos.class}, effectMode, pos);
                 invoke(light, "setSpeedPercent", new Class<?>[]{int.class, BlockPos.class}, speed, pos);
+                invoke(light, "setDiscoWideSpread", new Class<?>[]{boolean.class, BlockPos.class},
+                        (seed % 2) == 0, pos);
                 invoke(light, "setBeamSizePercent", new Class<?>[]{int.class, BlockPos.class},
-                        28 + (seed % 4) * 5, pos);
+                        24 + (seed % 5) * 4, pos);
                 invoke(light, "setBeamRangeBlocks", new Class<?>[]{int.class, BlockPos.class},
                         18 + (seed % 5) * 2, pos);
             }
