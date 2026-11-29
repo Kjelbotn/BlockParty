@@ -1,3 +1,9 @@
+# BlockParty 1.5.38
+
+- Added admin-only `/bp debug <id>` for a complete no-player rehearsal controlled from the lobby.
+- Debug Mode uses the normal lobby music vote to select the track, then runs the regular match countdown, round transitions, dance-floor changes, music playback and StageBox lighting without teleporting a real player onto the floor.
+- The virtual test survivor keeps the match running through the full round limit; debug matches do not award wins, points, MVPs or player statistics. `/bp stop <id>` stops a rehearsal safely.
+
 # BlockParty 1.5.37
 
 - Added a hand-mapped song structure for "Det Går Likar No", covering the two-part intro, verses, pre-choruses, choruses, pre-verse, interlude, solo and outro using the supplied timestamps.
