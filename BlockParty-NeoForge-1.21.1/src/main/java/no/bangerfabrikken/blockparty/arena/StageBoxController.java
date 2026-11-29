@@ -59,7 +59,6 @@ final class StageBoxController {
             // Keep every fixture dark in the lobby and during both countdown phases.
             // Lights are active only while a round is actually being played, plus the
             // winner presentation. Missing target RGB must not disable the light show.
-            boolean floorGone = "FALL".equals(phase) || "WAITING_FOR_COLOR".equals(phase);
             boolean finishing = "FINISHING".equals(phase);
             boolean playablePhase = "PREPARE".equals(phase)
                     || "MEMORY_REVEAL".equals(phase) || "MEMORY_FIND".equals(phase);
@@ -99,16 +98,23 @@ final class StageBoxController {
                 invoke(light, "applyPowerCommand", new Class<?>[]{boolean.class, BlockPos.class}, true, pos);
 
                 // Stable position-derived offsets give every fixture its own movement and pulse timing.
-                double beatTicks = bpm > 0 ? 1200.0 / bpm : 30.0;
-                // Keep fractional beat lengths intact (e.g. 127 BPM); do not round ticks per beat.
-                double beatPhase = (gameTick / beatTicks) * Math.PI * 2.0;
-                // All fixtures share the exact same music-clock beat phase. A sharp
-                // accent on beat one makes BPM synchronization visibly readable.
-                double beatPulse = Math.pow(Math.max(0.0, Math.cos(beatPhase)), 12.0);
+                double beatTicks = 1200.0 / bpm;
+                // Keep fractional beat lengths intact. Every fixture stays locked to the
+                // same track clock, but uses a different musical subdivision/pattern.
+                double beatPosition = gameTick / beatTicks;
+                long beatIndex = (long) Math.floor(beatPosition);
+                double beatFraction = beatPosition - beatIndex;
+                int rhythmGroup = Math.floorMod(seed, 4);
+                double pulsePhase = rhythmGroup == 3 ? (beatFraction - 0.5) * Math.PI * 2.0
+                        : beatFraction * Math.PI * 2.0;
+                double beatPulse = Math.pow(Math.max(0.0, Math.cos(pulsePhase)), 5.0);
+                if (rhythmGroup == 1 && Math.floorMod(beatIndex, 2) != 0) beatPulse = 0.0;
+                if (rhythmGroup == 2 && Math.floorMod(beatIndex, 4) != 0) beatPulse = 0.0;
+
                 double slowCycle = gameTick / (150.0 + (seed % 45));
                 double breath = 0.5 + 0.5 * Math.sin(slowCycle + (seed % 1000) / 1000.0 * Math.PI * 2.0);
-                int brightness = (int) Math.round(12 + breath * 5 + beatPulse * 27);
-                brightness = Math.max(10, Math.min(44, brightness));
+                int brightness = (int) Math.round(22 + breath * 8 + beatPulse * 40);
+                brightness = Math.max(18, Math.min(72, brightness));
 
                 int previousBrightness = LAST_BRIGHTNESS.getOrDefault(key, 0);
                 int smoothedBrightness = previousBrightness + Math.max(-55, Math.min(35, brightness - previousBrightness));
@@ -140,7 +146,7 @@ final class StageBoxController {
                 invoke(light, "setDiscoWideSpread", new Class<?>[]{boolean.class, BlockPos.class},
                         wideSpread, pos);
                 invoke(light, "setBeamSizePercent", new Class<?>[]{int.class, BlockPos.class},
-                        14 + (seed % 4) * 3, pos);
+                        18 + (seed % 4) * 3, pos);
                 // StageBox supports 32–256 blocks. Use a genuinely long throw so
                 // beams can reach the dancefloor from high-mounted fixtures.
                 invoke(light, "setBeamRangeBlocks", new Class<?>[]{int.class, BlockPos.class},
