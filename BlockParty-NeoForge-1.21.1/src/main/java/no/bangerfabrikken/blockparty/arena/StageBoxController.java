@@ -29,6 +29,7 @@ final class StageBoxController {
     private static boolean warnedSpotlights;
     private static final Map<String, Integer> LAST_BRIGHTNESS = new HashMap<>();
     private static final Map<String, Integer> LAST_COLOR = new HashMap<>();
+    private static final Map<String, String> LAST_SPOTLIGHT_STATE = new HashMap<>();
 
     private StageBoxController() { }
 
@@ -79,7 +80,7 @@ final class StageBoxController {
                 double gateBeatTicks = bpm > 0 ? 1200.0 / bpm : 30.0;
                 long gateElapsedTicks = Math.max(0L, gameTick - beatOffsetTicks);
                 long gateCycle = (long) Math.floor(gateElapsedTicks / (gateBeatTicks * 8.0));
-                boolean fixtureShowActive = showActive && Math.floorMod(seed + (int) gateCycle, 5) < 3;
+                boolean fixtureShowActive = preMatchSequence || (showActive && Math.floorMod(seed + (int) gateCycle, 5) < 3);
 
                 // Never allow StageBox's own speaker/audio synchronization to drive BlockParty lights.
                 invoke(light, "setSyncWithSpeaker",
@@ -292,13 +293,23 @@ final class StageBoxController {
                     Object settings = ctor.newInstance(true, false, 0, null, "",
                             trackingRange, cueBrightness, cueColor, 70,
                             Math.max(beamSize, 30), Math.max(beamRange, 192), pan, tilt);
-                    invoke(spotlight, "applySettings",
-                            new Class<?>[]{settingsClass, BlockPos.class, boolean.class}, settings, pos, true);
+                    String signature = settings.toString();
+                    String key = level.dimension().location() + ":spotlight:" + pos.asLong();
+                    if (!signature.equals(LAST_SPOTLIGHT_STATE.get(key))) {
+                        invoke(spotlight, "applySettings",
+                                new Class<?>[]{settingsClass, BlockPos.class, boolean.class}, settings, pos, true);
+                        LAST_SPOTLIGHT_STATE.put(key, signature);
+                    }
                 } else {
                     Object settings = ctor.newInstance(false, false, 0, null, "",
                             trackingRange, 0, 0x000000, 0, beamSize, beamRange, homePan, homeTilt);
-                    invoke(spotlight, "applySettings",
-                            new Class<?>[]{settingsClass, BlockPos.class, boolean.class}, settings, pos, true);
+                    String signature = settings.toString();
+                    String key = level.dimension().location() + ":spotlight:" + pos.asLong();
+                    if (!signature.equals(LAST_SPOTLIGHT_STATE.get(key))) {
+                        invoke(spotlight, "applySettings",
+                                new Class<?>[]{settingsClass, BlockPos.class, boolean.class}, settings, pos, true);
+                        LAST_SPOTLIGHT_STATE.put(key, signature);
+                    }
                 }
             }
             warnedSpotlights = false;
