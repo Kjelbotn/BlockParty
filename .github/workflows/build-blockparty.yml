@@ -95,9 +95,15 @@ jobs:
                   for field in ("name", "artist"):
                       if not isinstance(entry.get(field), str) or not entry[field].strip():
                           raise SystemExit(f"Track {track_id} needs a non-empty {field}")
-                  bpm = entry.get("bpm")
-                  if not isinstance(bpm, int) or bpm < 60 or bpm > 220:
-                      raise SystemExit(f"Track {track_id} must have a measured bpm between 60 and 220; got {bpm!r}")
+                  # StageBox lighting is only installed in the main arena. Require
+                  # measured tempo and beat-grid phase only for that active light show.
+                  if playlist_path == main_path:
+                      bpm = entry.get("bpm")
+                      if not isinstance(bpm, int) or bpm < 60 or bpm > 220:
+                          raise SystemExit(f"Main-arena track {track_id} needs BPM between 60 and 220; got {bpm!r}")
+                      beat_offset_ms = entry.get("beatOffsetMs")
+                      if not isinstance(beat_offset_ms, int) or beat_offset_ms < 0 or beat_offset_ms > 5000:
+                          raise SystemExit(f"Main-arena track {track_id} needs beatOffsetMs between 0 and 5000; got {beat_offset_ms!r}")
                   audio_file = music_dir / f"{track_id}.ogg"
                   if not audio_file.is_file() or audio_file.stat().st_size == 0:
                       raise SystemExit(f"Missing or empty playlist audio file: {audio_file}")
