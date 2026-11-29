@@ -26,7 +26,7 @@ public final class MusicTrackManager {
 
     private MusicTrackManager() { }
 
-    public record Track(String id, String name, String artist, int bpm, int beatOffsetTicks, double durationSeconds,
+    public record Track(String id, String name, String artist, double bpm, int beatOffsetMs, double durationSeconds,
                         ResourceLocation soundId) {
         public int durationTicks() {
             return Math.max(1, (int) Math.round(durationSeconds * 20.0));
@@ -86,12 +86,11 @@ public final class MusicTrackManager {
                             playlistId, id, soundId);
                     continue;
                 }
-                int bpm = readInt(entry, "bpm", 0);
-                if (bpm < 60 || bpm > 220) bpm = 0;
+                double bpm = readDouble(entry, "bpm", 0.0);
+                if (!Double.isFinite(bpm) || bpm < 60.0 || bpm > 220.0) bpm = 0.0;
                 int beatOffsetMs = readInt(entry, "beatOffsetMs", 0);
                 if (beatOffsetMs < 0 || beatOffsetMs > 10_000) beatOffsetMs = 0;
-                int beatOffsetTicks = Math.max(0, Math.round(beatOffsetMs / 50.0F));
-                tracks.put(id, new Track(id, name, artist, bpm, beatOffsetTicks,
+                tracks.put(id, new Track(id, name, artist, bpm, beatOffsetMs,
                         duration(durations, id, 180.0), soundId));
             }
         } catch (Exception exception) {
@@ -112,6 +111,13 @@ public final class MusicTrackManager {
     private static String readString(JsonObject entry, String key) {
         JsonElement value = entry.get(key);
         return value == null || value.isJsonNull() ? "" : value.getAsString().trim();
+    }
+
+    private static double readDouble(JsonObject entry, String key, double fallback) {
+        try {
+            JsonElement value = entry.get(key);
+            return value == null || value.isJsonNull() ? fallback : value.getAsDouble();
+        } catch (RuntimeException ignored) { return fallback; }
     }
 
     private static int readInt(JsonObject entry, String key, int fallback) {
