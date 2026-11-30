@@ -1,3 +1,7 @@
+# BlockParty 1.6.2
+
+- Centered the three achievement category concrete buttons directly below the book in the 9x3 root menu (row 2, slots 12–14). The book remains the only item on row 1.
+
 # BlockParty 1.6.1
 
 - Changed the achievements category selector to a compact 9x3 GUI.
