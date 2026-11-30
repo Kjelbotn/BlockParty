@@ -679,11 +679,9 @@ public final class Arena {
         applyVisualUpgrade();
         teleportToLobby(player);
         ensureLobbyItems(player);
-        if (firstLobbyEntry) {
-            player.getInventory().selected = 4;
-            player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket(4));
-            player.inventoryMenu.broadcastChanges();
-        }
+        player.getInventory().selected = 4;
+        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket(4));
+        player.inventoryMenu.broadcastChanges();
         showLobbyStatsSidebar(player);
         if (firstLobbyEntry && "xmas".equals(id)) {
             sendMusicControl(player, XMAS_AMBIENT_SOUND, MusicControlPayload.LOOP);
@@ -2307,7 +2305,6 @@ public final class Arena {
         // Preserve the existing control stacks when possible, but never trust their
         // client-reported slot positions: restore one copy to each fixed slot.
         ItemStack join = findLobbyControlCopy(player, Arena::isJoinGameItem, createJoinGameItem());
-        ItemStack hub = findLobbyControlCopy(player, Arena::isHubItem, createHubItem());
         ItemStack leave = findLobbyControlCopy(player, Arena::isLeaveLobbyItem, createLeaveLobbyItem());
         boolean enrolled = players.contains(uuid);
         boolean showLeave = enrolled && !podiumFreezeTicks.containsKey(uuid);
@@ -2483,7 +2480,7 @@ public final class Arena {
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
             ItemStack existing = player.getInventory().getItem(i);
             if (isMusicVotingBook(existing)) {
-                existing.set(DataComponents.CUSTOM_NAME, simpleLobbyItemName("Vote", ChatFormatting.YELLOW));
+                existing.set(DataComponents.CUSTOM_NAME, simpleLobbyItemName("Stem på en sang!", ChatFormatting.YELLOW));
                 return;
             }
         }
@@ -2499,7 +2496,7 @@ public final class Arena {
         }
         if (slot < 0) {
             if (fullLobbyInventoryNotices.add(player.getUUID())) {
-                sendSystemMessage(player, Component.literal("Inventaret er fullt. Frigjør plass til Music Vote-boken.")
+                sendSystemMessage(player, Component.literal("Kunne ikke plassere Magma Cream for musikkavstemningen.")
                         .withStyle(ChatFormatting.YELLOW));
             }
             return;
