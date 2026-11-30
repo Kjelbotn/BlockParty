@@ -330,6 +330,10 @@ final class StageBoxController {
                     int.class, int.class, int.class, int.class);
             boolean cueActive = preMatchCountdownElapsedTicks >= 0
                     && preMatchCountdownElapsedTicks < 100;
+            boolean liveShow = "PREPARE".equals(phase)
+                    || "MEMORY_REVEAL".equals(phase) || "MEMORY_FIND".equals(phase);
+            double movementBeatTicks = bpm > 0 ? 1200.0 / bpm : 30.0;
+            double movementBeatPosition = Math.max(0.0, gameTick - beatOffsetTicks) / movementBeatTicks;
             int centerX = (floorA.getX() + floorB.getX()) / 2;
             int centerZ = (floorA.getZ() + floorB.getZ()) / 2;
             int floorY = Math.min(floorA.getY(), floorB.getY());
@@ -342,22 +346,46 @@ final class StageBoxController {
                 int beamRange = (int) old.getClass().getMethod("beamRangeBlocks").invoke(old);
                 int homePan = (int) old.getClass().getMethod("homePanDegrees").invoke(old);
                 int homeTilt = (int) old.getClass().getMethod("homeTiltDegrees").invoke(old);
-                if (cueActive) {
+                if (cueActive || liveShow) {
                     double dx = centerX + 0.5 - (pos.getX() + 0.5);
                     double dz = centerZ + 0.5 - (pos.getZ() + 0.5);
                     int pan = (int) Math.round(Math.toDegrees(Math.atan2(dx, dz)));
                     double horizontalDistance = Math.max(1.0, Math.sqrt(dx * dx + dz * dz));
                     double downAngle = Math.toDegrees(Math.atan2(pos.getY() - floorY, horizontalDistance));
-                    int elapsed = preMatchCountdownElapsedTicks;
-                    // Hold the beam on the floor for three seconds, then lift it
-                    // progressively until it points almost vertically skyward.
-                    double liftProgress = Math.max(0.0, Math.min(1.0, (elapsed - 60) / 39.0));
-                    int tilt = (int) Math.round(downAngle + (-82.0 - downAngle) * liftProgress);
-                    int cueColor = elapsed < 60 ? 0x35C9FF : 0xB56CFF;
-                    int cueBrightness = elapsed < 60 ? 72 : 86;
+                    int cueBrightness;
+                    int cueColor;
+                    int liveBeamSize;
+                    int tilt;
+                    if (cueActive) {
+                        int elapsed = preMatchCountdownElapsedTicks;
+                        double liftProgress = Math.max(0.0, Math.min(1.0, (elapsed - 60) / 39.0));
+                        tilt = (int) Math.round(downAngle + (-82.0 - downAngle) * liftProgress);
+                        cueColor = elapsed < 60 ? 0x35C9FF : 0xB56CFF;
+                        cueBrightness = elapsed < 60 ? 72 : 86;
+                        liveBeamSize = Math.max(beamSize, 30);
+                    } else {
+                        int seed = Math.floorMod(pos.hashCode(), 997);
+                        double phaseOffset = seed / 997.0 * Math.PI * 2.0;
+                        double beatWave = Math.sin(movementBeatPosition * Math.PI / 2.0 + phaseOffset);
+                        double phraseWave = Math.sin(movementBeatPosition * Math.PI / 8.0 + phaseOffset * 0.63);
+                        // Smooth, independent pan and tilt paths; one full pan cycle spans four beats.
+                        pan += (int) Math.round(beatWave * 18.0 + phraseWave * 7.0);
+                        tilt = (int) Math.round(downAngle
+                                + Math.cos(movementBeatPosition * Math.PI / 2.0 + phaseOffset) * 7.0
+                                + phraseWave * 4.0);
+                        int energy = MusicShowDirector.energy(trackId, gameTick);
+                        String section = MusicShowDirector.sectionType(trackId, gameTick);
+                        SectionLook look = sectionLook(section);
+                        int[] palette = look != null ? look.palette()
+                                : new int[]{0x35C9FF, 0x8B5CF6, 0xEC4899, 0xFFD166, 0x22C55E, 0xF97316};
+                        long colorStep = (long) Math.floor(movementBeatPosition / 2.0);
+                        cueColor = palette[Math.floorMod((int) (colorStep + seed / 7), palette.length)];
+                        cueBrightness = Math.max(44, Math.min(78, 48 + energy / 5));
+                        liveBeamSize = Math.min(25, Math.max(15, beamSize));
+                    }
                     Object settings = ctor.newInstance(true, false, 0, null, "",
                             trackingRange, cueBrightness, cueColor, 70,
-                            Math.max(beamSize, 30), Math.max(beamRange, 192), pan, tilt);
+                            liveBeamSize, Math.max(beamRange, 192), pan, tilt);
                     String signature = settings.toString();
                     String key = level.dimension().location() + ":spotlight:" + pos.asLong();
                     if (!signature.equals(LAST_SPOTLIGHT_STATE.get(key))) {
