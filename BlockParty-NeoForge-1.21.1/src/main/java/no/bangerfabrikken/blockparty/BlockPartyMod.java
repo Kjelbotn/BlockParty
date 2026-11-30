@@ -196,6 +196,7 @@ public final class BlockPartyMod {
 
     private void onServerStarted(ServerStartedEvent event) {
         PlayerStatsManager.load(event.getServer());
+        AchievementManager.load(event.getServer());
         DailyChallengeManager.load(event.getServer());
         ArenaManager.get().load(event.getServer());
         MusicTrackManager.load(event.getServer());
@@ -206,6 +207,7 @@ public final class BlockPartyMod {
         ArenaManager.get().save(event.getServer());
         ArenaManager.get().shutdown(event.getServer());
         PlayerStatsManager.save(event.getServer());
+        AchievementManager.save();
         DailyChallengeManager.save();
     }
 
@@ -283,6 +285,14 @@ public final class BlockPartyMod {
             } else {
                 arena.registerForGame(player);
             }
+            return true;
+        }
+
+        if (no.bangerfabrikken.blockparty.arena.Arena.isAchievementItem(stack)) {
+            no.bangerfabrikken.blockparty.arena.Arena arena = ArenaManager.get().findArena(player.getUUID());
+            if (arena != null) arena.openAchievements(player);
+            else sendSystemMessage(player, Component.literal("Achievements fungerer etter at du har meldt deg på i BlockParty.")
+                    .withStyle(ChatFormatting.YELLOW));
             return true;
         }
 
