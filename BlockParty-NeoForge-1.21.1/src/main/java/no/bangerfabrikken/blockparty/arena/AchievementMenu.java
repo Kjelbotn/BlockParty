@@ -93,8 +93,12 @@ final class AchievementMenu extends ChestMenu {
             p.openMenu(new net.minecraft.world.SimpleMenuProvider((id,inv,pl)->new AchievementMenu(id,inv,(ServerPlayer)pl,category,false,page-1,new SimpleContainer(27)),
                     Component.literal("Achievements")));
         }else if(slot==17 && (page+1)*14<AchievementManager.entries(viewer,category).size()){
-            p.openMenu(new net.minecraft.world.SimpleMenuProvider((id,inv,pl)->new AchievementMenu(id,inv,(ServerPlayer)pl,category,false,page+1,new SimpleContainer(27)),
-                    Component.literal("Achievements")));
+            // Defer opening the next menu until the current container click has
+            // finished processing. Opening it inline can race the click response,
+            // causing the client to receive a close for the newly opened GUI.
+            p.getServer().execute(() -> p.openMenu(new net.minecraft.world.SimpleMenuProvider(
+                    (id,inv,pl)->new AchievementMenu(id,inv,(ServerPlayer)pl,category,false,page+1,new SimpleContainer(27)),
+                    Component.literal("Achievements"))));
         }
     }
 }
