@@ -679,6 +679,11 @@ public final class Arena {
         applyVisualUpgrade();
         teleportToLobby(player);
         ensureLobbyItems(player);
+        if (firstLobbyEntry) {
+            player.getInventory().selected = 4;
+            player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket(4));
+            player.inventoryMenu.broadcastChanges();
+        }
         showLobbyStatsSidebar(player);
         if (firstLobbyEntry && "xmas".equals(id)) {
             sendMusicControl(player, XMAS_AMBIENT_SOUND, MusicControlPayload.LOOP);
@@ -725,6 +730,10 @@ public final class Arena {
         }
         players.add(uuid);
         unlockMusicVotingAfterStar(player);
+        ensureLobbyItems(player);
+        player.getInventory().selected = 0;
+        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket(0));
+        player.inventoryMenu.broadcastChanges();
         refreshLobbyDisplays();
         sendSystemMessage(player, Component.literal("Du er påmeldt BlockParty! (" + players.size() + "/" + MAX_PLAYERS + ")")
                 .withStyle(ChatFormatting.GREEN));
@@ -2231,10 +2240,10 @@ public final class Arena {
     }
 
     public static boolean isMusicVotingBook(ItemStack stack) {
-        if (stack == null || stack.isEmpty() || !stack.is(Items.BOOK)) return false;
+        if (stack == null || stack.isEmpty() || !stack.is(Items.MAGMA_CREAM)) return false;
         Component customName = stack.get(DataComponents.CUSTOM_NAME);
         return customName != null && ("BlockParty Music Vote".equals(customName.getString())
-                || "Vote".equals(customName.getString()));
+                || "Vote".equals(customName.getString()) || "Stem på en sang!".equals(customName.getString()));
     }
 
     /** The lobby play token is an ordinary nether star with a unique custom name. */
@@ -2260,10 +2269,10 @@ public final class Arena {
 
     /** Redstone dust in hotbar slot 9 returns a lobby participant to their saved survival location. */
     public static boolean isLeaveLobbyItem(ItemStack stack) {
-        if (stack == null || stack.isEmpty() || !stack.is(Items.REDSTONE)) return false;
+        if (stack == null || stack.isEmpty() || !stack.is(Items.SLIME_BALL)) return false;
         Component customName = stack.get(DataComponents.CUSTOM_NAME);
         return customName != null && ("BlockParty Leave Lobby".equals(customName.getString())
-                || "Leave lobby".equals(customName.getString()));
+                || "Leave lobby".equals(customName.getString()) || "Forlat BlockParty".equals(customName.getString()));
     }
 
     /** True when a player is anywhere on this map's configured lobby/spectator platform. */
@@ -2300,17 +2309,17 @@ public final class Arena {
         ItemStack join = findLobbyControlCopy(player, Arena::isJoinGameItem, createJoinGameItem());
         ItemStack hub = findLobbyControlCopy(player, Arena::isHubItem, createHubItem());
         ItemStack leave = findLobbyControlCopy(player, Arena::isLeaveLobbyItem, createLeaveLobbyItem());
-        boolean showLeave = !podiumFreezeTicks.containsKey(uuid);
-        boolean showVote = musicVotingUnlocked.contains(uuid);
+        boolean enrolled = players.contains(uuid);
+        boolean showLeave = enrolled && !podiumFreezeTicks.containsKey(uuid);
+        boolean showVote = enrolled && musicVotingUnlocked.contains(uuid);
         ItemStack vote = showVote
                 ? findLobbyControlCopy(player, Arena::isMusicVotingBook, createMusicVotingBook())
                 : ItemStack.EMPTY;
 
         for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
             ItemStack desired = switch (slot) {
-                case 0 -> join;
-                case 1 -> vote;
-                case 6 -> hub;
+                case 0 -> vote;
+                case 4 -> enrolled ? ItemStack.EMPTY : join;
                 case 8 -> showLeave ? leave : ItemStack.EMPTY;
                 default -> ItemStack.EMPTY;
             };
@@ -2356,9 +2365,9 @@ public final class Arena {
             } else if (isHubItem(stack)) {
                 desiredName = simpleLobbyItemName("Menu", ChatFormatting.YELLOW);
             } else if (isLeaveLobbyItem(stack)) {
-                desiredName = simpleLobbyItemName("Leave lobby", ChatFormatting.RED);
+                desiredName = simpleLobbyItemName("Forlat BlockParty", ChatFormatting.RED);
             } else if (isMusicVotingBook(stack)) {
-                desiredName = simpleLobbyItemName("Vote", ChatFormatting.YELLOW);
+                desiredName = simpleLobbyItemName("Stem på en sang!", ChatFormatting.YELLOW);
             }
             if (desiredName != null && !desiredName.equals(stack.get(DataComponents.CUSTOM_NAME))) {
                 stack.set(DataComponents.CUSTOM_NAME, desiredName);
@@ -2398,8 +2407,8 @@ public final class Arena {
     }
 
     private ItemStack createLeaveLobbyItem() {
-        ItemStack dust = new ItemStack(Items.REDSTONE);
-        dust.set(DataComponents.CUSTOM_NAME, simpleLobbyItemName("Leave lobby", ChatFormatting.RED));
+        ItemStack dust = new ItemStack(Items.SLIME_BALL);
+        dust.set(DataComponents.CUSTOM_NAME, simpleLobbyItemName("Forlat BlockParty", ChatFormatting.RED));
         return dust;
     }
 
@@ -2499,8 +2508,8 @@ public final class Arena {
     }
 
     private ItemStack createMusicVotingBook() {
-        ItemStack book = new ItemStack(Items.BOOK);
-        book.set(DataComponents.CUSTOM_NAME, simpleLobbyItemName("Vote", ChatFormatting.YELLOW));
+        ItemStack book = new ItemStack(Items.MAGMA_CREAM);
+        book.set(DataComponents.CUSTOM_NAME, simpleLobbyItemName("Stem på en sang!", ChatFormatting.YELLOW));
         return book;
     }
 
@@ -5102,10 +5111,11 @@ public final class Arena {
             player.removeEffect(MobEffects.NIGHT_VISION);
             player.setGameMode(GameType.ADVENTURE);
             player.getInventory().clearContent();
-            // Returning to the lobby does not enroll anyone in the next match.
-            // The Nether Star is the explicit opt-in; only then is the vote book granted.
-            player.getInventory().setItem(0, createJoinGameItem());
-            player.getInventory().setItem(6, createHubItem());
+            // Returning to the lobby resets enrollment: only the Nether Star remains,
+            // positioned in hotbar slot 5 until the player opts into the next match.
+            player.getInventory().setItem(4, createJoinGameItem());
+            player.getInventory().selected = 4;
+            player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket(4));
             teleportToLobby(player);
             showLobbyStatsSidebar(player);
             if ("xmas".equals(id)) {
@@ -5113,13 +5123,8 @@ public final class Arena {
             }
             int podiumRank = lastPodiumPlayers.indexOf(uuid);
             if (matchWinnerId != null && podiumRank >= 0 && !"xmas".equals(id)) teleportPlayerToPodium(player, podiumRank);
-            // Non-podium participants can leave immediately. Podium finishers receive
-            // Redstone Dust from tickWinnerPodiumFreeze after their five-second lock ends.
-            if (!podiumFreezeTicks.containsKey(uuid)) {
-                player.getInventory().setItem(8, createLeaveLobbyItem());
-            }
             player.inventoryMenu.broadcastChanges();
-            sendSystemMessage(player, Component.literal("Takk for at du spilte BlockParty. Spillet er over. Trykk på Nether Star for å spille mer eller Redstone Dust for å dra dit du kom fra!")
+            sendSystemMessage(player, Component.literal("Takk for at du spilte BlockParty! Trykk på Nether Star i hotbar-plass 5 for å melde deg på neste match.")
                     .withStyle(ChatFormatting.GREEN));
         }
 
