@@ -30,10 +30,9 @@ final class AchievementMenu extends ChestMenu {
 
     private final SimpleContainer contents;
     private final ServerPlayer viewer;
-    private final int rows;
     private final boolean root;
     private final AchievementManager.Category category;
-    private final int page;
+    private int page;
     private final Map<Integer, AchievementManager.Category> categorySlots = new HashMap<>();
 
     AchievementMenu(int id, Inventory inv, ServerPlayer viewer) {
@@ -55,7 +54,6 @@ final class AchievementMenu extends ChestMenu {
         this.category = category;
         this.root = root;
         this.page = Math.max(0, page);
-        this.rows = rows;
         render();
     }
 
@@ -198,18 +196,13 @@ final class AchievementMenu extends ChestMenu {
         if (slot == BACK_SLOT) {
             openRoot(serverPlayer);
         } else if (slot == PREVIOUS_PAGE_SLOT && page > 0) {
-            // Keep the same 9x5 menu open while paging so the cursor/screen
-            // position is not reset by a client-side menu reopen.
-            AchievementMenu next = new AchievementMenu(containerId, serverPlayer.getInventory(),
-                    serverPlayer, category, false, page - 1, DETAIL_ROWS, contents);
-            serverPlayer.containerMenu = next;
-            next.broadcastFullState();
+            // Update the existing detail menu in place; do not reopen the screen.
+            page--;
+            refreshInPlace();
         } else if (slot == NEXT_PAGE_SLOT
                 && (page + 1) * PAGE_SIZE < AchievementManager.entries(viewer, category).size()) {
-            AchievementMenu next = new AchievementMenu(containerId, serverPlayer.getInventory(),
-                    serverPlayer, category, false, page + 1, DETAIL_ROWS, contents);
-            serverPlayer.containerMenu = next;
-            next.broadcastFullState();
+            page++;
+            refreshInPlace();
         }
     }
 }
