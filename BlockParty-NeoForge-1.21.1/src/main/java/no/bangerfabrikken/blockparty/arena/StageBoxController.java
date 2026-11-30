@@ -368,13 +368,25 @@ final class StageBoxController {
                         double phaseOffset = seed / 997.0 * Math.PI * 2.0;
                         double beatWave = Math.sin(movementBeatPosition * Math.PI / 2.0 + phaseOffset);
                         double phraseWave = Math.sin(movementBeatPosition * Math.PI / 8.0 + phaseOffset * 0.63);
-                        // Smooth, independent pan and tilt paths; one full pan cycle spans four beats.
-                        pan += (int) Math.round(beatWave * 18.0 + phraseWave * 7.0);
-                        tilt = (int) Math.round(downAngle
-                                + Math.cos(movementBeatPosition * Math.PI / 2.0 + phaseOffset) * 7.0
-                                + phraseWave * 4.0);
                         int energy = MusicShowDirector.energy(trackId, gameTick);
                         String section = MusicShowDirector.sectionType(trackId, gameTick);
+                        boolean chorusSection = section.startsWith("CHORUS");
+                        // Choruses use a wider, more varied two-axis concert sweep:
+                        // stronger left/right travel with a slower secondary arc, while
+                        // tilt still moves independently instead of simply bobbing vertically.
+                        double panSweep = beatWave * (chorusSection ? 26.0 : 18.0)
+                                + phraseWave * (chorusSection ? 11.0 : 7.0)
+                                + (chorusSection
+                                ? Math.sin(movementBeatPosition * Math.PI / 4.0 + phaseOffset * 1.7) * 8.0
+                                : 0.0);
+                        pan += (int) Math.round(panSweep);
+                        tilt = (int) Math.round(downAngle
+                                + Math.cos(movementBeatPosition * Math.PI / 2.0 + phaseOffset)
+                                * (chorusSection ? 5.0 : 7.0)
+                                + phraseWave * (chorusSection ? 7.0 : 4.0)
+                                + (chorusSection
+                                ? Math.sin(movementBeatPosition * Math.PI / 4.0 + phaseOffset) * 4.0
+                                : 0.0));
                         SectionLook look = sectionLook(section);
                         int[] palette = look != null ? look.palette()
                                 : new int[]{0x35C9FF, 0x8B5CF6, 0xEC4899, 0xFFD166, 0x22C55E, 0xF97316};
