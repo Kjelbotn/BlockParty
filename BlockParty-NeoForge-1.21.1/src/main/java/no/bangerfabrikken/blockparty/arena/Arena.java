@@ -1200,11 +1200,10 @@ public final class Arena {
         if (manuallyConfigured && lobbyScreenCenter == null) return;
         String tag = "bp_dj_" + id;
         boolean xmasScreen = "xmas".equals(id);
+        List<Track> catalogue = MusicTrackManager.getTracks(id);
         if (xmasScreen) {
-            // The lobby screen refreshes frequently. Rebuilding every TextDisplay on
-            // every refresh creates entity churn and causes avoidable client FPS drops.
-            // Only redraw when the phase, playlist, or vote state actually changes.
-            String signature = phase.name() + "|" + MusicTrackManager.getTracks(id) + "|" + musicVotes;
+            // Redraw only when the phase, playlist, or vote state actually changes.
+            String signature = phase.name() + "|" + catalogue + "|" + musicVotes;
             if (signature.equals(lastXmasDjScreenSignature)) return;
             AABB fullMap = new AABB(lobbyX - 75, lobbyY - 30, lobbyZ - 125,
                     lobbyX + 75, lobbyY + 45, lobbyZ + 45);
@@ -1216,10 +1215,11 @@ public final class Arena {
                 return;
             }
         }
+
         boolean customScreen = lobbyScreenCenter != null;
         int centerX = customScreen ? lobbyScreenCenter.getX() : (int) Math.floor(lobbyX);
         int screenBaseY = customScreen ? lobbyScreenCenter.getY() : (int) Math.floor(lobbyY) + 9;
-        if ("xmas".equals(id)) screenBaseY += 4;
+        if (xmasScreen) screenBaseY += 4;
         int wallZ = customScreen ? lobbyScreenCenter.getZ() : (int) Math.floor(lobbyZ) + 35;
         float screenYaw = customScreen ? lobbyScreenYaw : 180.0F;
         BlockPos anchor = new BlockPos(centerX, screenBaseY, wallZ);
@@ -1230,73 +1230,57 @@ public final class Arena {
         double rightZ = -Math.sin(yawRadians);
         double frontX = -Math.sin(yawRadians);
         double frontZ = Math.cos(yawRadians);
-        // Custom anchors face the direction selected by the builder. The display
-        // is offset toward that face, while columns follow the viewer's right axis.
         double frontOffset = 0.72;
         java.util.function.DoubleFunction<double[]> screenPoint = offset -> new double[]{
                 centerX + rightX * offset + frontX * frontOffset,
                 wallZ + rightZ * offset + frontZ * frontOffset};
 
-        // The complete display is constrained to a 38-wide by 9-high black panel.
-        AABB area = new AABB(centerX - 22, screenBaseY - 10, wallZ - 22,
-                centerX + 22, screenBaseY + 4, wallZ + 22);
-        if (!xmasScreen) {
-            for (Display.TextDisplay old : level.getEntitiesOfClass(Display.TextDisplay.class, area,
-                    entity -> entity.getTags().contains(tag)
-                            || entity.getTags().stream().anyMatch(t -> t.startsWith("bp_dj_" + id)))) old.discard();
-        }
+        // Compact song board: one header plus a column-major list, capped at
+        // seven blocks tall. Song 01 starts in the leftmost column; numbering
+        // continues downward, then resumes at the top of the next column.
+        AABB area = new AABB(centerX - 24, screenBaseY - 9, wallZ - 24,
+                centerX + 24, screenBaseY + 3, wallZ + 24);
+        for (Display.TextDisplay old : level.getEntitiesOfClass(Display.TextDisplay.class, area,
+                entity -> entity.getTags().contains(tag)
+                        || entity.getTags().stream().anyMatch(t -> t.startsWith("bp_dj_" + id)))) old.discard();
 
         double[] heading = screenPoint.apply(0.0);
-        BlockPartyText.spawnTextDisplay(level, heading[0], screenBaseY + 0.25, heading[1],
-                screenYaw, Component.literal("MUSIKKAVSTEMNING").withStyle(ChatFormatting.YELLOW), 1.05F, tag);
+        BlockPartyText.spawnTextDisplay(level, heading[0], screenBaseY + 0.20, heading[1],
+                screenYaw, Component.literal("BLOCKPARTY  •  MUSIC VOTING")
+                        .withStyle(ChatFormatting.YELLOW), 0.82F, tag);
 
-        List<Track> catalogue = MusicTrackManager.getTracks(id);
-        int visible = Math.min(catalogue.size(), 10);
-        // Left: vote leader. Centre: tracks 01-05. Right: tracks 06-10.
-        double[] leaderPoint = screenPoint.apply(-14.5);
-        BlockPartyText.spawnTextDisplay(level, leaderPoint[0], screenBaseY - 0.15, leaderPoint[1],
-                screenYaw, Component.literal("MEST STEMTE LÅT").withStyle(ChatFormatting.YELLOW), 0.78F, tag);
-        Track leader = mostVotedTrack();
-        long leaderVotes = leader == null ? 0 : musicVotes.values().stream().filter(leader.id()::equals).count();
-        BlockPartyText.spawnTextDisplay(level, leaderPoint[0], screenBaseY - 2.0, leaderPoint[1],
-                screenYaw, (leader == null || leaderVotes == 0 ? Component.literal("INGEN STEMMER ENNÅ") : MusicTrackManager.displayNameComponent(leader.name()))
-                        .withStyle(ChatFormatting.GREEN), 0.66F, tag);
-        BlockPartyText.spawnTextDisplay(level, leaderPoint[0], screenBaseY - 3.25, leaderPoint[1],
-                screenYaw, Component.literal(leader == null || leaderVotes == 0 ? "STEM PÅ EN LÅT I HUB"
-                        : leader.artist() + " • " + leaderVotes + " STEMMER").withStyle(ChatFormatting.YELLOW), 0.48F, tag);
-        BlockPartyText.spawnTextDisplay(level, leaderPoint[0], screenBaseY - 4.45, leaderPoint[1],
-                screenYaw, Component.literal("ÅPNE BOKA FOR Å STEMME").withStyle(ChatFormatting.GREEN), 0.48F, tag);
-
-        double[] centreHeading = screenPoint.apply(0.0);
-        BlockPartyText.spawnTextDisplay(level, centreHeading[0], screenBaseY - 0.15, centreHeading[1],
-                screenYaw, Component.literal("SPILLELISTE 01–05").withStyle(ChatFormatting.YELLOW), 0.72F, tag);
-        double[] rightHeading = screenPoint.apply(14.5);
-        BlockPartyText.spawnTextDisplay(level, rightHeading[0], screenBaseY - 0.15, rightHeading[1],
-                screenYaw, Component.literal("SPILLELISTE 06–").withStyle(ChatFormatting.YELLOW), 0.72F, tag);
-
-        for (int i = 0; i < visible; i++) {
-            Track track = catalogue.get(i);
-            long votes = musicVotes.values().stream().filter(track.id()::equals).count();
-            boolean rightColumn = i >= 5;
-            double localX = rightColumn ? 14.5 : 0.0;
-            int row = i % 5;
-            double y = screenBaseY - 1.35 - row * 1.12;
-            Component title = Component.literal(String.format(Locale.ROOT, "%02d  ", i + 1))
-                    .withStyle(ChatFormatting.YELLOW).append(MusicTrackManager.displayNameComponent(track.name())
-                            .withStyle(ChatFormatting.WHITE));
-            Component details = Component.literal(track.artist()).withStyle(ChatFormatting.GRAY)
-                    .append(Component.literal(" • " + votes + " STEMMER").withStyle(ChatFormatting.YELLOW));
-            double[] point = screenPoint.apply(localX);
-            BlockPartyText.spawnTextDisplay(level, point[0], y, point[1], screenYaw, title, 0.62F, tag);
-            BlockPartyText.spawnTextDisplay(level, point[0], y - 0.38, point[1], screenYaw, details, 0.43F, tag);
+        if (!catalogue.isEmpty()) {
+            final int maxRows = 14;
+            int rows = Math.min(maxRows, catalogue.size());
+            int columns = (catalogue.size() + rows - 1) / rows;
+            double columnSpacing = columns <= 2 ? 14.0 : columns == 3 ? 11.5 : 9.0;
+            double rowSpacing = 0.43;
+            for (int i = 0; i < catalogue.size(); i++) {
+                int column = i / rows;
+                int row = i % rows;
+                Track track = catalogue.get(i);
+                long votes = musicVotes.values().stream().filter(track.id()::equals).count();
+                double columnOffset = (column - (columns - 1) / 2.0) * columnSpacing;
+                double y = screenBaseY - 0.95 - row * rowSpacing;
+                Component line = Component.literal(String.format(Locale.ROOT, "%02d  ", i + 1))
+                        .withStyle(ChatFormatting.YELLOW)
+                        .append(MusicTrackManager.displayNameComponent(track.name())
+                                .withStyle(ChatFormatting.WHITE))
+                        .append(Component.literal("  •  " + votes)
+                                .withStyle(ChatFormatting.GREEN));
+                double[] point = screenPoint.apply(columnOffset);
+                float scale = columns >= 4 ? 0.40F : columns == 3 ? 0.46F : 0.54F;
+                BlockPartyText.spawnTextDisplay(level, point[0], y, point[1],
+                        screenYaw, line, scale, tag);
+            }
+        } else {
+            BlockPartyText.spawnTextDisplay(level, heading[0], screenBaseY - 1.1, heading[1],
+                    screenYaw, Component.literal("INGEN LÅTER REGISTRERT")
+                            .withStyle(ChatFormatting.GRAY), 0.52F, tag);
         }
-        if (catalogue.size() > visible) {
-            double[] more = screenPoint.apply(14.5);
-            BlockPartyText.spawnTextDisplay(level, more[0], screenBaseY - 7.1, more[1], screenYaw,
-                    Component.literal("+" + (catalogue.size() - visible) + " FLERE I HUB").withStyle(ChatFormatting.GRAY), 0.42F, tag);
-        }
+
         if (xmasScreen) {
-            lastXmasDjScreenSignature = phase.name() + "|" + MusicTrackManager.getTracks(id) + "|" + musicVotes;
+            lastXmasDjScreenSignature = phase.name() + "|" + catalogue + "|" + musicVotes;
         }
     }
 
