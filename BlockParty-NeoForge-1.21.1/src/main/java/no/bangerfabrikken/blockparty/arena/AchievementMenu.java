@@ -22,7 +22,7 @@ import java.util.Map;
 final class AchievementMenu extends ChestMenu {
     private static final int ROOT_ROWS = 3;
     private static final int DETAIL_ROWS = 5;
-    private static final int PAGE_SIZE = 41;
+    private static final int PAGE_SIZE = 33;
     private static final int TITLE_SLOT = 4;
     private static final int BACK_SLOT = 36;
     private static final int PREVIOUS_PAGE_SLOT = 40;
@@ -80,7 +80,7 @@ final class AchievementMenu extends ChestMenu {
                     List.of(Component.literal("Dine prestasjoner i BlockParty")
                             .withStyle(ChatFormatting.GRAY))));
 
-            contents.setItem(12, named(Items.RED_CONCRETE, "Ikke påbegynt", ChatFormatting.RED,
+            contents.setItem(14, named(Items.RED_CONCRETE, "Ikke påbegynt", ChatFormatting.RED,
                     List.of(Component.literal(AchievementManager.count(viewer,
                             AchievementManager.Category.LOCKED) + " achievements")
                             .withStyle(ChatFormatting.GRAY))));
@@ -88,14 +88,14 @@ final class AchievementMenu extends ChestMenu {
                     List.of(Component.literal(AchievementManager.count(viewer,
                             AchievementManager.Category.IN_PROGRESS) + " achievements")
                             .withStyle(ChatFormatting.GRAY))));
-            contents.setItem(14, named(Items.LIME_CONCRETE, "Fullført", ChatFormatting.GREEN,
+            contents.setItem(12, named(Items.LIME_CONCRETE, "Fullført", ChatFormatting.GREEN,
                     List.of(Component.literal(AchievementManager.count(viewer,
                             AchievementManager.Category.COMPLETED) + " achievements")
                             .withStyle(ChatFormatting.GRAY))));
 
-            categorySlots.put(12, AchievementManager.Category.LOCKED);
+            categorySlots.put(14, AchievementManager.Category.LOCKED);
             categorySlots.put(13, AchievementManager.Category.IN_PROGRESS);
-            categorySlots.put(14, AchievementManager.Category.COMPLETED);
+            categorySlots.put(12, AchievementManager.Category.COMPLETED);
             return;
         }
 
@@ -103,7 +103,7 @@ final class AchievementMenu extends ChestMenu {
         int[] achievementSlots = new int[PAGE_SIZE];
         int index = 0;
         for (int slot = 0; slot < DETAIL_ROWS * 9; slot++) {
-            if (slot == TITLE_SLOT || slot == BACK_SLOT
+            if (slot < 9 || slot == BACK_SLOT
                     || slot == PREVIOUS_PAGE_SLOT || slot == NEXT_PAGE_SLOT) {
                 continue;
             }
