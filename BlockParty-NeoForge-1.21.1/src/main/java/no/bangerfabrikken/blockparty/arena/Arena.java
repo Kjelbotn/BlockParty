@@ -1900,6 +1900,7 @@ public final class Arena {
                 motion.z + forwardZ * 0.7D);
         player.hurtMarked = true;
         leapFallProtection.add(player.getUUID());
+        AchievementManager.record(player, "powerup:LEAP", 1);
         if (!player.getAbilities().instabuild) stack.shrink(1);
         player.getInventory().setChanged();
         player.getInventory().selected = TARGET_BLOCK_SLOT;
@@ -4876,6 +4877,7 @@ public final class Arena {
         // only void/fall damage. This check must happen before clearPlayerRoundPowerUps,
         // because that cleanup consumes the stored one-use rescue.
         if (rescueWithLuckyLanding(player)) return;
+        if (round == 1) AchievementManager.record(player, "first_round_elims", 1);
         clearPlayerRoundPowerUps(player);
         restoreCottonPickerView(player);
         player.removeEffect(MobEffects.DARKNESS);
@@ -5046,7 +5048,6 @@ public final class Arena {
         if (winner != null) {
             PlayerStatsManager.recordWin(level.getServer(), winner);
             AchievementManager.record(winner, "wins", 1);
-            AchievementManager.record(winner, "best_streak", PlayerStatsManager.getRecord(winner.getUUID()).bestStreak());
             DailyChallengeManager.recordWin(level.getServer(), winner);
             level.sendParticles(ParticleTypes.FIREWORK, winner.getX(), winner.getY() + 1.5, winner.getZ(),
                     90, 2.4, 2.0, 2.4, 0.18);
