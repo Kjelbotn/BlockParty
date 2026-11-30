@@ -67,7 +67,8 @@ public final class AchievementManager {
         add("hardcore_1", "Ingen nåde", "Spill en Hardcore Mode-match", "mode:HARDCORE", 1);
         add("classic_10", "Klassisk danser", "Spill 10 Classic-matcher", "mode:CLASSIC", 10);
         add("xmas_1", "Julefest", "Spill en match på XMAS-banen", "map:xmas", 1);
-        add("streak_5", "Seiersrekke", "Vinn 5 matcher på rad", "best_streak", 5);
+        add("first_round_out", "Rett ut igjen", "Bli eliminert i første runde", "first_round_elims", 1);
+        add("leap_1", "Hopp i det", "Bruk LEAP BOOST", "powerup:LEAP", 1);
     }
 
     private AchievementManager() {}
