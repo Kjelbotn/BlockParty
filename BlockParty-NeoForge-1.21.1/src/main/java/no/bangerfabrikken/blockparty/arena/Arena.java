@@ -679,8 +679,9 @@ public final class Arena {
         applyVisualUpgrade();
         teleportToLobby(player);
         ensureLobbyItems(player);
-        player.getInventory().selected = 4;
-        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket(4));
+        int lobbySelection = players.contains(uuid) ? 0 : 4;
+        player.getInventory().selected = lobbySelection;
+        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket(lobbySelection));
         player.inventoryMenu.broadcastChanges();
         showLobbyStatsSidebar(player);
         if (firstLobbyEntry && "xmas".equals(id)) {
