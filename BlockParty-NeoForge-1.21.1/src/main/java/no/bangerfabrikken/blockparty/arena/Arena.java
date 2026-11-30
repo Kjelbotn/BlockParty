@@ -939,9 +939,13 @@ public final class Arena {
 
         for (UUID uuid : players) {
             ServerPlayer participant = server.getPlayerList().getPlayer(uuid);
-            if (participant != null && (participant.containerMenu instanceof MusicVotingMenu
-                    || participant.containerMenu instanceof GameModeMenu)) {
-                participant.closeContainer();
+            if (participant != null) {
+                if (participant.containerMenu instanceof MusicVotingMenu
+                        || participant.containerMenu instanceof GameModeMenu) {
+                    participant.closeContainer();
+                }
+                // Song voting closes as soon as the lobby countdown starts.
+                removeMusicVotingBookFromInventory(participant);
             }
         }
         phase = Phase.COUNTDOWN;
@@ -2470,9 +2474,9 @@ public final class Arena {
     /** Music voting is unlocked only after the player explicitly uses the Nether Star. */
     public void unlockMusicVotingAfterStar(ServerPlayer player) {
         if (!players.contains(player.getUUID()) || !isInsideBlockPartyArea(player)) return;
-        if (phase != Phase.WAITING && phase != Phase.COUNTDOWN && phase != Phase.TELEPORT_COUNTDOWN) {
-            sendSystemMessage(player, Component.literal("Musikkavstemningen åpner etter at den pågående kampen er ferdig.")
-                    .withStyle(ChatFormatting.YELLOW));
+        if (phase != Phase.WAITING) {
+            sendSystemMessage(player, Component.literal("Musikkavstemningen er stengt. Stem før nedtellingen starter.")
+                    .withStyle(ChatFormatting.RED));
             return;
         }
         musicVotingUnlocked.add(player.getUUID());
@@ -2530,6 +2534,17 @@ public final class Arena {
         ItemStack book = new ItemStack(Items.MAGMA_CREAM);
         book.set(DataComponents.CUSTOM_NAME, simpleLobbyItemName("Stem på en sang!", ChatFormatting.YELLOW));
         return book;
+    }
+
+    private void removeMusicVotingBookFromInventory(ServerPlayer player) {
+        boolean changed = false;
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            if (isMusicVotingBook(player.getInventory().getItem(i))) {
+                player.getInventory().setItem(i, ItemStack.EMPTY);
+                changed = true;
+            }
+        }
+        if (changed) player.inventoryMenu.broadcastChanges();
     }
 
     private void removeLobbyItemsFromInventory(ServerPlayer player) {
@@ -2663,8 +2678,8 @@ public final class Arena {
                     .withStyle(ChatFormatting.RED));
             return;
         }
-        if (phase != Phase.WAITING && phase != Phase.COUNTDOWN && phase != Phase.TELEPORT_COUNTDOWN) {
-            sendSystemMessage(player, Component.literal("Musikkavstemningen er stengt. Stem før kampen starter.")
+        if (phase != Phase.WAITING) {
+            sendSystemMessage(player, Component.literal("Musikkavstemningen er stengt. Stem før nedtellingen starter.")
                     .withStyle(ChatFormatting.RED));
             return;
         }
@@ -2708,8 +2723,9 @@ public final class Arena {
                     .withStyle(ChatFormatting.RED));
             return false;
         }
-        if (phase != Phase.WAITING && phase != Phase.COUNTDOWN && phase != Phase.TELEPORT_COUNTDOWN) {
-            sendSystemMessage(player, Component.literal("Avstemningen er stengt.").withStyle(ChatFormatting.RED));
+        if (phase != Phase.WAITING) {
+            sendSystemMessage(player, Component.literal("Musikkavstemningen er stengt. Nedtellingen har begynt.")
+                    .withStyle(ChatFormatting.RED));
             return false;
         }
         Track track = MusicTrackManager.get(id, trackId);
