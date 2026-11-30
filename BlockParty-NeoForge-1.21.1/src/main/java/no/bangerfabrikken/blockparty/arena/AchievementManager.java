@@ -136,13 +136,24 @@ public final class AchievementManager {
             if (values.getOrDefault(stat,0) >= a.target()) {
                 dates.put(a.id(), System.currentTimeMillis());
                 unlocked = true;
-                player.sendSystemMessage(Component.literal("✦ Achievement fullført: " + a.title())
-                        .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
-                player.playNotifySound(net.minecraft.sounds.SoundEvents.UI_TOAST_CHALLENGE_COMPLETE,
-                        net.minecraft.sounds.SoundSource.PLAYERS, 0.8F, 1.0F);
+                awardVanillaAdvancement(player, a);
             }
         }
         save();
+    }
+
+    private static void awardVanillaAdvancement(ServerPlayer player, Achievement achievement) {
+        net.minecraft.resources.ResourceLocation id =
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("blockparty", achievement.id());
+        net.minecraft.advancements.AdvancementHolder holder =
+                player.server.getAdvancements().get(id);
+        if (holder == null) {
+            BlockPartyMod.LOGGER.warn("Missing BlockParty advancement definition: {}", id);
+            return;
+        }
+        // The advancement's impossible criterion is awarded by the server when
+        // the corresponding persistent BlockParty achievement is completed.
+        player.getAdvancements().award(holder, "unlock");
     }
 
     public static synchronized List<Entry> entries(ServerPlayer player, Category category) {
