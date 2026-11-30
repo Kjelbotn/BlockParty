@@ -1,3 +1,9 @@
+# BlockParty 1.6.4
+
+- Closed song voting as soon as the lobby countdown starts.
+- Removed the Magma Cream song-voting item when the countdown begins.
+- Blocked opening the song-voting menu and submitting song votes after countdown start, including stale open menus.
+
 # BlockParty 1.6.3
 
 - Kept the title book alone on row 1 of the 9x5 achievement detail menu; achievement entries now start on row 2.
