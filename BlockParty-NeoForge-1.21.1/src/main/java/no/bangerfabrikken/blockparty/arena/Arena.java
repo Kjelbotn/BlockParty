@@ -2114,7 +2114,8 @@ public final class Arena {
         for (UUID uuid : alive) {
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(uuid);
             if (player != null) {
-                player.playNotifySound(sound.value(), SoundSource.PLAYERS, volume, pitch);
+                player.connection.send(new ClientboundSoundPacket(sound, SoundSource.PLAYERS,
+                        player.getX(), player.getY(), player.getZ(), volume, pitch, random.nextLong()));
             }
         }
     }
@@ -4879,10 +4880,6 @@ public final class Arena {
     }
 
     private void finishRound() {
-        // Celebrate only the players who made it through this round. This cue was
-        // registered as yay.ogg but had no call in the round-completion path.
-        playSoundToAlive(ModSounds.YAY, 0.75F, 1.0F);
-
         // Each player who survives this round earns one permanent world-wide point.
         for (UUID uuid : alive) {
             points.merge(uuid, 1, Integer::sum);
