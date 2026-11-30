@@ -32,15 +32,15 @@ final class StageBoxController {
             case "VERSE_1", "VERSE_2" -> new SectionLook(
                     new int[]{0x22D3EE, 0x2563EB, 0x14B8A6, 0xA3E635}, 36, 22, 12, 0, false, 17, 1);
             case "PRE_CHORUS_1", "PRE_CHORUS_2", "PRE_CHORUS_3" -> new SectionLook(
-                    new int[]{0x8B5CF6, 0xEC4899, 0x6366F1, 0xF0ABFC}, 57, 34, 25, 2, true, 25, 5);
+                    new int[]{0x8B5CF6, 0xEC4899, 0x6366F1, 0xF0ABFC}, 50, 25, 18, 2, false, 19, 5);
             case "CHORUS_1", "CHORUS_2", "CHORUS_3" -> new SectionLook(
-                    new int[]{0xFF1744, 0xFFD600, 0x00E5FF, 0xF500FF}, 88, 48, 50, 1, true, 36, 8);
+                    new int[]{0xFF496C, 0xFFC857, 0x36C5D8, 0xA78BFA, 0xF4A6C1, 0xF7F3E8}, 72, 30, 24, 1, false, 21, 6);
             case "PRE_VERSE" -> new SectionLook(
                     new int[]{0x2563EB, 0x0F172A, 0x38BDF8, 0x1D4ED8}, 29, 14, 9, 0, false, 12, 0);
             case "INTERLUDE" -> new SectionLook(
                     new int[]{0x06B6D4, 0x7C3AED, 0x0EA5E9, 0xC4B5FD}, 34, 18, 10, 2, true, 19, 3);
             case "SOLO" -> new SectionLook(
-                    new int[]{0xF97316, 0xFDE047, 0xEC4899, 0xFFFFFF}, 66, 36, 32, 1, true, 31, 7);
+                    new int[]{0xF97316, 0xFDE047, 0xEC4899, 0xFFFFFF}, 60, 28, 24, 1, false, 23, 6);
             case "OUTRO" -> new SectionLook(
                     new int[]{0xFFD166, 0xF97316, 0xFFF1C1, 0x7C2D12}, 42, 16, 9, 0, false, 15, 1);
             default -> null;
@@ -208,6 +208,13 @@ final class StageBoxController {
                 LAST_COLOR.put(key, blendedColor);
                 invoke(light, "setColorRgb", new Class<?>[]{int.class, BlockPos.class}, blendedColor, pos);
 
+                // Each timecoded word in Dåseduft gets its own brief lighting hit.
+                if (MusicShowDirector.isAccent(trackId, gameTick)) {
+                    invoke(light, "setBrightnessPercent", new Class<?>[]{int.class, BlockPos.class}, 100, pos);
+                    invoke(light, "setColorRgb", new Class<?>[]{int.class, BlockPos.class}, 0xFFF4D6, pos);
+                    invoke(light, "setBeamSizePercent", new Class<?>[]{int.class, BlockPos.class}, 24, pos);
+                }
+
                 // StageBox's native Rotate / Sparkle / Orbit modes are distributed by
                 // fixture and changed on four-bar phrases to create concert-style sections.
                 // Keep each fixture's movement pattern stable for the whole musical section.
@@ -216,19 +223,19 @@ final class StageBoxController {
                 int effectMode = showLook != null ? showLook.effectMode()
                         : (musicEnergy < 25 ? 0 : Math.floorMod(seed + songStyle, 3));
                 int baseSpeed = (showLook != null ? showLook.speed()
-                        : (musicEnergy >= 72 ? 24 : musicEnergy < 25 ? 7 : 14))
+                        : (musicEnergy >= 72 ? 18 : musicEnergy < 25 ? 6 : 11))
                         + Math.floorMod(seed * 3 + songStyle * 5, showLook != null ? 7 : 12);
                 int speed = Math.max(5, Math.min(75, baseSpeed
                         + (int) Math.round(Math.sin(gameTick / 70.0 + seed * 0.013) * 2.0)));
                 invoke(light, "setEffectMode", new Class<?>[]{int.class, BlockPos.class}, effectMode, pos);
                 invoke(light, "setSpeedPercent", new Class<?>[]{int.class, BlockPos.class}, speed, pos);
                 boolean wideSpread = showLook != null
-                        ? (showLook.wideSpread() || Math.floorMod(seed, 4) == 0)
-                        : Math.floorMod(seed + songStyle, 2) == 0;
+                        ? (showLook.wideSpread() && Math.floorMod(seed, 4) == 0)
+                        : Math.floorMod(seed + songStyle, 3) == 0;
                 invoke(light, "setDiscoWideSpread", new Class<?>[]{boolean.class, BlockPos.class},
                         wideSpread, pos);
                 invoke(light, "setBeamSizePercent", new Class<?>[]{int.class, BlockPos.class},
-                        (showLook != null ? showLook.beamSize() : 18 + (seed % 4) * 3), pos);
+                        (showLook != null ? showLook.beamSize() : 14 + (seed % 4) * 2), pos);
                 // StageBox supports 32–256 blocks. Use a genuinely long throw so
                 // beams can reach the dancefloor from high-mounted fixtures.
                 invoke(light, "setBeamRangeBlocks", new Class<?>[]{int.class, BlockPos.class},
