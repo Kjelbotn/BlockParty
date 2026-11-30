@@ -1,3 +1,10 @@
+# BlockParty 1.6.5
+
+- Redesigned the lobby music screen as one compact list containing every track available in the current arena.
+- Limited the display to a maximum of seven blocks in height, using additional columns as needed.
+- Preserved natural reading order: song 01 starts at the top of the leftmost column, continues downward, then proceeds to the next column.
+- Each row shows the song number, title, and current vote count.
+
 # BlockParty 1.6.4
 
 - Closed song voting as soon as the lobby countdown starts.
