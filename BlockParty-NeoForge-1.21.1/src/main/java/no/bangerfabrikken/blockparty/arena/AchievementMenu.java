@@ -74,28 +74,28 @@ final class AchievementMenu extends ChestMenu {
 
         if (root) {
             // The root selector is a compact 9x3 menu: title book on row 1,
-            // with all three category blocks side by side on row 2.
+            // with the three category blocks centered directly underneath on row 2.
             contents.setItem(TITLE_SLOT, named(Items.ENCHANTED_BOOK, "ACHIEVEMENTS",
                     ChatFormatting.YELLOW,
                     List.of(Component.literal("Dine prestasjoner i BlockParty")
                             .withStyle(ChatFormatting.GRAY))));
 
-            contents.setItem(11, named(Items.RED_CONCRETE, "Ikke påbegynt", ChatFormatting.RED,
+            contents.setItem(12, named(Items.RED_CONCRETE, "Ikke påbegynt", ChatFormatting.RED,
                     List.of(Component.literal(AchievementManager.count(viewer,
                             AchievementManager.Category.LOCKED) + " achievements")
                             .withStyle(ChatFormatting.GRAY))));
-            contents.setItem(12, named(Items.ORANGE_CONCRETE, "Pågående", ChatFormatting.GOLD,
+            contents.setItem(13, named(Items.ORANGE_CONCRETE, "Pågående", ChatFormatting.GOLD,
                     List.of(Component.literal(AchievementManager.count(viewer,
                             AchievementManager.Category.IN_PROGRESS) + " achievements")
                             .withStyle(ChatFormatting.GRAY))));
-            contents.setItem(13, named(Items.LIME_CONCRETE, "Fullført", ChatFormatting.GREEN,
+            contents.setItem(14, named(Items.LIME_CONCRETE, "Fullført", ChatFormatting.GREEN,
                     List.of(Component.literal(AchievementManager.count(viewer,
                             AchievementManager.Category.COMPLETED) + " achievements")
                             .withStyle(ChatFormatting.GRAY))));
 
-            categorySlots.put(11, AchievementManager.Category.LOCKED);
-            categorySlots.put(12, AchievementManager.Category.IN_PROGRESS);
-            categorySlots.put(13, AchievementManager.Category.COMPLETED);
+            categorySlots.put(12, AchievementManager.Category.LOCKED);
+            categorySlots.put(13, AchievementManager.Category.IN_PROGRESS);
+            categorySlots.put(14, AchievementManager.Category.COMPLETED);
             return;
         }
 
