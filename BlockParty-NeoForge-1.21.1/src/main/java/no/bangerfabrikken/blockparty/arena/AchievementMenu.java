@@ -20,7 +20,8 @@ import java.util.List;
 import java.util.Map;
 
 final class AchievementMenu extends ChestMenu {
-    private static final int ROWS = 5;
+    private static final int ROOT_ROWS = 3;
+    private static final int DETAIL_ROWS = 5;
     private static final int PAGE_SIZE = 41;
     private static final int TITLE_SLOT = 4;
     private static final int BACK_SLOT = 36;
@@ -29,24 +30,32 @@ final class AchievementMenu extends ChestMenu {
 
     private final SimpleContainer contents;
     private final ServerPlayer viewer;
-    private AchievementManager.Category category;
-    private boolean root;
-    private int page;
+    private final int rows;
+    private final boolean root;
+    private final AchievementManager.Category category;
+    private final int page;
     private final Map<Integer, AchievementManager.Category> categorySlots = new HashMap<>();
 
     AchievementMenu(int id, Inventory inv, ServerPlayer viewer) {
-        this(id, inv, viewer, null, true, 0, new SimpleContainer(ROWS * 9));
+        this(id, inv, viewer, null, true, 0, ROOT_ROWS);
+    }
+
+    private AchievementMenu(int id, Inventory inv, ServerPlayer viewer,
+                            AchievementManager.Category category, boolean root, int page, int rows) {
+        this(id, inv, viewer, category, root, page, rows, new SimpleContainer(rows * 9));
     }
 
     private AchievementMenu(int id, Inventory inv, ServerPlayer viewer,
                             AchievementManager.Category category, boolean root, int page,
-                            SimpleContainer contents) {
-        super(MenuType.GENERIC_9x5, id, inv, contents, ROWS);
+                            int rows, SimpleContainer contents) {
+        super(rows == ROOT_ROWS ? MenuType.GENERIC_9x3 : MenuType.GENERIC_9x5,
+                id, inv, contents, rows);
         this.contents = contents;
         this.viewer = viewer;
         this.category = category;
         this.root = root;
         this.page = Math.max(0, page);
+        this.rows = rows;
         render();
     }
 
@@ -61,43 +70,41 @@ final class AchievementMenu extends ChestMenu {
         return stack;
     }
 
-    /**
-     * The menu always remains a 9x5 container. All navigation is rendered into
-     * this same container instead of opening a replacement menu, so the client
-     * screen (and mouse position) is not reset during category/page changes.
-     */
     private void render() {
         contents.clearContent();
         categorySlots.clear();
 
         if (root) {
-            contents.setItem(11, named(Items.LIME_CONCRETE, "Fullført", ChatFormatting.GREEN,
-                    List.of(Component.literal(AchievementManager.count(viewer,
-                            AchievementManager.Category.COMPLETED) + " achievements")
-                            .withStyle(ChatFormatting.GRAY))));
-            contents.setItem(22, named(Items.ORANGE_CONCRETE, "Pågående", ChatFormatting.GOLD,
-                    List.of(Component.literal(AchievementManager.count(viewer,
-                            AchievementManager.Category.IN_PROGRESS) + " achievements")
-                            .withStyle(ChatFormatting.GRAY))));
-            contents.setItem(33, named(Items.RED_CONCRETE, "Ikke påbegynt", ChatFormatting.RED,
-                    List.of(Component.literal(AchievementManager.count(viewer,
-                            AchievementManager.Category.LOCKED) + " achievements")
-                            .withStyle(ChatFormatting.GRAY))));
+            // The root selector is a compact 9x3 menu: title book on row 1,
+            // with all three category blocks side by side on row 2.
             contents.setItem(TITLE_SLOT, named(Items.ENCHANTED_BOOK, "ACHIEVEMENTS",
                     ChatFormatting.YELLOW,
                     List.of(Component.literal("Dine prestasjoner i BlockParty")
                             .withStyle(ChatFormatting.GRAY))));
 
-            categorySlots.put(11, AchievementManager.Category.COMPLETED);
-            categorySlots.put(22, AchievementManager.Category.IN_PROGRESS);
-            categorySlots.put(33, AchievementManager.Category.LOCKED);
+            contents.setItem(11, named(Items.RED_CONCRETE, "Ikke påbegynt", ChatFormatting.RED,
+                    List.of(Component.literal(AchievementManager.count(viewer,
+                            AchievementManager.Category.LOCKED) + " achievements")
+                            .withStyle(ChatFormatting.GRAY))));
+            contents.setItem(12, named(Items.ORANGE_CONCRETE, "Pågående", ChatFormatting.GOLD,
+                    List.of(Component.literal(AchievementManager.count(viewer,
+                            AchievementManager.Category.IN_PROGRESS) + " achievements")
+                            .withStyle(ChatFormatting.GRAY))));
+            contents.setItem(13, named(Items.LIME_CONCRETE, "Fullført", ChatFormatting.GREEN,
+                    List.of(Component.literal(AchievementManager.count(viewer,
+                            AchievementManager.Category.COMPLETED) + " achievements")
+                            .withStyle(ChatFormatting.GRAY))));
+
+            categorySlots.put(11, AchievementManager.Category.LOCKED);
+            categorySlots.put(12, AchievementManager.Category.IN_PROGRESS);
+            categorySlots.put(13, AchievementManager.Category.COMPLETED);
             return;
         }
 
         List<AchievementManager.Entry> entries = AchievementManager.entries(viewer, category);
         int[] achievementSlots = new int[PAGE_SIZE];
         int index = 0;
-        for (int slot = 0; slot < ROWS * 9; slot++) {
+        for (int slot = 0; slot < DETAIL_ROWS * 9; slot++) {
             if (slot == TITLE_SLOT || slot == BACK_SLOT
                     || slot == PREVIOUS_PAGE_SLOT || slot == NEXT_PAGE_SLOT) {
                 continue;
@@ -153,6 +160,19 @@ final class AchievementMenu extends ChestMenu {
                         .withStyle(ChatFormatting.GRAY))));
     }
 
+    private void openRoot(ServerPlayer player) {
+        player.openMenu(new net.minecraft.world.SimpleMenuProvider(
+                (id, inv, menuPlayer) -> new AchievementMenu(id, inv, (ServerPlayer) menuPlayer),
+                Component.literal("BlockParty – Achievements")));
+    }
+
+    private void openCategory(ServerPlayer player, AchievementManager.Category selected) {
+        player.openMenu(new net.minecraft.world.SimpleMenuProvider(
+                (id, inv, menuPlayer) -> new AchievementMenu(id, inv, (ServerPlayer) menuPlayer,
+                        selected, false, 0, DETAIL_ROWS),
+                Component.literal("BlockParty – Achievements")));
+    }
+
     private void refreshInPlace() {
         render();
         broadcastChanges();
@@ -170,26 +190,26 @@ final class AchievementMenu extends ChestMenu {
         if (root) {
             AchievementManager.Category selected = categorySlots.get(slot);
             if (selected != null) {
-                category = selected;
-                root = false;
-                page = 0;
-                refreshInPlace();
+                openCategory(serverPlayer, selected);
             }
             return;
         }
 
         if (slot == BACK_SLOT) {
-            root = true;
-            category = null;
-            page = 0;
-            refreshInPlace();
+            openRoot(serverPlayer);
         } else if (slot == PREVIOUS_PAGE_SLOT && page > 0) {
-            page--;
-            refreshInPlace();
+            // Keep the same 9x5 menu open while paging so the cursor/screen
+            // position is not reset by a client-side menu reopen.
+            AchievementMenu next = new AchievementMenu(containerId, serverPlayer.getInventory(),
+                    serverPlayer, category, false, page - 1, DETAIL_ROWS, contents);
+            serverPlayer.containerMenu = next;
+            next.broadcastFullState();
         } else if (slot == NEXT_PAGE_SLOT
                 && (page + 1) * PAGE_SIZE < AchievementManager.entries(viewer, category).size()) {
-            page++;
-            refreshInPlace();
+            AchievementMenu next = new AchievementMenu(containerId, serverPlayer.getInventory(),
+                    serverPlayer, category, false, page + 1, DETAIL_ROWS, contents);
+            serverPlayer.containerMenu = next;
+            next.broadcastFullState();
         }
     }
 }
