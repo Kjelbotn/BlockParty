@@ -34,7 +34,7 @@ final class StageBoxController {
             case "PRE_CHORUS_1", "PRE_CHORUS_2", "PRE_CHORUS_3" -> new SectionLook(
                     new int[]{0x8B5CF6, 0xEC4899, 0x6366F1, 0xF0ABFC}, 50, 25, 18, 2, false, 19, 5);
             case "CHORUS_1", "CHORUS_2", "CHORUS_3" -> new SectionLook(
-                    new int[]{0xFF496C, 0xFFC857, 0x36C5D8, 0xA78BFA, 0xF4A6C1, 0xF7F3E8}, 72, 30, 24, 1, false, 21, 6);
+                    new int[]{0xFF496C, 0xFFC857, 0x36C5D8, 0xA78BFA, 0xF4A6C1, 0xF7F3E8}, 86, 42, 34, 1, true, 19, 6);
             case "PRE_VERSE" -> new SectionLook(
                     new int[]{0x2563EB, 0x0F172A, 0x38BDF8, 0x1D4ED8}, 29, 14, 9, 0, false, 12, 0);
             case "INTERLUDE" -> new SectionLook(
@@ -220,8 +220,12 @@ final class StageBoxController {
                 // Keep each fixture's movement pattern stable for the whole musical section.
                 // Reassigning StageBox modes on beat/bar counters can snap a lamp to a new target.
                 // A tiny slow speed wave adds life while its native movement remains continuous.
-                int effectMode = showLook != null ? showLook.effectMode()
-                        : (musicEnergy < 25 ? 0 : Math.floorMod(seed + songStyle, 3));
+                boolean chorusLook = sectionType.startsWith("CHORUS");
+                // Spread the native movement modes across chorus fixtures so the whole rig
+                // does not repeat one identical movement at the same time.
+                int effectMode = chorusLook ? Math.floorMod(seed / 7 + songStyle, 3)
+                        : (showLook != null ? showLook.effectMode()
+                        : (musicEnergy < 25 ? 0 : Math.floorMod(seed + songStyle, 3)));
                 int baseSpeed = (showLook != null ? showLook.speed()
                         : (musicEnergy >= 72 ? 18 : musicEnergy < 25 ? 6 : 11))
                         + Math.floorMod(seed * 3 + songStyle * 5, showLook != null ? 7 : 12);
@@ -229,9 +233,11 @@ final class StageBoxController {
                         + (int) Math.round(Math.sin(gameTick / 70.0 + seed * 0.013) * 2.0)));
                 invoke(light, "setEffectMode", new Class<?>[]{int.class, BlockPos.class}, effectMode, pos);
                 invoke(light, "setSpeedPercent", new Class<?>[]{int.class, BlockPos.class}, speed, pos);
-                boolean wideSpread = showLook != null
+                boolean wideSpread = chorusLook
+                        ? Math.floorMod(seed / 5 + songStyle, 3) != 0
+                        : (showLook != null
                         ? (showLook.wideSpread() && Math.floorMod(seed, 4) == 0)
-                        : Math.floorMod(seed + songStyle, 3) == 0;
+                        : Math.floorMod(seed + songStyle, 3) == 0);
                 invoke(light, "setDiscoWideSpread", new Class<?>[]{boolean.class, BlockPos.class},
                         wideSpread, pos);
                 invoke(light, "setBeamSizePercent", new Class<?>[]{int.class, BlockPos.class},
@@ -371,22 +377,42 @@ final class StageBoxController {
                         int energy = MusicShowDirector.energy(trackId, gameTick);
                         String section = MusicShowDirector.sectionType(trackId, gameTick);
                         boolean chorusSection = section.startsWith("CHORUS");
-                        // Choruses use a wider, more varied two-axis concert sweep:
-                        // stronger left/right travel with a slower secondary arc, while
-                        // tilt still moves independently instead of simply bobbing vertically.
-                        double panSweep = beatWave * (chorusSection ? 26.0 : 18.0)
-                                + phraseWave * (chorusSection ? 11.0 : 7.0)
-                                + (chorusSection
-                                ? Math.sin(movementBeatPosition * Math.PI / 4.0 + phaseOffset * 1.7) * 8.0
-                                : 0.0);
-                        pan += (int) Math.round(panSweep);
-                        tilt = (int) Math.round(downAngle
-                                + Math.cos(movementBeatPosition * Math.PI / 2.0 + phaseOffset)
-                                * (chorusSection ? 5.0 : 7.0)
-                                + phraseWave * (chorusSection ? 7.0 : 4.0)
-                                + (chorusSection
-                                ? Math.sin(movementBeatPosition * Math.PI / 4.0 + phaseOffset) * 4.0
-                                : 0.0));
+                        // Chorus choreography deliberately uses large, distinct paths per fixture.
+                        // Each lamp gets a different sweep / diagonal / orbit / figure-eight pattern,
+                        // so the rig does not aim forward together or merely bob vertically.
+                        if (chorusSection) {
+                            int movementPattern = Math.floorMod(seed / 11, 4);
+                            double t = movementBeatPosition * Math.PI / 2.0;
+                            double panMotion;
+                            double tiltMotion;
+                            switch (movementPattern) {
+                                case 0 -> {
+                                    panMotion = Math.sin(t + phaseOffset) * 64.0;
+                                    tiltMotion = Math.cos(t * 0.5 + phaseOffset) * 22.0;
+                                }
+                                case 1 -> {
+                                    panMotion = Math.sin(t + phaseOffset) * 48.0
+                                            + Math.sin(t * 0.5 + phaseOffset * 1.7) * 24.0;
+                                    tiltMotion = Math.sin(t + phaseOffset * 1.3) * 25.0;
+                                }
+                                case 2 -> {
+                                    panMotion = Math.sin(t * 0.75 + phaseOffset) * 70.0;
+                                    tiltMotion = Math.cos(t * 0.75 + phaseOffset * 0.8) * 27.0;
+                                }
+                                default -> {
+                                    panMotion = Math.cos(t * 0.5 + phaseOffset) * 58.0;
+                                    tiltMotion = Math.sin(t + phaseOffset) * 19.0
+                                            + Math.sin(t * 0.5 + phaseOffset) * 9.0;
+                                }
+                            }
+                            pan += (int) Math.round(panMotion);
+                            tilt = (int) Math.round(downAngle + tiltMotion);
+                        } else {
+                            pan += (int) Math.round(beatWave * 18.0 + phraseWave * 7.0);
+                            tilt = (int) Math.round(downAngle
+                                    + Math.cos(movementBeatPosition * Math.PI / 2.0 + phaseOffset) * 7.0
+                                    + phraseWave * 4.0);
+                        }
                         SectionLook look = sectionLook(section);
                         int[] palette = look != null ? look.palette()
                                 : new int[]{0x35C9FF, 0x8B5CF6, 0xEC4899, 0xFFD166, 0x22C55E, 0xF97316};
