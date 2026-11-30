@@ -24,10 +24,10 @@ final class AchievementMenu extends ChestMenu {
     private final Map<Integer, AchievementManager.Category> categorySlots = new HashMap<>();
 
     AchievementMenu(int id, Inventory inv, ServerPlayer viewer) {
-        this(id,inv,viewer,null,true,0,new SimpleContainer(27));
+        this(id,inv,viewer,null,true,0,new SimpleContainer(45));
     }
     private AchievementMenu(int id,Inventory inv,ServerPlayer viewer,AchievementManager.Category category,boolean root,int page,SimpleContainer c){
-        super(MenuType.GENERIC_9x3,id,inv,c,3);
+        super(MenuType.GENERIC_9x5,id,inv,c,5);
         this.contents=c;this.viewer=viewer;this.category=category;this.root=root;this.page=page;
         render();
     }
@@ -40,20 +40,20 @@ final class AchievementMenu extends ChestMenu {
     private void render(){
         contents.clearContent();
         if(root){
-            contents.setItem(10,named(Items.LIME_CONCRETE,"Fullført",ChatFormatting.GREEN,
+            contents.setItem(11,named(Items.LIME_CONCRETE,"Fullført",ChatFormatting.GREEN,
                     List.of(Component.literal(AchievementManager.count(viewer,AchievementManager.Category.COMPLETED)+" achievements").withStyle(ChatFormatting.GRAY))));
-            contents.setItem(13,named(Items.ORANGE_CONCRETE,"Pågående",ChatFormatting.GOLD,
+            contents.setItem(22,named(Items.ORANGE_CONCRETE,"Pågående",ChatFormatting.GOLD,
                     List.of(Component.literal(AchievementManager.count(viewer,AchievementManager.Category.IN_PROGRESS)+" achievements").withStyle(ChatFormatting.GRAY))));
-            contents.setItem(16,named(Items.RED_CONCRETE,"Ikke påbegynt",ChatFormatting.RED,
+            contents.setItem(33,named(Items.RED_CONCRETE,"Ikke påbegynt",ChatFormatting.RED,
                     List.of(Component.literal(AchievementManager.count(viewer,AchievementManager.Category.LOCKED)+" achievements").withStyle(ChatFormatting.GRAY))));
             contents.setItem(4,named(Items.ENCHANTED_BOOK,"ACHIEVEMENTS",ChatFormatting.YELLOW,
                     List.of(Component.literal("Dine prestasjoner i BlockParty").withStyle(ChatFormatting.GRAY))));
-            categorySlots.put(10,AchievementManager.Category.COMPLETED);
-            categorySlots.put(13,AchievementManager.Category.IN_PROGRESS);
-            categorySlots.put(16,AchievementManager.Category.LOCKED);
+            categorySlots.put(11,AchievementManager.Category.COMPLETED);
+            categorySlots.put(22,AchievementManager.Category.IN_PROGRESS);
+            categorySlots.put(33,AchievementManager.Category.LOCKED);
         } else {
             List<AchievementManager.Entry> list=AchievementManager.entries(viewer,category);
-            int[] slots={10,11,12,13,14,15,16,19,20,21,22,23,24,25};
+            int[] slots={9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35};
             int start=page*slots.length;
             for(int i=start;i<list.size()&&i<start+slots.length;i++){
                 AchievementManager.Entry e=list.get(i);
@@ -72,9 +72,9 @@ final class AchievementMenu extends ChestMenu {
                 }else lore.add(Component.literal("Ikke påbegynt ennå").withStyle(ChatFormatting.GRAY));
                 contents.setItem(slots[i],named(block,a.title(),color,lore));
             }
-            contents.setItem(18,named(Items.ARROW,"Tilbake",ChatFormatting.YELLOW,List.of()));
-            if(page>0) contents.setItem(26,named(Items.ARROW,"Forrige side",ChatFormatting.YELLOW,List.of()));
-            if(start+slots.length<list.size()) contents.setItem(17,named(Items.ARROW,"Neste side",ChatFormatting.YELLOW,List.of()));
+            contents.setItem(36,named(Items.ARROW,"Tilbake",ChatFormatting.YELLOW,List.of()));
+            if(page>0) contents.setItem(40,named(Items.ARROW,"Forrige side",ChatFormatting.YELLOW,List.of()));
+            if(start+slots.length<list.size()) contents.setItem(44,named(Items.ARROW,"Neste side",ChatFormatting.YELLOW,List.of()));
             contents.setItem(4,named(Items.BOOK,"ACHIEVEMENTS",ChatFormatting.YELLOW,
                     List.of(Component.literal(list.size()+" totalt • Side "+(page+1)).withStyle(ChatFormatting.GRAY))));
         }
@@ -84,20 +84,20 @@ final class AchievementMenu extends ChestMenu {
         if(root){
             AchievementManager.Category selected=categorySlots.get(slot);
             if(selected!=null)p.openMenu(new net.minecraft.world.SimpleMenuProvider(
-                    (id,inv,pl)->new AchievementMenu(id,inv,(ServerPlayer)pl,selected,false,0,new SimpleContainer(27)),
+                    (id,inv,pl)->new AchievementMenu(id,inv,(ServerPlayer)pl,selected,false,0,new SimpleContainer(45)),
                     Component.literal("Achievements")));
-        }else if(slot==18){
+        }else if(slot==36){
             p.openMenu(new net.minecraft.world.SimpleMenuProvider((id,inv,pl)->new AchievementMenu(id,inv,(ServerPlayer)pl),
                     Component.literal("Achievements")));
-        }else if(slot==26 && page>0){
-            p.openMenu(new net.minecraft.world.SimpleMenuProvider((id,inv,pl)->new AchievementMenu(id,inv,(ServerPlayer)pl,category,false,page-1,new SimpleContainer(27)),
+        }else if(slot==40 && page>0){
+            p.openMenu(new net.minecraft.world.SimpleMenuProvider((id,inv,pl)->new AchievementMenu(id,inv,(ServerPlayer)pl,category,false,page-1,new SimpleContainer(45)),
                     Component.literal("Achievements")));
-        }else if(slot==17 && (page+1)*14<AchievementManager.entries(viewer,category).size()){
+        }else if(slot==44 && (page+1)*27<AchievementManager.entries(viewer,category).size()){
             // Defer opening the next menu until the current container click has
             // finished processing. Opening it inline can race the click response,
             // causing the client to receive a close for the newly opened GUI.
             p.getServer().execute(() -> p.openMenu(new net.minecraft.world.SimpleMenuProvider(
-                    (id,inv,pl)->new AchievementMenu(id,inv,(ServerPlayer)pl,category,false,page+1,new SimpleContainer(27)),
+                    (id,inv,pl)->new AchievementMenu(id,inv,(ServerPlayer)pl,category,false,page+1,new SimpleContainer(45)),
                     Component.literal("Achievements"))));
         }
     }
