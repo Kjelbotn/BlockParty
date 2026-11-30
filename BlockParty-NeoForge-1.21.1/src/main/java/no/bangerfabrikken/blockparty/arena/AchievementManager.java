@@ -91,7 +91,7 @@ public final class AchievementManager {
                 for (Achievement a : CATALOGUE.values()) {
                     String prefix = "player." + uuid + ".";
                     int value = parseInt(p.getProperty(prefix + "progress." + a.id(), "0"));
-                    if (value > 0) values.put(a.stat(), Math.max(values.getOrDefault(a.stat(),0), value));
+                    if (value > 0) values.merge(a.stat(), value, Math::max);
                     long completed = parseLong(p.getProperty(prefix + "completed." + a.id(), "0"));
                     if (completed > 0) dates.put(a.id(), completed);
                 }
