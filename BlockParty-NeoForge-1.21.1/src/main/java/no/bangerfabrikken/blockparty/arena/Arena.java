@@ -1840,6 +1840,8 @@ public final class Arena {
 
         if (activated) {
             powerupsCollected.merge(uuid, 1, Integer::sum);
+            AchievementManager.record(player, "powerups", 1);
+            AchievementManager.record(player, "powerup:" + powerUp.name(), 1);
             DailyChallengeManager.recordPowerup(level.getServer(), player);
             boolean penalty = switch (powerUp) {
                 case SLOWNESS, COTTON_PICKER, BLACKOUT, FAKE_COLOR, PUMPKIN_VISION, PANIC_MODE, FULL_SOM_FAEN, FREEZE -> true;
@@ -2231,11 +2233,23 @@ public final class Arena {
     /** Lobby utility items are bound to the player and cannot be dropped or duplicated. */
     public static boolean isProtectedLobbyItem(ItemStack stack) {
         return isMusicVotingBook(stack) || isJoinGameItem(stack) || isLeaveLobbyItem(stack) || isHubItem(stack)
-                || isTargetColorBlock(stack) || isLeapFeather(stack);
+                || isAchievementItem(stack) || isTargetColorBlock(stack) || isLeapFeather(stack);
     }
 
     private static Component simpleLobbyItemName(String name, ChatFormatting color) {
         return Component.literal(name).withStyle(style -> style.withColor(color).withBold(false).withItalic(false));
+    }
+
+    public static boolean isAchievementItem(ItemStack stack) {
+        if (stack == null || stack.isEmpty() || !stack.is(Items.ENCHANTED_BOOK)) return false;
+        Component name = stack.get(DataComponents.CUSTOM_NAME);
+        return name != null && "Achievements".equals(name.getString());
+    }
+
+    private ItemStack createAchievementItem() {
+        ItemStack book = new ItemStack(Items.ENCHANTED_BOOK);
+        book.set(DataComponents.CUSTOM_NAME, simpleLobbyItemName("Achievements", ChatFormatting.LIGHT_PURPLE));
+        return book;
     }
 
     public static boolean isMusicVotingBook(ItemStack stack) {
@@ -2313,11 +2327,15 @@ public final class Arena {
         ItemStack vote = showVote
                 ? findLobbyControlCopy(player, Arena::isMusicVotingBook, createMusicVotingBook())
                 : ItemStack.EMPTY;
+        ItemStack achievements = enrolled
+                ? findLobbyControlCopy(player, Arena::isAchievementItem, createAchievementItem())
+                : ItemStack.EMPTY;
 
         for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
             ItemStack desired = switch (slot) {
                 case 0 -> vote;
                 case 4 -> enrolled ? ItemStack.EMPTY : join;
+                case 6 -> achievements;
                 case 8 -> showLeave ? leave : ItemStack.EMPTY;
                 default -> ItemStack.EMPTY;
             };
@@ -2623,6 +2641,18 @@ public final class Arena {
     }
 
 
+    public void openAchievements(ServerPlayer player) {
+        if (!players.contains(player.getUUID()) || !returnLocations.containsKey(player.getUUID())
+                || !isInsideBlockPartyArea(player)) {
+            sendSystemMessage(player, Component.literal("Meld deg på med Nether Star først for å åpne achievements.")
+                    .withStyle(ChatFormatting.RED));
+            return;
+        }
+        player.openMenu(new SimpleMenuProvider(
+                (containerId, inventory, menuPlayer) -> new AchievementMenu(containerId, inventory, (ServerPlayer) menuPlayer),
+                Component.literal("BlockParty – Achievements")));
+    }
+
     public void openMusicVoting(ServerPlayer player) {
         if (!players.contains(player.getUUID()) || !musicVotingUnlocked.contains(player.getUUID())
                 || !isInsideBlockPartyArea(player)) {
@@ -2699,6 +2729,7 @@ public final class Arena {
         }
 
         musicVotes.put(voterId, track.id());
+        if (previousVote == null) AchievementManager.record(player, "music_votes", 1);
         selectionsUsed++;
         musicVoteChanges.put(voterId, selectionsUsed);
 
@@ -4893,6 +4924,7 @@ public final class Arena {
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(uuid);
             if (player != null) {
                 PlayerStatsManager.recordRoundSurvived(level.getServer(), player, round);
+                AchievementManager.record(player, "rounds", 1);
                 DailyChallengeManager.recordRound(level.getServer(), player);
             }
         }
@@ -4998,13 +5030,21 @@ public final class Arena {
         // Every participant other than the declared winner has lost this match.
         for (UUID participantId : players) {
             ServerPlayer participant = level.getServer().getPlayerList().getPlayer(participantId);
-            if (participant != null) PlayerStatsManager.recordMatchPlayed(level.getServer(), participant, lastPodiumPlayers.contains(participantId));
+            if (participant != null) {
+                PlayerStatsManager.recordMatchPlayed(level.getServer(), participant, lastPodiumPlayers.contains(participantId));
+                AchievementManager.record(participant, "matches", 1);
+                if (winner == null || !participantId.equals(winner.getUUID())) {
+                    AchievementManager.record(participant, "losses", 1);
+                }
+            }
             if (winner == null || !participantId.equals(winner.getUUID())) {
                 PlayerStatsManager.breakStreak(level.getServer(), participantId);
             }
         }
         if (winner != null) {
             PlayerStatsManager.recordWin(level.getServer(), winner);
+            AchievementManager.record(winner, "wins", 1);
+            AchievementManager.record(winner, "best_streak", PlayerStatsManager.getRecord(winner.getUUID()).bestStreak());
             DailyChallengeManager.recordWin(level.getServer(), winner);
             level.sendParticles(ParticleTypes.FIREWORK, winner.getX(), winner.getY() + 1.5, winner.getZ(),
                     90, 2.4, 2.0, 2.4, 0.18);
