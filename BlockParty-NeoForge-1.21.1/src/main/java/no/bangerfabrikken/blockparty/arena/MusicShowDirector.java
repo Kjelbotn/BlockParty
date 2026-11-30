@@ -25,6 +25,7 @@ final class MusicShowDirector {
     private static final int WINDOW_TICKS = 10 * 20;
     private static final Map<String, int[]> ENERGY = new HashMap<>();
     private static final Map<String, List<Section>> SECTIONS = new HashMap<>();
+    private static final Map<String, List<Double>> ACCENTS = new HashMap<>();
     private record Section(double startSeconds, double endSeconds, String type, double energyStart, double energyEnd) { }
     private static boolean loaded;
 
@@ -51,6 +52,23 @@ final class MusicShowDirector {
                     envelope[i] = Math.max(0, Math.min(100, values.getAsJsonArray().get(i).getAsInt()));
                 }
                 if (envelope.length > 0) ENERGY.put(entry.getKey(), envelope);
+
+                JsonElement cueElement = entry.getValue().getAsJsonObject().get("cues");
+                if (cueElement != null && cueElement.isJsonArray()) {
+                    List<Double> cues = new ArrayList<>();
+                    for (JsonElement cue : cueElement.getAsJsonArray()) {
+                        if (!cue.isJsonObject()) continue;
+                        JsonElement time = cue.getAsJsonObject().get("time");
+                        if (time != null && time.isJsonPrimitive()) {
+                            double seconds = time.getAsDouble();
+                            if (Double.isFinite(seconds) && seconds >= 0.0) cues.add(seconds);
+                        }
+                    }
+                    if (!cues.isEmpty()) {
+                        cues.sort(Double::compareTo);
+                        ACCENTS.put(entry.getKey(), List.copyOf(cues));
+                    }
+                }
 
                 JsonElement sectionElement = entry.getValue().getAsJsonObject().get("sections");
                 if (sectionElement != null && sectionElement.isJsonArray()) {
@@ -116,6 +134,19 @@ final class MusicShowDirector {
         }
         if (seconds < sections.get(0).startSeconds()) return sections.get(0).type();
         return sections.get(sections.size() - 1).type();
+    }
+
+    /** A short timecoded accent for each individual vocal word. */
+    static boolean isAccent(String trackId, long elapsedTicks) {
+        load();
+        List<Double> cues = ACCENTS.get(trackId);
+        if (cues == null || cues.isEmpty()) return false;
+        double seconds = Math.max(0L, elapsedTicks) / 20.0;
+        for (double cue : cues) {
+            if (seconds >= cue && seconds < cue + 0.22) return true;
+            if (cue > seconds) break;
+        }
+        return false;
     }
 
     /** Stable per-track variation, not random flicker: the same song keeps its identity. */
