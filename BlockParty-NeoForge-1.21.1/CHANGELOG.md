@@ -1,3 +1,9 @@
+# BlockParty 1.6.1
+
+- Changed the achievements category selector to a compact 9x3 GUI.
+- Kept the achievement book alone on row 1; placed the red, orange and lime concrete category buttons side by side on row 2.
+- Preserved the 9x5 layout for achievement lists and their pagination.
+
 # BlockParty 1.6.0
 
 - Reworked the achievements GUI as a fixed 9x5 menu (45 slots), with up to 41 achievements displayed per page.
