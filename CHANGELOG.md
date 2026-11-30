@@ -1,3 +1,9 @@
+# BlockParty 1.5.47
+
+- Reworked lobby hotbar controls: unregistered visitors receive only the Join Game Nether Star in hotbar slot 5, with that slot automatically selected when entering via `/bp`.
+- Right-clicking the Nether Star enrolls the player, removes the star and replaces it with a Magma Cream in slot 1 (`Stem på en sang!`) and a Slime Ball in slot 9 (`Forlat BlockParty`).
+- Updated lobby item matching and protection for the new item types and labels. Returning players are reset to the single Nether Star until they enroll again.
+
 ## 1.5.43
 - Added nine individually timecoded vocal lighting accents to Dåseduft i luften (one hit per word).
 - Reduced chorus movement intensity and beam width for a calmer, more realistic concert look.
