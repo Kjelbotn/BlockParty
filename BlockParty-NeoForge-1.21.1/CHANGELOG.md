@@ -1,3 +1,9 @@
+# BlockParty 1.6.3
+
+- Kept the title book alone on row 1 of the 9x5 achievement detail menu; achievement entries now start on row 2.
+- Adjusted pagination to 33 achievement entries per page to fit the four remaining rows alongside navigation controls.
+- Swapped the root category positions so Fullført appears left, Pågående center, and Ikke påbegynt right.
+
 # BlockParty 1.6.2
 
 - Centered the three achievement category concrete buttons directly below the book in the 9x3 root menu (row 2, slots 12–14). The book remains the only item on row 1.
