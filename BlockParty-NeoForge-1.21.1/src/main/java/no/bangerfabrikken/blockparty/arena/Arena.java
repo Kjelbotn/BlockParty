@@ -965,6 +965,8 @@ public final class Arena {
                 alive.remove(uuid);
                 continue;
             }
+            AchievementManager.record(player, "mode:" + gameMode.name(), 1);
+            AchievementManager.record(player, "map:" + id, 1);
             removeLobbyItemsFromInventory(player);
             player.getInventory().clearContent();
             player.setGameMode(GameType.ADVENTURE);
