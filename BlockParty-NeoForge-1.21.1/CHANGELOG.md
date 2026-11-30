@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.46
+- Rework chorus lighting with four distinct, wider two-axis spotlight paths (sweeps, diagonals, orbit-like arcs and figure-eights) instead of small forward-facing movement.
+- Increase chorus brightness and movement speed, and distribute native Stage Light movement modes and wide-beam spread across fixtures for a fuller, more energetic rig.
+
+
 ## 1.5.45
 - Shift all nine Dåseduft i luften vocal-word lighting accents 200 ms later to better align with the sung words.
 - Give chorus tracking spotlights more varied two-axis movement, combining wider left/right sweeps with slower secondary arcs and independent tilt motion.
