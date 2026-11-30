@@ -837,8 +837,8 @@ public final class BlockPartyCommands {
         source.sendSuccess(() -> Component.literal("/bp paste-leaderboard <id> [north|south|east|west] – plasser topplisten og kommandopanelet"), false);
         source.sendSuccess(() -> Component.literal("/bp paste-lobby-screen <id> [north|south|east|west] – plasser musikkavstemningen"), false);
         source.sendSuccess(() -> Component.literal("/bp paste-arena-text <id> [north|south|east|west] – plasser farge-/rundedisplayet"), false);
-        source.sendSuccess(() -> Component.literal("Høyreklikk den turkise Join-stjernen i lobbyen for å bli med. /bp join <id> er fortsatt tilgjengelig som reserve."), false);
-        source.sendSuccess(() -> Component.literal("Høyreklikk Music Vote-boken for å stemme på musikk | /bp leave – forlat"), false);
+        source.sendSuccess(() -> Component.literal("Høyreklikk Nether Star i hotbar-plass 5 for å melde deg på. /bp join <id> er fortsatt tilgjengelig som reserve."), false);
+        source.sendSuccess(() -> Component.literal("Høyreklikk Magma Cream (Stem på en sang!) for å stemme | Høyreklikk Slime Ball (Forlat BlockParty) eller bruk /bp leave for å dra."), false);
         source.sendSuccess(() -> Component.literal("/bp start <id> – start manuelt | /bp forcestart <id> – admin solo-test | /bp debug <id> – kjør en tom testmatch fra lobbyen | /bp stop <id> – stopp"), false);
         source.sendSuccess(() -> Component.literal("Alle matcher har opptil 25 runder. Rundetiden blir kortere utover i matchen."), false);
         source.sendSuccess(() -> Component.literal("/bp list – vis arenaer | /bp status <id> – vis status"), false);
