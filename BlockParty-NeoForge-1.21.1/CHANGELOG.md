@@ -1,3 +1,9 @@
+# Changelog
+
+## 1.5.44
+- Restore reliable YAY playback after the next floor has been regenerated, using the direct per-player sound packet.
+- Remove the premature duplicate YAY cue from round completion; the sound now plays once at the between-round floor reveal.
+
 # BlockParty 1.5.41
 
 - Re-measured the 23 main-playlist OGG tracks and replaced coarse integer BPM entries with fractional tempo estimates derived from full-track beat tracking and onset autocorrelation.
