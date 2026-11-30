@@ -3050,7 +3050,8 @@ public final class Arena {
                     ? Math.max(0, TELEPORT_COUNTDOWN_TICKS - timerTicks) : -1;
             StageBoxController.tick(level, pos1, pos2, regionPos1, regionPos2,
                     phase.name(), selectedMusicTrackId, stageBpm, stageTrack == null ? 0.0 : stageTrack.beatOffsetMs() / 50.0,
-                    preMatchCountdownElapsed, matchWinnerId, stageWinner, stageMusicTick);
+                    preMatchCountdownElapsed, matchWinnerId, stageWinner,
+                    stageMusicTick + 12L); // 600 ms lead compensates observed audio-output latency.
         }
         tickSpecialSongScreen();
         tickColorScanners(server);
