@@ -1,3 +1,8 @@
+# BlockParty 1.6.0
+
+- Reworked the achievements GUI as a fixed 9x5 menu (45 slots), with up to 41 achievements displayed per page.
+- Category selection, previous/next page navigation and returning to categories now update the existing menu in place instead of opening a replacement screen. This prevents the GUI from closing during pagination and avoids resetting the mouse position when navigating.
+
 # Changelog
 
 ## 1.5.46
