@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.45
+- Shift all nine Dåseduft i luften vocal-word lighting accents 200 ms later to better align with the sung words.
+- Give chorus tracking spotlights more varied two-axis movement, combining wider left/right sweeps with slower secondary arcs and independent tilt motion.
+
+
 ## 1.5.44
 - Restore reliable YAY playback after the next floor has been regenerated, using the direct per-player sound packet.
 - Remove the premature duplicate YAY cue from round completion; the sound now plays once at the between-round floor reveal.
