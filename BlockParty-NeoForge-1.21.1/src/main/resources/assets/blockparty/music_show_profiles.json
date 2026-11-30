@@ -654,6 +654,44 @@
           "energyStart": 73,
           "energyEnd": 0
         }
+      ],
+      "cues": [
+        {
+          "time": 33.4,
+          "label": "FOR"
+        },
+        {
+          "time": 34.21,
+          "label": "DET"
+        },
+        {
+          "time": 35.04,
+          "label": "VAR"
+        },
+        {
+          "time": 92.29,
+          "label": "FOR"
+        },
+        {
+          "time": 93.08,
+          "label": "DET"
+        },
+        {
+          "time": 93.83,
+          "label": "VAR"
+        },
+        {
+          "time": 120.11,
+          "label": "DA"
+        },
+        {
+          "time": 121.01,
+          "label": "BLE"
+        },
+        {
+          "time": 121.98,
+          "label": "DET"
+        }
       ]
     },
     "pink_cloud": {
