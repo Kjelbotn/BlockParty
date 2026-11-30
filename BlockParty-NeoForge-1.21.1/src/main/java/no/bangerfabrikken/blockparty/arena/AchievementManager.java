@@ -146,7 +146,7 @@ public final class AchievementManager {
         net.minecraft.resources.ResourceLocation id =
                 net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("blockparty", achievement.id());
         net.minecraft.advancements.AdvancementHolder holder =
-                player.server.getAdvancements().get(id);
+                player.getServer().getAdvancements().get(id);
         if (holder == null) {
             BlockPartyMod.LOGGER.warn("Missing BlockParty advancement definition: {}", id);
             return;
