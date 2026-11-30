@@ -5122,7 +5122,7 @@ public final class Arena {
             int podiumRank = lastPodiumPlayers.indexOf(uuid);
             if (matchWinnerId != null && podiumRank >= 0 && !"xmas".equals(id)) teleportPlayerToPodium(player, podiumRank);
             player.inventoryMenu.broadcastChanges();
-            sendSystemMessage(player, Component.literal("Takk for at du spilte BlockParty! Trykk på Nether Star i hotbar-plass 5 for å melde deg på neste match.")
+            sendSystemMessage(player, Component.literal("Takk for at du spilte BlockParty! Trykk på stjernen for å bli med på neste runde!")
                     .withStyle(ChatFormatting.GREEN));
         }
 
