@@ -20,14 +20,15 @@ final class AchievementMenu extends ChestMenu {
     private final ServerPlayer viewer;
     private final AchievementManager.Category category;
     private final boolean root;
+    private final int page;
     private final Map<Integer, AchievementManager.Category> categorySlots = new HashMap<>();
 
     AchievementMenu(int id, Inventory inv, ServerPlayer viewer) {
-        this(id,inv,viewer,null,true,new SimpleContainer(27));
+        this(id,inv,viewer,null,true,0,new SimpleContainer(27));
     }
-    private AchievementMenu(int id,Inventory inv,ServerPlayer viewer,AchievementManager.Category category,boolean root,SimpleContainer c){
+    private AchievementMenu(int id,Inventory inv,ServerPlayer viewer,AchievementManager.Category category,boolean root,int page,SimpleContainer c){
         super(MenuType.GENERIC_9x3,id,inv,c,3);
-        this.contents=c;this.viewer=viewer;this.category=category;this.root=root;
+        this.contents=c;this.viewer=viewer;this.category=category;this.root=root;this.page=page;
         render();
     }
     private ItemStack named(net.minecraft.world.item.Item item,String name,ChatFormatting color,List<Component> lore){
@@ -53,7 +54,8 @@ final class AchievementMenu extends ChestMenu {
         } else {
             List<AchievementManager.Entry> list=AchievementManager.entries(viewer,category);
             int[] slots={10,11,12,13,14,15,16,19,20,21,22,23,24,25};
-            for(int i=0;i<list.size()&&i<slots.length;i++){
+            int start=page*slots.length;
+            for(int i=start;i<list.size()&&i<start+slots.length;i++){
                 AchievementManager.Entry e=list.get(i);
                 AchievementManager.Achievement a=e.achievement();
                 ChatFormatting color=category==AchievementManager.Category.COMPLETED?ChatFormatting.GREEN:
@@ -70,9 +72,11 @@ final class AchievementMenu extends ChestMenu {
                 }else lore.add(Component.literal("Ikke påbegynt ennå").withStyle(ChatFormatting.GRAY));
                 contents.setItem(slots[i],named(block,a.title(),color,lore));
             }
-            contents.setItem(22,named(Items.ARROW,"Tilbake",ChatFormatting.YELLOW,List.of()));
+            contents.setItem(18,named(Items.ARROW,"Tilbake",ChatFormatting.YELLOW,List.of()));
+            if(page>0) contents.setItem(26,named(Items.ARROW,"Forrige side",ChatFormatting.YELLOW,List.of()));
+            if(start+slots.length<list.size()) contents.setItem(17,named(Items.ARROW,"Neste side",ChatFormatting.YELLOW,List.of()));
             contents.setItem(4,named(Items.BOOK,"ACHIEVEMENTS",ChatFormatting.YELLOW,
-                    List.of(Component.literal(list.size()+" totalt").withStyle(ChatFormatting.GRAY))));
+                    List.of(Component.literal(list.size()+" totalt • Side "+(page+1)).withStyle(ChatFormatting.GRAY))));
         }
     }
     @Override public void clicked(int slot,int button,ClickType type,Player player){
@@ -80,10 +84,16 @@ final class AchievementMenu extends ChestMenu {
         if(root){
             AchievementManager.Category selected=categorySlots.get(slot);
             if(selected!=null)p.openMenu(new net.minecraft.world.SimpleMenuProvider(
-                    (id,inv,pl)->new AchievementMenu(id,inv,(ServerPlayer)pl,selected,false,new SimpleContainer(27)),
+                    (id,inv,pl)->new AchievementMenu(id,inv,(ServerPlayer)pl,selected,false,0,new SimpleContainer(27)),
                     Component.literal("Achievements")));
-        }else if(slot==22){
+        }else if(slot==18){
             p.openMenu(new net.minecraft.world.SimpleMenuProvider((id,inv,pl)->new AchievementMenu(id,inv,(ServerPlayer)pl),
+                    Component.literal("Achievements")));
+        }else if(slot==26 && page>0){
+            p.openMenu(new net.minecraft.world.SimpleMenuProvider((id,inv,pl)->new AchievementMenu(id,inv,(ServerPlayer)pl,category,false,page-1,new SimpleContainer(27)),
+                    Component.literal("Achievements")));
+        }else if(slot==17 && (page+1)*14<AchievementManager.entries(viewer,category).size()){
+            p.openMenu(new net.minecraft.world.SimpleMenuProvider((id,inv,pl)->new AchievementMenu(id,inv,(ServerPlayer)pl,category,false,page+1,new SimpleContainer(27)),
                     Component.literal("Achievements")));
         }
     }
