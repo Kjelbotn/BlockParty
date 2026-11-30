@@ -1,3 +1,9 @@
+## 1.5.43
+- Added nine individually timecoded vocal lighting accents to Dåseduft i luften (one hit per word).
+- Reduced chorus movement intensity and beam width for a calmer, more realistic concert look.
+- Added beat-synchronised pan/tilt movement to Tracking Spotlights, with independent smooth motion per fixture.
+- Advanced the lighting playback clock by 600 ms to compensate for observed audio/output latency; verify and tune in-game.
+
 # BlockParty 1.5.42
 
 - Added a hand-authored lighting structure for “Dåseduft i luften” using the existing per-track music show director.
