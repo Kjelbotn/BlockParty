@@ -1,3 +1,8 @@
+# BlockParty 1.6.6
+
+- Fixed lobby music screen column order so track 01 starts in the leftmost column, followed by later tracks in the next column.
+- Reduced horizontal column spacing substantially to make the complete playlist more compact.
+
 # BlockParty 1.6.5
 
 - Redesigned the lobby music screen as one compact list containing every track available in the current arena.
