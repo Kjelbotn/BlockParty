@@ -1,3 +1,8 @@
+# BlockParty 1.6.15
+
+- Corrected lobby statistics spacing so red values share a consistent right edge.
+- Reworked the Now Playing announcement with shared centering and matching, compact single-line dividers.
+
 # BlockParty 1.6.14
 
 - Updated the lobby sidebar to “BlockParty Stats” in bold yellow; stat labels are aqua and values are red, with consistent right-aligned spacing.
