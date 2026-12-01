@@ -4109,10 +4109,10 @@ public final class Arena {
         final int labelColumnWidth = ((minecraftTextWidth("Games Played:") + 3) / 4) * 4;
         int labelPaddingSpaces = Math.max(0, (labelColumnWidth - minecraftTextWidth(label) + 3) / 4);
         String number = Integer.toString(value);
-        int valuePaddingDigits = Math.max(0, valueColumnDigits - number.length());
+        // Keep the value column left-aligned: every number starts immediately
+        // after the same label column, regardless of how many digits it contains.
         return Component.literal(label).withStyle(ChatFormatting.AQUA)
                 .append(Component.literal(" ".repeat(labelPaddingSpaces)))
-                .append(Component.literal("\u2007".repeat(valuePaddingDigits)))
                 .append(Component.literal(number).withStyle(ChatFormatting.RED));
     }
 
@@ -5074,7 +5074,7 @@ public final class Arena {
         // Explicitly disable strikethrough on the heading so no line crosses its letters.
         final int topStrokesPerSide = 15;
         final int dividerWidthPixels = topStrokesPerSide * 8 + 8 + minecraftTextWidth("NÅ SPILLES");
-        final int bottomStrokes = 48;
+        final int bottomStrokes = 49;
         Component heading = Component.literal(" ".repeat(topStrokesPerSide))
                 .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH)
                 .append(Component.literal(" ").withStyle(ChatFormatting.GREEN))
