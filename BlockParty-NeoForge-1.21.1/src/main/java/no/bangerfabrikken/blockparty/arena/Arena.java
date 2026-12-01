@@ -5006,7 +5006,7 @@ public final class Arena {
         // Explicitly disable strikethrough on the heading so no line crosses its letters.
         final int topStrokesPerSide = 15;
         final int dividerWidthPixels = topStrokesPerSide * 8 + 8 + minecraftTextWidth("NÅ SPILLES");
-        final int bottomStrokes = (int) Math.ceil(dividerWidthPixels / 4.0D);
+        final int bottomStrokes = 42;
         Component heading = Component.literal(" ".repeat(topStrokesPerSide))
                 .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH)
                 .append(Component.literal(" ").withStyle(ChatFormatting.GREEN))
