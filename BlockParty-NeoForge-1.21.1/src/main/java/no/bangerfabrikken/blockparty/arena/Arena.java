@@ -2775,7 +2775,7 @@ public final class Arena {
         }
         refreshOpenMusicVotingMenus();
         refreshDjScreen();
-        tryStartWhenTwoPlayersHaveVotedForSongs(player.serverLevel().getServer());
+        tryStartWhenEnoughPlayersHaveVotedForSongs(player.serverLevel().getServer());
         // After recording the song vote, immediately give this player the separate
         // two-choice mode GUI. COUNTDOWN remains open for late mode votes.
         openGameModeMenu(player);
