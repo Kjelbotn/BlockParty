@@ -1947,9 +1947,14 @@ public final class Arena {
             }
             if (tooClose) continue;
             BlockPos beaconPos = candidate.above();
-            if (!level.isEmptyBlock(beaconPos)) continue;
+            BlockState existingBeaconSpace = level.getBlockState(beaconPos);
+            // Invisible light blocks are intentionally placed one block above the
+            // dance floor for arena lighting. Treat them as valid beacon locations;
+            // activeBeacons stores the original state so removeActiveBeacon restores
+            // the light block after the power-up is collected or the round ends.
+            if (!existingBeaconSpace.isAir() && !existingBeaconSpace.is(Blocks.LIGHT)) continue;
             chosenFloors.add(candidate.immutable());
-            activeBeacons.put(beaconPos.immutable(), level.getBlockState(beaconPos));
+            activeBeacons.put(beaconPos.immutable(), existingBeaconSpace);
             level.setBlock(beaconPos, Blocks.BEACON.defaultBlockState(), 3);
             if (chosenFloors.size() >= requested) break;
         }
