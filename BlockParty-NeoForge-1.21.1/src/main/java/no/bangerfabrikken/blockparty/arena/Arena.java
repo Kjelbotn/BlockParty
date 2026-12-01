@@ -5005,7 +5005,7 @@ public final class Arena {
         String artist = track.artist();
 
         // Keep the announcement compact and prevent divider wrapping.
-        final int dividerGlyphs = 9;
+        final int dividerGlyphs = 18;
         String divider = "⸻".repeat(dividerGlyphs);
         String headingPlain = "⸻⸻⸻ NÅ SPILLES ⸻⸻⸻";
         Component heading = Component.literal("⸻⸻⸻ ").withStyle(ChatFormatting.GREEN)
