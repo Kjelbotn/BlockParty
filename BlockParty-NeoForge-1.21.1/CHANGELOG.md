@@ -1,3 +1,9 @@
+# BlockParty 1.6.24
+
+- Adjusted lobby BP Stats spacing to move the Points value into alignment with the other red values.
+- Extended the Now Playing bottom green divider by five strokes (42 to 47).
+- Changed the match-finished result card from centered chat lines to the normal left chat edge.
+
 # BlockParty 1.6.23
 
 - Fixed lobby statistics so every red value starts in the same pixel column, using vanilla font-width measurements instead of rounded character padding.
