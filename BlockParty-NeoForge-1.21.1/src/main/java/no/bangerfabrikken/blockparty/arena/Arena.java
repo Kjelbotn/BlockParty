@@ -1253,14 +1253,16 @@ public final class Arena {
             final int maxRows = 14;
             int rows = Math.min(maxRows, catalogue.size());
             int columns = (catalogue.size() + rows - 1) / rows;
-            double columnSpacing = columns <= 2 ? 14.0 : columns == 3 ? 11.5 : 9.0;
+            double columnSpacing = columns <= 2 ? 7.0 : columns == 3 ? 5.5 : 4.5;
             double rowSpacing = 0.43;
             for (int i = 0; i < catalogue.size(); i++) {
                 int column = i / rows;
                 int row = i % rows;
                 Track track = catalogue.get(i);
                 long votes = musicVotes.values().stream().filter(track.id()::equals).count();
-                double columnOffset = (column - (columns - 1) / 2.0) * columnSpacing;
+                // Text displays are viewed from the opposite side of the local right axis;
+                // invert the offset so column 0 is physically on the viewer's left.
+                double columnOffset = -((column - (columns - 1) / 2.0) * columnSpacing);
                 double y = screenBaseY - 0.95 - row * rowSpacing;
                 Component line = Component.literal(String.format(Locale.ROOT, "%02d  ", i + 1))
                         .withStyle(ChatFormatting.YELLOW)
