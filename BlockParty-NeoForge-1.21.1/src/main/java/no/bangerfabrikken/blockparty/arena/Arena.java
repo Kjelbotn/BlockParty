@@ -2315,7 +2315,9 @@ public final class Arena {
         ItemStack join = findLobbyControlCopy(player, Arena::isJoinGameItem, createJoinGameItem());
         ItemStack leave = findLobbyControlCopy(player, Arena::isLeaveLobbyItem, createLeaveLobbyItem());
         boolean enrolled = players.contains(uuid);
-        boolean showLeave = enrolled && !podiumFreezeTicks.containsKey(uuid);
+        // The exit control is available to every player who entered the lobby session,
+        // even before they enroll with the Nether Star. This lets visitors leave directly.
+        boolean showLeave = !podiumFreezeTicks.containsKey(uuid);
         boolean showVote = enrolled && musicVotingUnlocked.contains(uuid);
         ItemStack vote = showVote
                 ? findLobbyControlCopy(player, Arena::isMusicVotingBook, createMusicVotingBook())
@@ -2329,7 +2331,7 @@ public final class Arena {
                 case 0 -> vote;
                 case 4 -> enrolled ? ItemStack.EMPTY : join;
                 case 6 -> achievements;
-                case 8 -> showLeave ? leave : ItemStack.EMPTY;
+                case 8 -> showLeave ? leave : ItemStack.EMPTY; // Hotbar slot 9: always available in the lobby session.
                 default -> ItemStack.EMPTY;
             };
             ItemStack current = player.getInventory().getItem(slot);
