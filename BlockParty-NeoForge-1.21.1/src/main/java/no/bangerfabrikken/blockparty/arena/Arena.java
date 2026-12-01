@@ -2643,7 +2643,7 @@ public final class Arena {
                 + getGameModeName(mode) + " for neste match.")
                 .withStyle(ChatFormatting.YELLOW));
         refreshOpenMusicVotingMenus();
-        tryStartWhenTwoPlayersHaveVotedForSongs(player.serverLevel().getServer());
+        tryStartWhenEnoughPlayersHaveVotedForSongs(player.serverLevel().getServer());
     }
 
 
@@ -2678,6 +2678,17 @@ public final class Arena {
 
     long getTrackVoteCount(String trackId) {
         return musicVotes.values().stream().filter(trackId::equals).count();
+    }
+
+    List<String> getTrackVoterNames(String trackId) {
+        List<String> names = new ArrayList<>();
+        if (level == null || level.getServer() == null) return names;
+        for (UUID uuid : players) {
+            if (!trackId.equals(musicVotes.get(uuid))) continue;
+            ServerPlayer voter = level.getServer().getPlayerList().getPlayer(uuid);
+            if (voter != null) names.add(voter.getGameProfile().getName());
+        }
+        return names;
     }
 
     private void refreshOpenMusicVotingMenus() {
@@ -2772,13 +2783,15 @@ public final class Arena {
     }
 
     /**
-     * Starts the ten-second lobby countdown as soon as two distinct players
-     * have voted for a song. Game mode is optional and defaults to Classic.
+     * Starts the ten-second lobby countdown once all but one active player
+     * have voted for a song (with the normal minimum-player requirement).
+     * Game mode is optional and defaults to Classic.
      */
-    private void tryStartWhenTwoPlayersHaveVotedForSongs(MinecraftServer server) {
+    private void tryStartWhenEnoughPlayersHaveVotedForSongs(MinecraftServer server) {
         if (phase != Phase.WAITING || players.size() < MIN_PLAYERS) return;
+        long requiredVotes = Math.max(1, players.size() - 1);
         long songVoters = players.stream().filter(musicVotes::containsKey).count();
-        if (songVoters < MIN_PLAYERS) return;
+        if (songVoters < requiredVotes) return;
         try {
             start(server);
         } catch (IllegalStateException exception) {
