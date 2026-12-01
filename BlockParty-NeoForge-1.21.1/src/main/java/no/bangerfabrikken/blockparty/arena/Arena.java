@@ -3508,7 +3508,10 @@ public final class Arena {
         activeRoundEvent = round == 3 && lastRoundEvent == RoundEvent.NONE
                 ? RoundEvent.COLOR_INFECTION : choices.get(random.nextInt(choices.size()));
         lastRoundEvent = activeRoundEvent;
-        nextEventRound = round + 3 + random.nextInt(2);
+        // Space special events farther apart: roughly four per 25-round match.
+        // Blizzard may occupy two consecutive rounds, so this keeps the total
+        // number of special rounds around four to five without long event chains.
+        nextEventRound = round + 6 + random.nextInt(2);
         if (activeRoundEvent == RoundEvent.COLOR_CHAOS) {
             List<DyeColor> alternatives = new ArrayList<>(roundColors);
             alternatives.remove(targetColor);
