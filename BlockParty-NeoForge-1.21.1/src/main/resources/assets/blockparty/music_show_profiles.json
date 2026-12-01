@@ -834,7 +834,7 @@
           "energyEnd": 72
         },
         {
-          "start": 113.88,
+          "start": 113.58,
           "end": 114.08,
           "type": "WHITE_FLASH",
           "energyStart": 100,
@@ -876,7 +876,7 @@
           "energyEnd": 25
         },
         {
-          "start": 170.79,
+          "start": 170.49,
           "end": 170.99,
           "type": "WHITE_FLASH",
           "energyStart": 100,
@@ -892,12 +892,12 @@
       ],
       "lightingCues": [
         {
-          "flash": 113.88,
+          "flash": 113.58,
           "blackout": 114.08,
           "end": 114.4
         },
         {
-          "flash": 170.79,
+          "flash": 170.49,
           "blackout": 170.99
         }
       ]
