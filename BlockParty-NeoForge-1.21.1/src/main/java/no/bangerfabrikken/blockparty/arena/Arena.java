@@ -4049,11 +4049,18 @@ public final class Arena {
         ACTIVE_LOBBY_STATS_VIEWERS.add(player.getUUID());
         PlayerStatsManager.PlayerRecord record = PlayerStatsManager.getRecord(player.getUUID());
         PlayerStatsManager.Rank rank = PlayerStatsManager.getRank(record.points());
+        // Right-align every value against the widest number in this player's stats.
+        // This keeps the final digit in the same column even when values have different lengths.
+        int valueColumnWidth = Math.max(
+                Math.max(minecraftTextWidth(Integer.toString(record.points())),
+                        minecraftTextWidth(Integer.toString(record.gamesPlayed()))),
+                Math.max(minecraftTextWidth(Integer.toString(record.podiums())),
+                        minecraftTextWidth(Integer.toString(record.wins()))));
         Component[] rows = {
-                alignedLobbyStat("Points:", record.points()),
-                alignedLobbyStat("Games Played:", record.gamesPlayed()),
-                alignedLobbyStat("Placings:", record.podiums()),
-                alignedLobbyStat("Victories:", record.wins())
+                alignedLobbyStat("Points:", record.points(), valueColumnWidth),
+                alignedLobbyStat("Games Played:", record.gamesPlayed(), valueColumnWidth),
+                alignedLobbyStat("Placings:", record.podiums(), valueColumnWidth),
+                alignedLobbyStat("Victories:", record.wins(), valueColumnWidth)
         };
         boolean objectiveAlreadyKnown = lobbyStatsObjectivesKnownByClient.contains(player.getUUID());
         if (!objectiveAlreadyKnown && !objectiveCreated) {
@@ -4086,22 +4093,17 @@ public final class Arena {
         player.connection.send(new ClientboundSetDisplayObjectivePacket(DisplaySlot.SIDEBAR, objective));
     }
 
-    private static Component alignedLobbyStat(String label, int value) {
-        // Pad by the actual vanilla bitmap-font advances, not character count.
-        // This places every red value at precisely the same pixel column.
-        // Use one shared pixel column for every value. Round the target up to a
-        // multiple of the vanilla space advance, then pad each label to that exact
-        // width. This avoids per-label rounding drift and special-case offsets.
-        final int targetWidth = ((minecraftTextWidth("Games Played:") + 3) / 4) * 4;
-        int paddingSpaces = 0;
-        int paddedWidth = minecraftTextWidth(label);
-        while (paddedWidth < targetWidth) {
-            paddingSpaces++;
-            paddedWidth += 4; // Vanilla space advance.
-        }
+    private static Component alignedLobbyStat(String label, int value, int valueColumnWidth) {
+        // Use actual vanilla bitmap-font advances so labels share a value column
+        // and the final digit of every value ends at exactly the same pixel.
+        final int labelColumnWidth = ((minecraftTextWidth("Games Played:") + 3) / 4) * 4;
+        int labelPaddingSpaces = Math.max(0, (labelColumnWidth - minecraftTextWidth(label) + 3) / 4);
+        String number = Integer.toString(value);
+        int valuePaddingSpaces = Math.max(0, (valueColumnWidth - minecraftTextWidth(number) + 3) / 4);
         return Component.literal(label).withStyle(ChatFormatting.AQUA)
-                .append(Component.literal(" ".repeat(paddingSpaces)))
-                .append(Component.literal(Integer.toString(value)).withStyle(ChatFormatting.RED));
+                .append(Component.literal(" ".repeat(labelPaddingSpaces)))
+                .append(Component.literal(" ".repeat(valuePaddingSpaces)))
+                .append(Component.literal(number).withStyle(ChatFormatting.RED));
     }
 
     /** Pixel advances from Minecraft's default 5x8 font for these ASCII labels. */
