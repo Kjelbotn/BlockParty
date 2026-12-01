@@ -1,3 +1,7 @@
+# BlockParty 1.6.13
+
+- Spaced out the three achievement category buttons on the root menu: completed (lime) at position 3, in progress (orange) at position 5, and not started (red) at position 7.
+
 # BlockParty 1.6.12
 
 - Adjusted the song-vote threshold: in a two-player lobby both players must vote; with three or more players, all but one must vote before the countdown starts.
