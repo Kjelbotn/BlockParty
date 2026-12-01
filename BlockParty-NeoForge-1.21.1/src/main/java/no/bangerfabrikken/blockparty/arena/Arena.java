@@ -4087,31 +4087,29 @@ public final class Arena {
     }
 
     private static Component alignedLobbyStat(String label, int value) {
-        // Keep the value column compact: exactly one space follows the longest label.
-        final String[] labels = {"Points:", "Games Played:", "Placings:", "Victories:"};
-        int maxLabelWidth = 0;
-        for (String item : labels) maxLabelWidth = Math.max(maxLabelWidth, minecraftTextWidth(item));
-        int paddingSpaces = 1 + Math.round(Math.max(0, maxLabelWidth - minecraftTextWidth(label)) / 4.0F);
+        // Pad by the actual vanilla bitmap-font advances, not character count.
+        // This places every red value at precisely the same pixel column.
+        final int valueColumnWidth = minecraftTextWidth("Games Played:") + 4;
+        int paddingPixels = Math.max(4, valueColumnWidth - minecraftTextWidth(label));
+        int paddingSpaces = (int) Math.ceil(paddingPixels / 4.0D);
         return Component.literal(label).withStyle(ChatFormatting.AQUA)
                 .append(Component.literal(" ".repeat(paddingSpaces)))
                 .append(Component.literal(Integer.toString(value)).withStyle(ChatFormatting.RED));
     }
 
-    /**
-     * Vanilla default-font advances for the ASCII characters used by the lobby
-     * labels and values. Spaces have a four-pixel advance.
-     */
+    /** Pixel advances from Minecraft's default 5x8 font for these ASCII labels. */
     private static int minecraftTextWidth(String text) {
         int width = 0;
         for (int i = 0; i < text.length(); i++) {
             char ch = text.charAt(i);
             width += switch (ch) {
                 case ' ' -> 4;
-                case '\u2501' -> 8;
                 case '!', '.', ',', ':', ';', '\'', '|' -> 2;
                 case 'i', 'l', 'I', '`' -> 2;
                 case 'f', 't', '(', ')', '[', ']' -> 4;
                 case 'm', 'w', 'M', 'W', '@', '#', '%' -> 6;
+                case 'A','B','C','D','G','H','K','N','O','P','Q','R','S','T','U','V','X','Y','Z' -> 6;
+                case 'E','F','L' -> 5;
                 default -> 5;
             };
         }
@@ -5682,7 +5680,9 @@ public final class Arena {
 
     private void teleportToRandomFloorTile(ServerPlayer player) {
         if (level == null || pos1 == null || pos2 == null) {
-            throw new IllegalStateException("Arenaen mangler gyldige gulvposisjoner.");
+            sendSystemMessage(player, Component.literal("Kunne ikke starte matchen: arenaen mangler gyldige gulvposisjoner.")
+                    .withStyle(ChatFormatting.RED));
+            return;
         }
         int minX = Math.min(pos1.getX(), pos2.getX());
         int maxX = Math.max(pos1.getX(), pos2.getX());
@@ -5690,20 +5690,34 @@ public final class Arena {
         int maxZ = Math.max(pos1.getZ(), pos2.getZ());
         int floorY = pos1.getY();
 
-        // Only choose a real, currently solid concrete tile inside the configured
-        // playfield. This avoids stale/out-of-bounds snapshot entries placing a dancer
-        // beside the arena or above an empty section of the pit.
+        // Light blocks and other non-colliding utility blocks above the dancefloor
+        // must not make a valid spawn tile appear occupied.
         List<BlockPos> safeTiles = floorSnapshot.keySet().stream()
                 .filter(pos -> pos.getY() == floorY
                         && pos.getX() >= minX && pos.getX() <= maxX
                         && pos.getZ() >= minZ && pos.getZ() <= maxZ
                         && level.getBlockState(pos).isSolid()
                         && BlockPartyColors.isConcrete(level.getBlockState(pos))
-                        && level.isEmptyBlock(pos.above())
-                        && level.isEmptyBlock(pos.above(2)))
+                        && level.getBlockState(pos.above()).getCollisionShape(level, pos.above()).isEmpty()
+                        && level.getBlockState(pos.above(2)).getCollisionShape(level, pos.above(2)).isEmpty())
                 .toList();
+
+        // Last-resort fallback: choose any concrete tile with clear player space.
+        // Never throw from match startup; a bad arena configuration must not crash the server.
         if (safeTiles.isEmpty()) {
-            throw new IllegalStateException("Fant ingen ledige concrete-blokker på dansegulvet. Kontroller pos1/pos2 og gulvet.");
+            safeTiles = floorSnapshot.keySet().stream()
+                    .filter(pos -> pos.getY() == floorY
+                            && pos.getX() >= minX && pos.getX() <= maxX
+                            && pos.getZ() >= minZ && pos.getZ() <= maxZ
+                            && BlockPartyColors.isConcrete(level.getBlockState(pos))
+                            && level.getBlockState(pos.above()).getCollisionShape(level, pos.above()).isEmpty()
+                            && level.getBlockState(pos.above(2)).getCollisionShape(level, pos.above(2)).isEmpty())
+                    .toList();
+        }
+        if (safeTiles.isEmpty()) {
+            sendSystemMessage(player, Component.literal("Fant ingen trygg spawnplass på dansegulvet. Matchen ble avbrutt uten å krasje serveren.")
+                    .withStyle(ChatFormatting.RED));
+            return;
         }
 
         BlockPos tile = safeTiles.get(random.nextInt(safeTiles.size()));
