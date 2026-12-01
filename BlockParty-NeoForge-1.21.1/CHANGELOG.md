@@ -1,3 +1,8 @@
+# BlockParty 1.6.19
+
+- Refined lobby stats spacing: five spaces after the longest label, with calculated padding to align the red values at a shared right edge.
+- Updated Now Playing to use 15 continuous green strikethrough spaces on each side of the heading, with a normal gap before and after “NÅ SPILLES”, plus 25 continuous green strokes below.
+
 # BlockParty 1.6.18
 
 - Reduced lobby stats sidebar width and tightened label-to-value spacing while keeping all red values right-aligned.
