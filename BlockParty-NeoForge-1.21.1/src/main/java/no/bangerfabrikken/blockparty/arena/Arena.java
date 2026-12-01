@@ -5096,12 +5096,14 @@ public final class Arena {
         for (UUID uuid : players) {
             ServerPlayer viewer = level.getServer().getPlayerList().getPlayer(uuid);
             if (viewer == null) continue;
+            viewer.sendSystemMessage(Component.empty());
             viewer.sendSystemMessage(heading);
             viewer.sendSystemMessage(Component.empty());
             viewer.sendSystemMessage(centerWithinDivider(songTitle, title, dividerWidthPixels));
             viewer.sendSystemMessage(centerWithinDivider(artistLine, artist, dividerWidthPixels));
             viewer.sendSystemMessage(Component.empty());
             viewer.sendSystemMessage(bottom);
+            viewer.sendSystemMessage(Component.empty());
         }
     }
 
@@ -5271,6 +5273,7 @@ public final class Arena {
             String timeText = "Tid: " + formatSeconds((int) lastMatchDurationTicks) + " sekunder";
             String winnerText = "Vinner: " + (winner != null ? winner.getGameProfile().getName() : "Ingen");
 
+            participant.sendSystemMessage(Component.empty());
             participant.sendSystemMessage(resultHeading);
             participant.sendSystemMessage(Component.empty());
             participant.sendSystemMessage(centerWithinDivider(
@@ -5294,6 +5297,7 @@ public final class Arena {
             participant.sendSystemMessage(Component.empty());
             participant.sendSystemMessage(Component.literal(" ".repeat(bottomStrokes))
                     .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH));
+            participant.sendSystemMessage(Component.empty());
         }
         phase = Phase.FINISHING;
         timerTicks = 120;
