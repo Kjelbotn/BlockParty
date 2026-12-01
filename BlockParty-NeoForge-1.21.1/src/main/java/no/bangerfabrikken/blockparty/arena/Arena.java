@@ -2789,7 +2789,7 @@ public final class Arena {
      */
     private void tryStartWhenEnoughPlayersHaveVotedForSongs(MinecraftServer server) {
         if (phase != Phase.WAITING || players.size() < MIN_PLAYERS) return;
-        long requiredVotes = Math.max(1, players.size() - 1);
+        long requiredVotes = players.size() == 2 ? 2 : players.size() - 1;
         long songVoters = players.stream().filter(musicVotes::containsKey).count();
         if (songVoters < requiredVotes) return;
         try {
