@@ -370,6 +370,9 @@ final class StageBoxController {
                 int beamRange = (int) old.getClass().getMethod("beamRangeBlocks").invoke(old);
                 int homePan = (int) old.getClass().getMethod("homePanDegrees").invoke(old);
                 int homeTilt = (int) old.getClass().getMethod("homeTiltDegrees").invoke(old);
+                // Laser fixtures mounted on the lower truss (Y 234) point upward;
+                // the upper truss (Y 252) keeps aiming down toward the dancefloor.
+                boolean lowerSkyLaser = pos.getY() <= 243;
                 if (cueActive || liveShow) {
                     double dx = centerX + 0.5 - (pos.getX() + 0.5);
                     double dz = centerZ + 0.5 - (pos.getZ() + 0.5);
@@ -383,7 +386,8 @@ final class StageBoxController {
                     if (cueActive) {
                         int elapsed = preMatchCountdownElapsedTicks;
                         double liftProgress = Math.max(0.0, Math.min(1.0, (elapsed - 60) / 39.0));
-                        tilt = (int) Math.round(downAngle + (-82.0 - downAngle) * liftProgress);
+                        tilt = lowerSkyLaser ? -82
+                                : (int) Math.round(downAngle + (-82.0 - downAngle) * liftProgress);
                         cueColor = elapsed < 60 ? 0x35C9FF : 0xB56CFF;
                         cueBrightness = elapsed < 60 ? 72 : 86;
                         liveBeamSize = Math.max(beamSize, 30);
@@ -424,12 +428,18 @@ final class StageBoxController {
                                 }
                             }
                             pan += (int) Math.round(panMotion);
-                            tilt = (int) Math.round(downAngle + tiltMotion);
+                            tilt = lowerSkyLaser
+                                    ? (int) Math.round(-82.0 + tiltMotion * 0.35)
+                                    : (int) Math.round(downAngle + tiltMotion);
                         } else {
                             pan += (int) Math.round(beatWave * 18.0 + phraseWave * 7.0);
-                            tilt = (int) Math.round(downAngle
-                                    + Math.cos(movementBeatPosition * Math.PI / 2.0 + phaseOffset) * 7.0
-                                    + phraseWave * 4.0);
+                            tilt = lowerSkyLaser
+                                    ? (int) Math.round(-82.0
+                                            + Math.cos(movementBeatPosition * Math.PI / 2.0 + phaseOffset) * 5.0
+                                            + phraseWave * 3.0)
+                                    : (int) Math.round(downAngle
+                                            + Math.cos(movementBeatPosition * Math.PI / 2.0 + phaseOffset) * 7.0
+                                            + phraseWave * 4.0);
                         }
                         SectionLook look = sectionLook(section);
                         int[] palette = look != null ? look.palette()
