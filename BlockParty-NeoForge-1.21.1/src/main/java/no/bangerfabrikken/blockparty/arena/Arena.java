@@ -251,6 +251,9 @@ public final class Arena {
     private final List<DyeColor> rainbowRushColors = new ArrayList<>();
     private boolean invisibleColorsHidden;
     private int blizzardRoundsRemaining;
+    /** Wind direction stays fixed throughout each gust, then changes after a brief lull. */
+    private Vec3 blizzardWindDirection = Vec3.ZERO;
+    private int blizzardWindCycle = -1;
     private final Set<BlockPos> infectedFloorBlocks = new HashSet<>();
     private final Map<BlockPos, Integer> pendingTntRainBombs = new HashMap<>();
     private final Map<UUID, Vec3> slipperyMomentum = new HashMap<>();
@@ -3482,6 +3485,8 @@ public final class Arena {
         infectedFloorBlocks.clear();
         pendingTntRainBombs.clear();
         slipperyMomentum.clear();
+        blizzardWindDirection = Vec3.ZERO;
+        blizzardWindCycle = -1;
         if (gameMode == GameMode.MEMORY) return;
         if (blizzardRoundsRemaining > 0) {
             activeRoundEvent = RoundEvent.BLIZZARD;
@@ -3688,26 +3693,62 @@ public final class Arena {
     }
 
     private void tickBlizzard(MinecraftServer server) {
-        if (roundEventElapsedTicks % 2 != 0) return;
+        // Each cycle is a 2.5-second gust followed by a 1.25-second lull.
+        // The direction remains stable during the gust so players can read and react to it.
+        final int cycleLength = 75;
+        final int gustLength = 50;
+        int cycle = roundEventElapsedTicks / cycleLength;
+        int cycleTick = roundEventElapsedTicks % cycleLength;
+        if (cycle != blizzardWindCycle) {
+            blizzardWindCycle = cycle;
+            double angle = random.nextDouble() * Math.PI * 2.0D;
+            blizzardWindDirection = new Vec3(Math.cos(angle), 0.0D, Math.sin(angle));
+        }
+        boolean gusting = cycleTick < gustLength;
+        boolean whiteout = roundEventElapsedTicks % 160 < 22;
+
         for (UUID uuid : alive) {
             ServerPlayer player = server.getPlayerList().getPlayer(uuid);
             if (player == null || !isInsideFloorAndBorder(player, 2.0D)) continue;
-            // Dense snow around each dancer makes the storm clearly visible, not just a
-            // few flakes at their feet.
-            level.sendParticles(ParticleTypes.SNOWFLAKE, player.getX(), player.getY() + 1.0D,
-                    player.getZ(), 28, 2.8D, 1.8D, 2.8D, 0.035D);
-            level.sendParticles(ParticleTypes.WHITE_ASH, player.getX(), player.getY() + 1.0D,
-                    player.getZ(), 8, 2.0D, 1.2D, 2.0D, 0.012D);
 
-            // A strong gust every 1.5 seconds pushes players sideways, making the
-            // snowstorm a real movement hazard as well as a visual event.
-            if (roundEventElapsedTicks % 30 == 0) {
-                double angle = random.nextDouble() * Math.PI * 2.0D;
-                Vec3 gust = new Vec3(Math.cos(angle) * 0.38D, 0.08D, Math.sin(angle) * 0.38D);
-                player.setDeltaMovement(player.getDeltaMovement().add(gust));
+            // Snow travels in the current wind direction; denser bursts create short
+            // whiteout moments without applying blindness or hiding the target UI.
+            if (roundEventElapsedTicks % 2 == 0) {
+                int snowCount = whiteout ? 68 : 34;
+                double spread = whiteout ? 3.8D : 2.8D;
+                for (int i = 0; i < snowCount; i++) {
+                    double x = player.getX() + (random.nextDouble() - 0.5D) * spread * 2.0D;
+                    double y = player.getY() + 0.4D + random.nextDouble() * 2.8D;
+                    double z = player.getZ() + (random.nextDouble() - 0.5D) * spread * 2.0D;
+                    double drift = gusting ? 0.20D : 0.07D;
+                    level.sendParticles(ParticleTypes.SNOWFLAKE, x, y, z, 0,
+                            blizzardWindDirection.x * drift, -0.035D,
+                            blizzardWindDirection.z * drift, 1.0D);
+                }
+                if (whiteout) {
+                    level.sendParticles(ParticleTypes.WHITE_ASH, player.getX(), player.getY() + 1.0D,
+                            player.getZ(), 18, 2.4D, 1.5D, 2.4D, 0.015D);
+                }
+            }
+
+            if (gusting) {
+                Vec3 velocity = player.getDeltaMovement();
+                double windX = velocity.x + blizzardWindDirection.x * 0.008D;
+                double windZ = velocity.z + blizzardWindDirection.z * 0.008D;
+                double horizontalSpeed = Math.sqrt(windX * windX + windZ * windZ);
+                if (horizontalSpeed > 0.30D) {
+                    double scale = 0.30D / horizontalSpeed;
+                    windX *= scale;
+                    windZ *= scale;
+                }
+                player.setDeltaMovement(windX, velocity.y, windZ);
                 player.hurtMarked = true;
+            }
+
+            // A visible cloud marks the start of each new gust.
+            if (cycleTick == 0) {
                 level.sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY() + 0.5D,
-                        player.getZ(), 12, 0.8D, 0.25D, 0.8D, 0.04D);
+                        player.getZ(), 18, 1.0D, 0.3D, 1.0D, 0.025D);
             }
         }
     }
