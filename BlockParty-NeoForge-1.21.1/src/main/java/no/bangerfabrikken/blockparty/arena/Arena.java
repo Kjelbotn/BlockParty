@@ -5002,12 +5002,20 @@ public final class Arena {
         String title = track.name();
         String artist = track.artist();
 
-        // Keep the heading clean: no divider strokes before, after, or through it.
-        // The bottom rule spans the same width as the previous full upper divider.
-        final int dividerWidthPixels = 15 * 8 + 8 + minecraftTextWidth("NÅ SPILLES");
+        // Green rules on both sides, with unformatted gaps around the heading.
+        // Explicitly disable strikethrough on the heading so no line crosses its letters.
+        final int topStrokesPerSide = 15;
+        final int dividerWidthPixels = topStrokesPerSide * 8 + 8 + minecraftTextWidth("NÅ SPILLES");
         final int bottomStrokes = (int) Math.ceil(dividerWidthPixels / 4.0D);
-        Component heading = Component.literal("NÅ SPILLES")
-                .withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD);
+        Component heading = Component.literal(" ".repeat(topStrokesPerSide))
+                .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH)
+                .append(Component.literal(" ").withStyle(ChatFormatting.GREEN))
+                .append(Component.literal("NÅ SPILLES")
+                        .withStyle(style -> style.withColor(ChatFormatting.WHITE)
+                                .withBold(true).withStrikethrough(false)))
+                .append(Component.literal(" ").withStyle(ChatFormatting.GREEN))
+                .append(Component.literal(" ".repeat(topStrokesPerSide))
+                        .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH));
         Component bottom = Component.literal(" ".repeat(bottomStrokes))
                 .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH);
         Component songTitle = MusicTrackManager.displayNameComponent(title)
