@@ -80,7 +80,8 @@ final class MusicVotingMenu extends ChestMenu {
             icon.set(DataComponents.CUSTOM_NAME, trackTitle
                     .withStyle(selected ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
 
-            long votes = arena.getTrackVoteCount(track.id());
+            List<String> voterNames = arena.getTrackVoterNames(track.id());
+            String votersText = voterNames.isEmpty() ? "Ingen" : String.join(", ", voterNames);
             int matchSeconds = getDisplayedMatchSeconds(track);
             boolean xmasMenu = "xmas".equals(arena.getId());
             icon.set(DataComponents.LORE, new ItemLore(List.of(
@@ -88,7 +89,7 @@ final class MusicVotingMenu extends ChestMenu {
                             .withStyle(xmasMenu ? ChatFormatting.AQUA : ChatFormatting.GRAY),
                     Component.literal(formatDuration(matchSeconds))
                             .withStyle(xmasMenu ? ChatFormatting.WHITE : ChatFormatting.YELLOW),
-                    Component.literal("Stemmer: " + votes)
+                    Component.literal("Stemmer: " + votersText)
                             .withStyle(xmasMenu ? ChatFormatting.RED : ChatFormatting.YELLOW),
                     Component.literal(selected ? "DITT NÅVÆRENDE VALG" : "Klikk for å stemme eller bytte valg")
                             .withStyle(selected ? ChatFormatting.GREEN : (xmasMenu ? ChatFormatting.GREEN : ChatFormatting.YELLOW))
