@@ -1,3 +1,8 @@
+# BlockParty 1.6.23
+
+- Fixed lobby statistics so every red value starts in the same pixel column, using vanilla font-width measurements instead of rounded character padding.
+- Fixed `/bp solo` spawn selection to allow non-colliding light blocks above concrete tiles; match startup now reports an unsafe arena instead of throwing an exception and crashing the server.
+
 # BlockParty 1.6.22
 
 - Reworked Blizzard into readable directional wind gusts lasting 2.5 seconds, followed by short lulls.
