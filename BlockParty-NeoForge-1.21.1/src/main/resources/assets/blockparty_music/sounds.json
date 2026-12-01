@@ -488,5 +488,15 @@
         "volume": 1
       }
     ]
+  },
+  "music_jahn_teigen_optimist": {
+    "subtitle": "subtitles.blockparty.music_jahn_teigen_optimist",
+    "sounds": [
+      {
+        "name": "blockparty:music/jahn_teigen_optimist",
+        "stream": true,
+        "volume": 1
+      }
+    ]
   }
 }
