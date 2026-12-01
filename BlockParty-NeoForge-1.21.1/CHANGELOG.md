@@ -1,3 +1,7 @@
+# BlockParty 1.6.10
+
+- Corrected the lower StageBox laser aim: fixtures at Y 234 now use the calculated upward angle toward the dancefloor centre instead of a fixed near-vertical tilt. Their live movement stays biased upward. Fixtures at Y 252 retain their existing downward aim toward the stage.
+
 # BlockParty 1.6.9
 
 - StageBox Stage Laser Lights at Y 234 now point upward toward the sky, with only subtle movement around the upward aim. Lasers at Y 252 continue tracking downward toward the dancefloor. The distinction applies during both the pre-match cue and live show.
