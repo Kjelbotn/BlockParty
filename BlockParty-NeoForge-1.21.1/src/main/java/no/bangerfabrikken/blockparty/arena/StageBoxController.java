@@ -386,7 +386,7 @@ final class StageBoxController {
                     if (cueActive) {
                         int elapsed = preMatchCountdownElapsedTicks;
                         double liftProgress = Math.max(0.0, Math.min(1.0, (elapsed - 60) / 39.0));
-                        tilt = lowerSkyLaser ? -82
+                        tilt = lowerSkyLaser ? (int) Math.round(downAngle)
                                 : (int) Math.round(downAngle + (-82.0 - downAngle) * liftProgress);
                         cueColor = elapsed < 60 ? 0x35C9FF : 0xB56CFF;
                         cueBrightness = elapsed < 60 ? 72 : 86;
@@ -429,14 +429,14 @@ final class StageBoxController {
                             }
                             pan += (int) Math.round(panMotion);
                             tilt = lowerSkyLaser
-                                    ? (int) Math.round(-82.0 + tiltMotion * 0.35)
+                                    ? (int) Math.min(-2, Math.round(downAngle + tiltMotion * 0.35))
                                     : (int) Math.round(downAngle + tiltMotion);
                         } else {
                             pan += (int) Math.round(beatWave * 18.0 + phraseWave * 7.0);
                             tilt = lowerSkyLaser
-                                    ? (int) Math.round(-82.0
+                                    ? (int) Math.min(-2, Math.round(downAngle
                                             + Math.cos(movementBeatPosition * Math.PI / 2.0 + phaseOffset) * 5.0
-                                            + phraseWave * 3.0)
+                                            + phraseWave * 3.0))
                                     : (int) Math.round(downAngle
                                             + Math.cos(movementBeatPosition * Math.PI / 2.0 + phaseOffset) * 7.0
                                             + phraseWave * 4.0);
