@@ -29,11 +29,11 @@ final class StageBoxController {
                     new int[]{0xFFD166, 0xFFF1C1, 0xD97706, 0xFFF7E6}, 25, 12, 7, 0, false, 10, 0);
             case "INTRO_FULL" -> new SectionLook(
                     new int[]{0xFFD166, 0x35C9FF, 0xFFF1C1, 0x8B5CF6}, 38, 20, 13, 2, true, 17, 2);
-            case "VERSE_1", "VERSE_2" -> new SectionLook(
+            case "VERSE_1", "VERSE_2", "VERSE_3", "VERSE_4", "VERSE_5" -> new SectionLook(
                     new int[]{0x22D3EE, 0x2563EB, 0x14B8A6, 0xA3E635}, 36, 22, 12, 0, false, 17, 1);
             case "PRE_CHORUS_1", "PRE_CHORUS_2", "PRE_CHORUS_3" -> new SectionLook(
                     new int[]{0x8B5CF6, 0xEC4899, 0x6366F1, 0xF0ABFC}, 50, 25, 18, 2, false, 19, 5);
-            case "CHORUS_1", "CHORUS_2", "CHORUS_3" -> new SectionLook(
+            case "CHORUS_1", "CHORUS_2", "CHORUS_3", "CHORUS_4" -> new SectionLook(
                     new int[]{0xFF496C, 0xFFC857, 0x36C5D8, 0xA78BFA, 0xF4A6C1, 0xF7F3E8}, 86, 42, 34, 1, true, 19, 6);
             case "PRE_VERSE" -> new SectionLook(
                     new int[]{0x2563EB, 0x0F172A, 0x38BDF8, 0x1D4ED8}, 29, 14, 9, 0, false, 12, 0);
