@@ -1,3 +1,7 @@
+# BlockParty 1.6.8
+
+- Extended both Optimist white lighting flashes from 0.20 to 0.50 seconds by starting them 0.30 seconds earlier. Preserved the blackout timing and chorus/song transitions.
+
 # BlockParty 1.6.7
 
 - Registered the Jahn Teigen “Optimist” music SoundEvent so the track passes server playlist validation and appears in the song-voting menu.
