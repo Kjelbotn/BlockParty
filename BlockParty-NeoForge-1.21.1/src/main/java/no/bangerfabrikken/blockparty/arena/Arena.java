@@ -5232,7 +5232,7 @@ public final class Arena {
             // Match-finished card: compact green heading and a centered result block.
             final int headingStrokesPerSide = 13;
             final int headingWidth = headingStrokesPerSide * 8 + 8 + minecraftTextWidth("MATCH FERDIG");
-            final int bottomStrokes = 66;
+            final int bottomStrokes = 51;
             Component resultHeading = Component.literal(" ".repeat(headingStrokesPerSide))
                     .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH)
                     .append(Component.literal(" ").withStyle(ChatFormatting.GREEN))
