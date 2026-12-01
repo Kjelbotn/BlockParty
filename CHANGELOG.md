@@ -1,3 +1,7 @@
+# BlockParty 1.6.21
+
+- Reduced special-event frequency from every 3–4 rounds to every 6–7 rounds, targeting approximately four special events in a 25-round match. Blizzard's possible second consecutive round is accounted for, keeping the total around four to five special rounds.
+
 # BlockParty 1.6.20
 
 - Reworked the lobby stats sidebar: renamed the heading to “Dine BP Stats”, translated the four labels to Norwegian and compacted the aligned value column to one space after the longest label.
