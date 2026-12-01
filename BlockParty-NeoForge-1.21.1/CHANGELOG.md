@@ -1,3 +1,8 @@
+# BlockParty 1.6.11
+
+- Song-voting lore now lists the Minecraft names of everyone who voted for each song, for both Main/New and Xmas playlists; shows “Ingen” when there are no votes.
+- The lobby countdown now starts after all but one active player have voted for a song (minimum 2 players still required): 2 players = 1 vote, 3 = 2, 4 = 3, 5 = 4, and so on.
+
 # BlockParty 1.6.10
 
 - Corrected the lower StageBox laser aim: fixtures at Y 234 now use the calculated upward angle toward the dancefloor centre instead of a fixed near-vertical tilt. Their live movement stays biased upward. Fixtures at Y 252 retain their existing downward aim toward the stage.
