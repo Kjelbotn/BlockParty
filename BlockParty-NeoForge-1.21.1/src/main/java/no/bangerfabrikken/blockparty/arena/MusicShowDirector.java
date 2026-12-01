@@ -26,6 +26,8 @@ final class MusicShowDirector {
     private static final Map<String, int[]> ENERGY = new HashMap<>();
     private static final Map<String, List<Section>> SECTIONS = new HashMap<>();
     private static final Map<String, List<Double>> ACCENTS = new HashMap<>();
+    private static final Map<String, List<LightingCue>> LIGHTING_CUES = new HashMap<>();
+    private record LightingCue(double flashSeconds, double blackoutSeconds, double endSeconds) { }
     private record Section(double startSeconds, double endSeconds, String type, double energyStart, double energyEnd) { }
     private static boolean loaded;
 
@@ -67,6 +69,25 @@ final class MusicShowDirector {
                     if (!cues.isEmpty()) {
                         cues.sort(Double::compareTo);
                         ACCENTS.put(entry.getKey(), List.copyOf(cues));
+                    }
+                }
+
+                JsonElement lightingCueElement = entry.getValue().getAsJsonObject().get("lightingCues");
+                if (lightingCueElement != null && lightingCueElement.isJsonArray()) {
+                    List<LightingCue> lightingCues = new ArrayList<>();
+                    for (JsonElement cueValue : lightingCueElement.getAsJsonArray()) {
+                        if (!cueValue.isJsonObject()) continue;
+                        JsonObject cue = cueValue.getAsJsonObject();
+                        double flash = cue.get("flash").getAsDouble();
+                        double blackout = cue.get("blackout").getAsDouble();
+                        double end = cue.has("end") ? cue.get("end").getAsDouble() : Double.POSITIVE_INFINITY;
+                        if (flash >= 0.0 && blackout >= flash && end > blackout) {
+                            lightingCues.add(new LightingCue(flash, blackout, end));
+                        }
+                    }
+                    if (!lightingCues.isEmpty()) {
+                        lightingCues.sort((a, b) -> Double.compare(a.flashSeconds(), b.flashSeconds()));
+                        LIGHTING_CUES.put(entry.getKey(), List.copyOf(lightingCues));
                     }
                 }
 
@@ -147,6 +168,23 @@ final class MusicShowDirector {
             if (cue > seconds) break;
         }
         return false;
+    }
+
+    /**
+     * Returns 1 during the brief white flash, 2 during the following blackout,
+     * and 0 during normal choreography. A missing end means blackout to song end.
+     */
+    static int lightingCueState(String trackId, long elapsedTicks) {
+        load();
+        List<LightingCue> cues = LIGHTING_CUES.get(trackId);
+        if (cues == null || cues.isEmpty()) return 0;
+        double seconds = Math.max(0L, elapsedTicks) / 20.0;
+        for (LightingCue cue : cues) {
+            if (seconds >= cue.flashSeconds() && seconds < cue.blackoutSeconds()) return 1;
+            if (seconds >= cue.blackoutSeconds() && seconds < cue.endSeconds()) return 2;
+            if (cue.flashSeconds() > seconds) break;
+        }
+        return 0;
     }
 
     /** Stable per-track variation, not random flicker: the same song keeps its identity. */
