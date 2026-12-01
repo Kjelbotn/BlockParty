@@ -1,3 +1,12 @@
+# BlockParty 1.6.20
+
+- Reworked the lobby stats sidebar: renamed the heading to “Dine BP Stats”, translated the four labels to Norwegian and compacted the aligned value column to one space after the longest label.
+- Removed the “Spillet begynner om 5 sekunder” chat announcement while keeping the pre-match title countdown.
+- Removed the “Speed Increased! … second rounds.” chat announcement.
+- Added a personal “＋1 poeng” notification whenever a player survives a round.
+- Reworked PowerUp pickup announcements: the player name uses their rank colour, “plukket opp en” is grey, and the actual PowerUp name is bold aqua.
+- Refined the Now Playing chat layout with a 35-space bottom divider and title/artist alignment centred beneath the heading.
+
 # BlockParty 1.5.47
 
 - Reworked lobby hotbar controls: unregistered visitors receive only the Join Game Nether Star in hotbar slot 5, with that slot automatically selected when entering via `/bp`.
