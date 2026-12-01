@@ -933,7 +933,7 @@ public final class Arena {
         specialScreenTicks = 0;
         Track winningTrack = selectedMusicTrackId == null ? null : MusicTrackManager.get(id, selectedMusicTrackId);
         if (winningTrack != null) {
-            broadcast(Component.literal(winningTrack.name() + " av " + winningTrack.artist() + " vant!")
+            broadcast(MusicTrackManager.displayNameComponent(winningTrack.name()).append(Component.literal(" av " + winningTrack.artist() + " vant!"))
                     .withStyle(ChatFormatting.GREEN));
         }
 
@@ -2739,17 +2739,18 @@ public final class Arena {
         musicVoteChanges.put(voterId, selectionsUsed);
 
         if (previousVote != null) {
-            sendSystemMessage(player, Component.literal("Stemmen din er endret til " + track.name().replace("§", "§​") + " — " + track.artist() + ".")
+            sendSystemMessage(player, MusicTrackManager.displayNameComponent("Stemmen din er endret til ").append(MusicTrackManager.displayNameComponent(track.name())).append(Component.literal(" — " + track.artist() + "."))
                     .withStyle(ChatFormatting.GREEN));
         } else {
-            sendSystemMessage(player, Component.literal("Du stemte på " + track.name() + " — " + track.artist() + "!")
+            sendSystemMessage(player, MusicTrackManager.displayNameComponent("Du stemte på ").append(MusicTrackManager.displayNameComponent(track.name())).append(Component.literal(" — " + track.artist() + "!"))
                     .withStyle(ChatFormatting.GREEN));
         }
 
         // Announce each successful song choice exactly once. Re-clicks and blocked
         // fourth attempts never reach this broadcast.
-        broadcast(Component.literal(player.getGameProfile().getName() + " stemte på sangen "
-                + track.name() + " — " + track.artist() + ".")
+        broadcast(Component.literal(player.getGameProfile().getName() + " stemte på sangen ")
+                .append(MusicTrackManager.displayNameComponent(track.name()))
+                .append(Component.literal(" — " + track.artist() + "."))
                 .withStyle(ChatFormatting.YELLOW));
 
         if (selectionsUsed == 3) {
@@ -3168,7 +3169,7 @@ public final class Arena {
                     Track nowPlaying = selectedMusicTrackId == null ? null : MusicTrackManager.get(id, selectedMusicTrackId);
                     if (nowPlaying != null) {
                         broadcast(Component.literal("Sangtittel:").withStyle(ChatFormatting.AQUA));
-                        broadcast(Component.literal(nowPlaying.name()).withStyle(ChatFormatting.YELLOW));
+                        broadcast(MusicTrackManager.displayNameComponent(nowPlaying.name()).withStyle(ChatFormatting.YELLOW));
                         broadcast(Component.literal("Artist:").withStyle(ChatFormatting.AQUA));
                         broadcast(Component.literal(nowPlaying.artist()).withStyle(ChatFormatting.YELLOW));
                     }
