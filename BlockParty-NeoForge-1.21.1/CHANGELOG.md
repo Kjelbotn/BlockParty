@@ -1,3 +1,9 @@
+# BlockParty 1.6.22
+
+- Reworked Blizzard into readable directional wind gusts lasting 2.5 seconds, followed by short lulls.
+- Snow particles now visibly drift with the wind, with brief denser whiteout bursts that preserve target-colour and HUD visibility.
+- Wind applies gradual, capped horizontal pressure instead of occasional random sideways jolts.
+
 # BlockParty 1.6.19
 
 - Refined lobby stats spacing: five spaces after the longest label, with calculated padding to align the red values at a shared right edge.
