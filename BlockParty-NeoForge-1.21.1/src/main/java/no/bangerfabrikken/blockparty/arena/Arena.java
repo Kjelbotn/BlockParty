@@ -1904,14 +1904,12 @@ public final class Arena {
     }
 
     private void spawnPowerUpBeacons(int requested) {
-        // First wave is possible in round 2. Never spawn in consecutive rounds.
-        // Eligible rounds have a 75% chance; after three rounds without a spawn,
-        // the next eligible round is guaranteed rather than left to RNG.
+        // First wave is possible in round 2. Spawn every other round while there
+        // are available floor tiles; power-up availability must not depend on RNG.
         if (level == null || floorSnapshot.isEmpty() || !activeBeacons.isEmpty() || round < 2) return;
         int roundsSinceLastSpawn = round - lastPowerupRound;
         if (activeBeacons.size() >= 5 || roundsSinceLastSpawn < 2) return;
-        boolean guaranteedSpawn = roundsSinceLastSpawn >= 3;
-        if (!guaranteedSpawn && random.nextFloat() >= 0.75F) return;
+        boolean guaranteedSpawn = true;
         List<BlockPos> candidates = new ArrayList<>(floorSnapshot.keySet());
         Collections.shuffle(candidates, random);
         List<BlockPos> chosenFloors = new ArrayList<>();
@@ -4049,18 +4047,17 @@ public final class Arena {
         ACTIVE_LOBBY_STATS_VIEWERS.add(player.getUUID());
         PlayerStatsManager.PlayerRecord record = PlayerStatsManager.getRecord(player.getUUID());
         PlayerStatsManager.Rank rank = PlayerStatsManager.getRank(record.points());
-        // Right-align every value against the widest number in this player's stats.
-        // This keeps the final digit in the same column even when values have different lengths.
-        int valueColumnWidth = Math.max(
-                Math.max(minecraftTextWidth(Integer.toString(record.points())),
-                        minecraftTextWidth(Integer.toString(record.gamesPlayed()))),
-                Math.max(minecraftTextWidth(Integer.toString(record.podiums())),
-                        minecraftTextWidth(Integer.toString(record.wins()))));
+        // Align the final digit using figure spaces, whose advance matches a digit.
+        // Ordinary spaces are 4 px wide while digits are 5 px, so they cannot align
+        // every possible number length exactly.
+        int valueColumnDigits = Math.max(
+                Math.max(Integer.toString(record.points()).length(), Integer.toString(record.gamesPlayed()).length()),
+                Math.max(Integer.toString(record.podiums()).length(), Integer.toString(record.wins()).length()));
         Component[] rows = {
-                alignedLobbyStat("Points:", record.points(), valueColumnWidth),
-                alignedLobbyStat("Games Played:", record.gamesPlayed(), valueColumnWidth),
-                alignedLobbyStat("Placings:", record.podiums(), valueColumnWidth),
-                alignedLobbyStat("Victories:", record.wins(), valueColumnWidth)
+                alignedLobbyStat("Points:", record.points(), valueColumnDigits),
+                alignedLobbyStat("Games Played:", record.gamesPlayed(), valueColumnDigits),
+                alignedLobbyStat("Placings:", record.podiums(), valueColumnDigits),
+                alignedLobbyStat("Victories:", record.wins(), valueColumnDigits)
         };
         boolean objectiveAlreadyKnown = lobbyStatsObjectivesKnownByClient.contains(player.getUUID());
         if (!objectiveAlreadyKnown && !objectiveCreated) {
@@ -4093,16 +4090,14 @@ public final class Arena {
         player.connection.send(new ClientboundSetDisplayObjectivePacket(DisplaySlot.SIDEBAR, objective));
     }
 
-    private static Component alignedLobbyStat(String label, int value, int valueColumnWidth) {
-        // Use actual vanilla bitmap-font advances so labels share a value column
-        // and the final digit of every value ends at exactly the same pixel.
+    private static Component alignedLobbyStat(String label, int value, int valueColumnDigits) {
         final int labelColumnWidth = ((minecraftTextWidth("Games Played:") + 3) / 4) * 4;
         int labelPaddingSpaces = Math.max(0, (labelColumnWidth - minecraftTextWidth(label) + 3) / 4);
         String number = Integer.toString(value);
-        int valuePaddingSpaces = Math.max(0, (valueColumnWidth - minecraftTextWidth(number) + 3) / 4);
+        int valuePaddingDigits = Math.max(0, valueColumnDigits - number.length());
         return Component.literal(label).withStyle(ChatFormatting.AQUA)
                 .append(Component.literal(" ".repeat(labelPaddingSpaces)))
-                .append(Component.literal(" ".repeat(valuePaddingSpaces)))
+                .append(Component.literal("\u2007".repeat(valuePaddingDigits)))
                 .append(Component.literal(number).withStyle(ChatFormatting.RED));
     }
 
@@ -5019,7 +5014,7 @@ public final class Arena {
             if (player != null) {
                 Component pointNotice = Component.literal("＋").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD)
                         .append(Component.literal("1 poeng").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
-                player.sendSystemMessage(pointNotice);
+                player.sendSystemMessage(blockPartyPrefix().append(pointNotice));
                 PlayerStatsManager.recordRoundSurvived(level.getServer(), player, round);
                 AchievementManager.record(player, "rounds", 1);
                 DailyChallengeManager.recordRound(level.getServer(), player);
@@ -5234,7 +5229,7 @@ public final class Arena {
             // Match-finished card: compact green heading and a centered result block.
             final int headingStrokesPerSide = 13;
             final int headingWidth = headingStrokesPerSide * 8 + 8 + minecraftTextWidth("MATCH FERDIG");
-            final int bottomStrokes = 51;
+            final int bottomStrokes = 48;
             Component resultHeading = Component.literal(" ".repeat(headingStrokesPerSide))
                     .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH)
                     .append(Component.literal(" ").withStyle(ChatFormatting.GREEN))
