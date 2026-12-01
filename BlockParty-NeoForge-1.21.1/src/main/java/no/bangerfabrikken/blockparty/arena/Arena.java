@@ -4051,10 +4051,10 @@ public final class Arena {
 
     private static Component rightAlignedLobbyStat(String label, int value) {
         String number = Integer.toString(value);
-        // All values end at the same logical pixel column in the sidebar.
-        final int rightEdge = 190;
-        int paddingPixels = Math.max(4, rightEdge - minecraftTextWidth(label) - minecraftTextWidth(number));
-        int spaces = Math.max(1, Math.round(paddingPixels / 4.0F));
+        // Keep the sidebar compact while aligning every value to one right edge.
+        final int rightEdge = 108;
+        int gapPixels = Math.max(4, rightEdge - minecraftTextWidth(label) - minecraftTextWidth(number));
+        int spaces = Math.max(1, Math.round(gapPixels / 4.0F));
         return Component.literal(label).withStyle(ChatFormatting.AQUA)
                 .append(Component.literal(" ".repeat(spaces)))
                 .append(Component.literal(number).withStyle(ChatFormatting.RED));
@@ -5006,15 +5006,15 @@ public final class Arena {
         String title = track.name();
         String artist = track.artist();
 
-        // Box-drawing heavy horizontal glyphs join edge-to-edge (unlike the
-        // three-em-dash glyph used previously, which visibly left gaps).
-        final String stroke = "\u2501";
-        final String divider = stroke.repeat(15);
-        final String headingPlain = stroke.repeat(4) + " NÅ SPILLES " + stroke.repeat(4);
-        Component heading = Component.literal(stroke.repeat(4) + " ").withStyle(ChatFormatting.GREEN)
+        // The announcement is anchored at the left edge of chat. Its text is
+        // centered within the width of the 20-stroke divider, not offset across
+        // the entire chat window.
+        final int dividerWidthPixels = 20 * 4;
+        Component heading = Component.literal("   ").withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH)
                 .append(Component.literal("NÅ SPILLES").withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD))
-                .append(Component.literal(" " + stroke.repeat(4)).withStyle(ChatFormatting.GREEN));
-        Component bottom = Component.literal(divider).withStyle(ChatFormatting.GREEN);
+                .append(Component.literal("   ").withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH));
+        Component bottom = Component.literal(" ".repeat(20))
+                .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH);
         Component songTitle = MusicTrackManager.displayNameComponent(title)
                 .copy().withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD);
         Component artistLine = Component.literal(artist).withStyle(ChatFormatting.GRAY);
@@ -5022,22 +5022,19 @@ public final class Arena {
         for (UUID uuid : players) {
             ServerPlayer viewer = level.getServer().getPlayerList().getPlayer(uuid);
             if (viewer == null) continue;
-            viewer.sendSystemMessage(centerMatchResultLine(heading, headingPlain));
+            viewer.sendSystemMessage(heading);
             viewer.sendSystemMessage(Component.empty());
-            viewer.sendSystemMessage(centerMatchResultLine(songTitle, title));
-            viewer.sendSystemMessage(centerMatchResultLine(artistLine, artist));
+            viewer.sendSystemMessage(centerWithinDivider(songTitle, title, dividerWidthPixels));
+            viewer.sendSystemMessage(centerWithinDivider(artistLine, artist, dividerWidthPixels));
             viewer.sendSystemMessage(Component.empty());
-            viewer.sendSystemMessage(centerMatchResultLine(bottom, divider));
+            viewer.sendSystemMessage(bottom);
         }
     }
 
-    private static Component centerMatchResultLine(Component line, String plainText) {
-        // Minecraft chat's usable width is approximately 320 logical pixels;
-        // a space advances four pixels in the default font.
-        final int chatLineWidth = 320;
-        int pixelWidth = minecraftTextWidth(plainText);
-        int leftPaddingSpaces = Math.max(0, (chatLineWidth - pixelWidth) / 8);
-        return Component.literal(" ".repeat(leftPaddingSpaces)).append(line);
+    private static Component centerWithinDivider(Component line, String plainText, int dividerWidthPixels) {
+        int textWidth = minecraftTextWidth(plainText);
+        int leftSpaces = Math.max(0, (dividerWidthPixels - textWidth) / 8);
+        return Component.literal(" ".repeat(leftSpaces)).append(line);
     }
 
     private void declareWinner() {
