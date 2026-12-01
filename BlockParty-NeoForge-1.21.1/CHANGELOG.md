@@ -1,3 +1,9 @@
+# BlockParty 1.6.17
+
+- Improved GitHub Actions build performance: audio verification runs only when audio assets or playlist definitions change.
+- Added per-file SHA-256 audio validation/normalization cache so unchanged tracks are reused and only new or modified audio is processed.
+- Enabled Gradle build caching and parallel execution; builds continue without an automatic clean.
+
 # BlockParty 1.6.16
 
 - Renamed the lobby statistics sidebar title to “BP Stats”.
