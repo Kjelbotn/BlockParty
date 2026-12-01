@@ -1,3 +1,7 @@
+# BlockParty 1.6.7
+
+- Registered the Jahn Teigen “Optimist” music SoundEvent so the track passes server playlist validation and appears in the song-voting menu.
+
 # BlockParty 1.6.6
 
 - Fixed lobby music screen column order so track 01 starts in the leftmost column, followed by later tracks in the next column.
