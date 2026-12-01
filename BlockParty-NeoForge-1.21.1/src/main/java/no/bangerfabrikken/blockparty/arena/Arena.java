@@ -4051,20 +4051,30 @@ public final class Arena {
 
     private static Component rightAlignedLobbyStat(String label, int value) {
         String number = Integer.toString(value);
-        int labelWidth = approximateChatPixelWidth(label);
-        int valueWidth = approximateChatPixelWidth(number);
-        int padding = Math.max(1, (132 - labelWidth - valueWidth) / 4);
+        int targetRightEdge = 132;
+        int contentWidth = minecraftTextWidth(label) + minecraftTextWidth(number);
+        int padding = Math.max(1, (targetRightEdge - contentWidth + 2) / 4);
         return Component.literal(label).withStyle(ChatFormatting.AQUA)
                 .append(Component.literal(" ".repeat(padding)))
                 .append(Component.literal(number).withStyle(ChatFormatting.RED));
     }
 
-    private static int approximateChatPixelWidth(String text) {
+    /**
+     * Approximate the vanilla ASCII font's glyph advances, including inter-glyph spacing.
+     */
+    private static int minecraftTextWidth(String text) {
         int width = 0;
         for (int i = 0; i < text.length(); i++) {
             char ch = text.charAt(i);
-            width += " ilI.,:;'!|".indexOf(ch) >= 0 ? 3
-                    : "mwMW@#%&".indexOf(ch) >= 0 ? 7 : 6;
+            int glyph = switch (ch) {
+                case ' ' -> 4;
+                case '!', '.', ',', ':', ';', '\'', '|' -> 2;
+                case 'i', 'l', 'I', '`' -> 2;
+                case 'f', 't', '(', ')', '[', ']' -> 4;
+                case 'm', 'w', 'M', 'W', '@', '#', '%' -> 6;
+                default -> 5;
+            };
+            width += glyph + (ch == ' ' ? 0 : 1);
         }
         return width;
     }
@@ -4993,30 +5003,35 @@ public final class Arena {
         if (level == null || track == null) return;
         String title = track.name();
         String artist = track.artist();
-        String topPlain = "──────────── NÅ SPILLES ────────────";
-        String bottomPlain = "─".repeat(topPlain.length());
-        Component top = Component.literal("──────────── ").withStyle(ChatFormatting.GREEN)
+
+        // Keep the announcement compact and prevent divider wrapping.
+        final int dividerGlyphs = 9;
+        String divider = "⸻".repeat(dividerGlyphs);
+        String headingPlain = "⸻⸻⸻ NÅ SPILLES ⸻⸻⸻";
+        Component heading = Component.literal("⸻⸻⸻ ").withStyle(ChatFormatting.GREEN)
                 .append(Component.literal("NÅ SPILLES").withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD))
-                .append(Component.literal(" ────────────").withStyle(ChatFormatting.GREEN));
-        Component bottom = Component.literal(bottomPlain).withStyle(ChatFormatting.GREEN);
+                .append(Component.literal(" ⸻⸻⸻").withStyle(ChatFormatting.GREEN));
+        Component bottom = Component.literal(divider).withStyle(ChatFormatting.GREEN);
         Component songTitle = MusicTrackManager.displayNameComponent(title)
                 .copy().withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD);
         Component artistLine = Component.literal(artist).withStyle(ChatFormatting.GRAY);
+
         for (UUID uuid : players) {
             ServerPlayer viewer = level.getServer().getPlayerList().getPlayer(uuid);
             if (viewer == null) continue;
-            viewer.sendSystemMessage(centerMatchResultLine(top, topPlain));
+            viewer.sendSystemMessage(centerMatchResultLine(heading, headingPlain));
             viewer.sendSystemMessage(Component.empty());
             viewer.sendSystemMessage(centerMatchResultLine(songTitle, title));
             viewer.sendSystemMessage(centerMatchResultLine(artistLine, artist));
             viewer.sendSystemMessage(Component.empty());
-            viewer.sendSystemMessage(centerMatchResultLine(bottom, bottomPlain));
+            viewer.sendSystemMessage(centerMatchResultLine(bottom, divider));
         }
     }
 
     private static Component centerMatchResultLine(Component line, String plainText) {
-        int pixelWidth = approximateChatPixelWidth(plainText);
-        int paddingSpaces = Math.max(0, (320 - pixelWidth) / 8);
+        final int chatLineWidth = 180;
+        int pixelWidth = minecraftTextWidth(plainText);
+        int paddingSpaces = Math.max(0, (chatLineWidth - Math.min(pixelWidth, chatLineWidth)) / 8);
         return Component.literal(" ".repeat(paddingSpaces)).append(line);
     }
 
