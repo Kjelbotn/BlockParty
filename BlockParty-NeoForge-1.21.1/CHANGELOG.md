@@ -1,3 +1,10 @@
+# BlockParty 1.6.26
+
+- Aligned all lobby BP Stats values to one shared pixel column without label-specific spacing overrides.
+- Extended the Now Playing bottom divider from 47 to 48 strokes.
+- Changed the MATCH FERDIG heading to 13 green strokes on each side.
+- Extended the MATCH FERDIG bottom divider to 66 green strokes.
+
 # BlockParty 1.6.25
 
 - Redesigned the match-finished chat card to match the Now Playing visual style.
