@@ -2,7 +2,7 @@
 
 - Renamed the lobby statistics sidebar title to “BP Stats”.
 - Reworked lobby stat spacing so all red values share a fixed right edge.
-- Rebuilt the Now Playing dividers with connected heavy horizontal glyphs: 15 strokes on the bottom and matching three-stroke side sections around the centered heading.
+- Rebuilt the Now Playing dividers with connected heavy horizontal glyphs: 15 strokes on the bottom and matching four-stroke side sections around the centered heading.
 
 # BlockParty 1.6.15
 
