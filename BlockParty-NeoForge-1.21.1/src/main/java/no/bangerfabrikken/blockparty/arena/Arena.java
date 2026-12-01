@@ -4006,6 +4006,9 @@ public final class Arena {
             }
             lobbyStatsObjectives.put(player.getUUID(), objective);
         }
+        // Also refresh the display name when an objective already exists from an older session.
+        objective.setDisplayName(Component.literal("BlockParty Stats")
+                .withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
         ACTIVE_LOBBY_STATS_VIEWERS.add(player.getUUID());
         PlayerStatsManager.PlayerRecord record = PlayerStatsManager.getRecord(player.getUUID());
         PlayerStatsManager.Rank rank = PlayerStatsManager.getRank(record.points());
@@ -4991,7 +4994,7 @@ public final class Arena {
         String title = track.name();
         String artist = track.artist();
         String topPlain = "──────────── NÅ SPILLES ────────────";
-        String bottomPlain = "───────────────────────────────────";
+        String bottomPlain = "─".repeat(topPlain.length());
         Component top = Component.literal("──────────── ").withStyle(ChatFormatting.GREEN)
                 .append(Component.literal("NÅ SPILLES").withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD))
                 .append(Component.literal(" ────────────").withStyle(ChatFormatting.GREEN));
