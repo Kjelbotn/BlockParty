@@ -4092,6 +4092,9 @@ public final class Arena {
         final int valueColumnWidth = minecraftTextWidth("Games Played:") + 4;
         int paddingPixels = Math.max(4, valueColumnWidth - minecraftTextWidth(label));
         int paddingSpaces = (int) Math.ceil(paddingPixels / 4.0D);
+        // The client-side sidebar font renders the short "Points:" row slightly
+        // narrower than the server's bitmap-width estimate; compensate by two spaces.
+        if ("Points:".equals(label)) paddingSpaces += 2;
         return Component.literal(label).withStyle(ChatFormatting.AQUA)
                 .append(Component.literal(" ".repeat(paddingSpaces)))
                 .append(Component.literal(Integer.toString(value)).withStyle(ChatFormatting.RED));
@@ -5048,7 +5051,7 @@ public final class Arena {
         // Explicitly disable strikethrough on the heading so no line crosses its letters.
         final int topStrokesPerSide = 15;
         final int dividerWidthPixels = topStrokesPerSide * 8 + 8 + minecraftTextWidth("NÅ SPILLES");
-        final int bottomStrokes = 42;
+        final int bottomStrokes = 47;
         Component heading = Component.literal(" ".repeat(topStrokesPerSide))
                 .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH)
                 .append(Component.literal(" ").withStyle(ChatFormatting.GREEN))
@@ -5223,24 +5226,22 @@ public final class Arena {
             int placement = lastPodiumPlayers.indexOf(uuid) + 1;
             String placeText = placement > 0 ? placement + ". plass" : "Fullført";
             String divider = "________________________________________";
-            sendCenteredSystemMessage(participant, blockPartyBrand(), "BlockParty");
-            sendCenteredSystemMessage(participant, Component.literal(isWinner ? "SEIER!" : "MATCH FERDIG")
-                    .withStyle(isWinner ? ChatFormatting.GREEN : ChatFormatting.YELLOW), isWinner ? "SEIER!" : "MATCH FERDIG");
-            sendCenteredSystemMessage(participant, Component.literal(participant.getGameProfile().getName())
-                    .withStyle(ChatFormatting.WHITE), participant.getGameProfile().getName());
-            sendCenteredSystemMessage(participant, Component.literal(divider).withStyle(ChatFormatting.DARK_GRAY), divider);
-            String roundsLine = "Runder overlevd: " + points.getOrDefault(uuid, 0);
-            sendCenteredSystemMessage(participant, Component.literal("Runder overlevd: ").withStyle(ChatFormatting.GRAY)
-                    .append(Component.literal(Integer.toString(points.getOrDefault(uuid, 0))).withStyle(ChatFormatting.WHITE)), roundsLine);
-            String powerUpsLine = "Power-Ups samlet: " + powerupsCollected.getOrDefault(uuid, 0);
-            sendCenteredSystemMessage(participant, Component.literal("Power-Ups samlet: ").withStyle(ChatFormatting.GRAY)
-                    .append(Component.literal(Integer.toString(powerupsCollected.getOrDefault(uuid, 0))).withStyle(ChatFormatting.GREEN)), powerUpsLine);
-            String placementLine = "Plassering: " + placeText;
-            sendCenteredSystemMessage(participant, Component.literal("Plassering: ").withStyle(ChatFormatting.GRAY)
-                    .append(Component.literal(placeText).withStyle(placement == 1 ? ChatFormatting.GOLD : ChatFormatting.YELLOW)), placementLine);
-            String timeLine = "Tid: " + formatSeconds((int) lastMatchDurationTicks) + " sekunder";
-            sendCenteredSystemMessage(participant, Component.literal(timeLine).withStyle(ChatFormatting.GRAY), timeLine);
-            sendCenteredSystemMessage(participant, Component.literal(divider).withStyle(ChatFormatting.DARK_GRAY), divider);
+            // Keep the complete result card anchored at the normal left edge of chat.
+            participant.sendSystemMessage(blockPartyBrand());
+            participant.sendSystemMessage(Component.literal(isWinner ? "SEIER!" : "MATCH FERDIG")
+                    .withStyle(isWinner ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
+            participant.sendSystemMessage(Component.literal(participant.getGameProfile().getName())
+                    .withStyle(ChatFormatting.WHITE));
+            participant.sendSystemMessage(Component.literal(divider).withStyle(ChatFormatting.DARK_GRAY));
+            participant.sendSystemMessage(Component.literal("Runder overlevd: ").withStyle(ChatFormatting.GRAY)
+                    .append(Component.literal(Integer.toString(points.getOrDefault(uuid, 0))).withStyle(ChatFormatting.WHITE)));
+            participant.sendSystemMessage(Component.literal("Power-Ups samlet: ").withStyle(ChatFormatting.GRAY)
+                    .append(Component.literal(Integer.toString(powerupsCollected.getOrDefault(uuid, 0))).withStyle(ChatFormatting.GREEN)));
+            participant.sendSystemMessage(Component.literal("Plassering: ").withStyle(ChatFormatting.GRAY)
+                    .append(Component.literal(placeText).withStyle(placement == 1 ? ChatFormatting.GOLD : ChatFormatting.YELLOW)));
+            participant.sendSystemMessage(Component.literal("Tid: " + formatSeconds((int) lastMatchDurationTicks) + " sekunder")
+                    .withStyle(ChatFormatting.GRAY));
+            participant.sendSystemMessage(Component.literal(divider).withStyle(ChatFormatting.DARK_GRAY));
         }
         phase = Phase.FINISHING;
         timerTicks = 120;
