@@ -1,3 +1,8 @@
+# BlockParty 1.6.18
+
+- Reduced lobby stats sidebar width and tightened label-to-value spacing while keeping all red values right-aligned.
+- Anchored the Now Playing announcement at the left edge of chat, centered song and artist within the divider width, and replaced broken dash glyphs with green strikethrough spaces for a continuous 20-stroke bottom line.
+
 # BlockParty 1.6.17
 
 - Improved GitHub Actions build performance: audio verification runs only when audio assets or playlist definitions change.
