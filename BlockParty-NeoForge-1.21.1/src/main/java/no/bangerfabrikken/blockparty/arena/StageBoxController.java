@@ -127,6 +127,24 @@ final class StageBoxController {
                 invoke(light, "setSyncWithSpeaker",
                         new Class<?>[]{boolean.class, BlockPos.class, boolean.class}, false, pos, true);
 
+                int lightingCue = showActive && !preMatchSequence
+                        ? MusicShowDirector.lightingCueState(trackId, gameTick) : 0;
+                if (lightingCue == 2) {
+                    invoke(light, "setBrightnessPercent", new Class<?>[]{int.class, BlockPos.class}, 0, pos);
+                    invoke(light, "applyPowerCommand", new Class<?>[]{boolean.class, BlockPos.class}, false, pos);
+                    LAST_BRIGHTNESS.put(key, 0);
+                    continue;
+                }
+                if (lightingCue == 1) {
+                    invoke(light, "applyPowerCommand", new Class<?>[]{boolean.class, BlockPos.class}, true, pos);
+                    invoke(light, "setBrightnessPercent", new Class<?>[]{int.class, BlockPos.class}, 100, pos);
+                    invoke(light, "setColorRgb", new Class<?>[]{int.class, BlockPos.class}, 0xFFFFFF, pos);
+                    invoke(light, "setEffectMode", new Class<?>[]{int.class, BlockPos.class}, 0, pos);
+                    LAST_BRIGHTNESS.put(key, 100);
+                    LAST_COLOR.put(key, 0xFFFFFF);
+                    continue;
+                }
+
                 if (!fixtureShowActive) {
                     int old = LAST_BRIGHTNESS.getOrDefault(key, 0);
                     int next = Math.max(0, old - 55); // fast blackout, normally within one controller update
