@@ -4000,14 +4000,14 @@ public final class Arena {
             objective = scoreboard.getObjective(objectiveId);
             if (objective == null) {
                 objective = scoreboard.addObjective(objectiveId, ObjectiveCriteria.DUMMY,
-                        Component.literal("BlockParty Stats").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD),
+                        Component.literal("BP Stats").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD),
                         ObjectiveCriteria.RenderType.INTEGER, false, null);
                 objectiveCreated = true;
             }
             lobbyStatsObjectives.put(player.getUUID(), objective);
         }
         // Also refresh the display name when an objective already exists from an older session.
-        objective.setDisplayName(Component.literal("BlockParty Stats")
+        objective.setDisplayName(Component.literal("BP Stats")
                 .withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
         ACTIVE_LOBBY_STATS_VIEWERS.add(player.getUUID());
         PlayerStatsManager.PlayerRecord record = PlayerStatsManager.getRecord(player.getUUID());
@@ -4051,22 +4051,24 @@ public final class Arena {
 
     private static Component rightAlignedLobbyStat(String label, int value) {
         String number = Integer.toString(value);
-        int targetRightEdge = 132;
-        int contentWidth = minecraftTextWidth(label) + minecraftTextWidth(number);
-        int padding = Math.max(1, (targetRightEdge - contentWidth + 2) / 4);
+        // All values end at the same logical pixel column in the sidebar.
+        final int rightEdge = 190;
+        int paddingPixels = Math.max(4, rightEdge - minecraftTextWidth(label) - minecraftTextWidth(number));
+        int spaces = Math.max(1, Math.round(paddingPixels / 4.0F));
         return Component.literal(label).withStyle(ChatFormatting.AQUA)
-                .append(Component.literal(" ".repeat(padding)))
+                .append(Component.literal(" ".repeat(spaces)))
                 .append(Component.literal(number).withStyle(ChatFormatting.RED));
     }
 
     /**
-     * Approximate the vanilla ASCII font's glyph advances, including inter-glyph spacing.
+     * Vanilla default-font advances for the ASCII characters used by the lobby
+     * labels and values. Spaces have a four-pixel advance.
      */
     private static int minecraftTextWidth(String text) {
         int width = 0;
         for (int i = 0; i < text.length(); i++) {
             char ch = text.charAt(i);
-            int glyph = switch (ch) {
+            width += switch (ch) {
                 case ' ' -> 4;
                 case '!', '.', ',', ':', ';', '\'', '|' -> 2;
                 case 'i', 'l', 'I', '`' -> 2;
@@ -4074,7 +4076,6 @@ public final class Arena {
                 case 'm', 'w', 'M', 'W', '@', '#', '%' -> 6;
                 default -> 5;
             };
-            width += glyph + (ch == ' ' ? 0 : 1);
         }
         return width;
     }
@@ -5004,13 +5005,14 @@ public final class Arena {
         String title = track.name();
         String artist = track.artist();
 
-        // Keep the announcement compact and prevent divider wrapping.
-        final int dividerGlyphs = 18;
-        String divider = "⸻".repeat(dividerGlyphs);
-        String headingPlain = "⸻⸻⸻ NÅ SPILLES ⸻⸻⸻";
-        Component heading = Component.literal("⸻⸻⸻ ").withStyle(ChatFormatting.GREEN)
+        // Box-drawing heavy horizontal glyphs join edge-to-edge (unlike the
+        // three-em-dash glyph used previously, which visibly left gaps).
+        final String stroke = "\u2501";
+        final String divider = stroke.repeat(15);
+        final String headingPlain = stroke.repeat(3) + " NÅ SPILLES " + stroke.repeat(3);
+        Component heading = Component.literal(stroke.repeat(3) + " ").withStyle(ChatFormatting.GREEN)
                 .append(Component.literal("NÅ SPILLES").withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD))
-                .append(Component.literal(" ⸻⸻⸻").withStyle(ChatFormatting.GREEN));
+                .append(Component.literal(" " + stroke.repeat(3)).withStyle(ChatFormatting.GREEN));
         Component bottom = Component.literal(divider).withStyle(ChatFormatting.GREEN);
         Component songTitle = MusicTrackManager.displayNameComponent(title)
                 .copy().withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD);
@@ -5029,10 +5031,12 @@ public final class Arena {
     }
 
     private static Component centerMatchResultLine(Component line, String plainText) {
-        final int chatLineWidth = 180;
+        // Minecraft chat's usable width is approximately 320 logical pixels;
+        // a space advances four pixels in the default font.
+        final int chatLineWidth = 320;
         int pixelWidth = minecraftTextWidth(plainText);
-        int paddingSpaces = Math.max(0, (chatLineWidth - Math.min(pixelWidth, chatLineWidth)) / 8);
-        return Component.literal(" ".repeat(paddingSpaces)).append(line);
+        int leftPaddingSpaces = Math.max(0, (chatLineWidth - pixelWidth) / 8);
+        return Component.literal(" ".repeat(leftPaddingSpaces)).append(line);
     }
 
     private void declareWinner() {
