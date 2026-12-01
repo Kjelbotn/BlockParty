@@ -1017,7 +1017,6 @@ public final class Arena {
             if (participant != null) PacketDistributor.sendToPlayer(participant, new BlockPartyHudPayload(true));
         }
         if (!daseduftOpening) {
-            broadcast(Component.literal("Spillet begynner om 5 sekunder.").withStyle(ChatFormatting.GREEN));
             for (UUID uuid : alive) {
                 ServerPlayer p = server.getPlayerList().getPlayer(uuid);
                 if (p == null) continue;
@@ -1840,14 +1839,14 @@ public final class Arena {
                 case SLOWNESS, COTTON_PICKER, BLACKOUT, FAKE_COLOR, PUMPKIN_VISION, PANIC_MODE, FULL_SOM_FAEN, FREEZE -> true;
                 default -> false;
             };
-            // Positive pickups get a personal confirmation. Penalties already have
-            // their own effect message (when applicable) and a global announcement.
-            if (!penalty) {
-                sendSystemMessage(player, Component.literal("POWER-UP: " + label + "!")
-                        .withStyle(ChatFormatting.GREEN));
-            }
-            broadcast(Component.literal(penalty ? player.getName().getString() + " fikk " + label + " som straff!" : player.getName().getString() + " plukket opp " + label + "!")
-                    .withStyle(penalty ? ChatFormatting.RED : ChatFormatting.GREEN));
+            // Announce every pickup with the player's permanent rank colour.
+            PlayerStatsManager.Rank playerRank = PlayerStatsManager.getRank(
+                    PlayerStatsManager.getRecord(uuid).points());
+            Component pickupAnnouncement = Component.literal(player.getName().getString())
+                    .withStyle(PlayerStatsManager.getRankColor(playerRank), ChatFormatting.BOLD)
+                    .append(Component.literal(" plukket opp en ").withStyle(ChatFormatting.GRAY))
+                    .append(Component.literal(label + "!").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+            broadcast(pickupAnnouncement);
         }
         if (activated) {
             level.sendParticles(player, ParticleTypes.HAPPY_VILLAGER, false,
@@ -3404,12 +3403,6 @@ public final class Arena {
                 if (dancer != null) dancer.displayClientMessage(notice, true);
             }
         }
-        int currentRoundTicks = getRoundDurationTicks(round);
-        int previousRoundTicks = round > 1 ? getRoundDurationTicks(round - 1) : currentRoundTicks;
-        if (currentRoundTicks < previousRoundTicks) broadcast(
-                Component.literal("Speed Increased! ").withStyle(ChatFormatting.YELLOW)
-                        .append(Component.literal(formatSeconds(currentRoundTicks) + " second rounds.")
-                                .withStyle(ChatFormatting.DARK_AQUA)));
         lastTargetContactTick.clear();
         lastTargetContactPos.clear();
         // Round 1 must use the exact concrete layout captured when the arena was
@@ -4000,23 +3993,23 @@ public final class Arena {
             objective = scoreboard.getObjective(objectiveId);
             if (objective == null) {
                 objective = scoreboard.addObjective(objectiveId, ObjectiveCriteria.DUMMY,
-                        Component.literal("BP Stats").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD),
+                        Component.literal("Dine BP Stats").withStyle(ChatFormatting.YELLOW),
                         ObjectiveCriteria.RenderType.INTEGER, false, null);
                 objectiveCreated = true;
             }
             lobbyStatsObjectives.put(player.getUUID(), objective);
         }
         // Also refresh the display name when an objective already exists from an older session.
-        objective.setDisplayName(Component.literal("BP Stats")
-                .withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
+        objective.setDisplayName(Component.literal("Dine BP Stats")
+                .withStyle(ChatFormatting.YELLOW));
         ACTIVE_LOBBY_STATS_VIEWERS.add(player.getUUID());
         PlayerStatsManager.PlayerRecord record = PlayerStatsManager.getRecord(player.getUUID());
         PlayerStatsManager.Rank rank = PlayerStatsManager.getRank(record.points());
         Component[] rows = {
-                rightAlignedLobbyStat("Points:", record.points()),
-                rightAlignedLobbyStat("Games Played:", record.gamesPlayed()),
-                rightAlignedLobbyStat("Placings:", record.podiums()),
-                rightAlignedLobbyStat("Victories:", record.wins())
+                alignedLobbyStat("Poeng:", record.points()),
+                alignedLobbyStat("Runder spilt:", record.gamesPlayed()),
+                alignedLobbyStat("Topp 3:", record.podiums()),
+                alignedLobbyStat("Vunnet:", record.wins())
         };
         boolean objectiveAlreadyKnown = lobbyStatsObjectivesKnownByClient.contains(player.getUUID());
         if (!objectiveAlreadyKnown && !objectiveCreated) {
@@ -4049,22 +4042,15 @@ public final class Arena {
         player.connection.send(new ClientboundSetDisplayObjectivePacket(DisplaySlot.SIDEBAR, objective));
     }
 
-    private static Component rightAlignedLobbyStat(String label, int value) {
-        // Five spaces after the longest label; shorter labels and shorter values
-        // receive only the extra padding needed to share the same number right edge.
-        final String[] labels = {"Points:", "Games Played:", "Placings:", "Victories:"};
-        final String[] sampleValues = {"2581", "121", "121", "71"};
+    private static Component alignedLobbyStat(String label, int value) {
+        // Keep the value column compact: exactly one space follows the longest label.
+        final String[] labels = {"Poeng:", "Runder spilt:", "Topp 3:", "Vunnet:"};
         int maxLabelWidth = 0;
-        int maxValueWidth = 0;
         for (String item : labels) maxLabelWidth = Math.max(maxLabelWidth, minecraftTextWidth(item));
-        for (String item : sampleValues) maxValueWidth = Math.max(maxValueWidth, minecraftTextWidth(item));
-        String number = Integer.toString(value);
-        int labelPadding = Math.max(0, maxLabelWidth - minecraftTextWidth(label));
-        int numberPadding = Math.max(0, maxValueWidth - minecraftTextWidth(number));
-        int extraSpaces = Math.round((labelPadding + numberPadding) / 4.0F);
+        int paddingSpaces = 1 + Math.round(Math.max(0, maxLabelWidth - minecraftTextWidth(label)) / 4.0F);
         return Component.literal(label).withStyle(ChatFormatting.AQUA)
-                .append(Component.literal(" ".repeat(5 + extraSpaces)))
-                .append(Component.literal(number).withStyle(ChatFormatting.RED));
+                .append(Component.literal(" ".repeat(paddingSpaces)))
+                .append(Component.literal(Integer.toString(value)).withStyle(ChatFormatting.RED));
     }
 
     /**
@@ -4980,6 +4966,9 @@ public final class Arena {
             points.merge(uuid, 1, Integer::sum);
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(uuid);
             if (player != null) {
+                Component pointNotice = Component.literal("＋").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD)
+                        .append(Component.literal("1 poeng").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+                player.sendSystemMessage(pointNotice);
                 PlayerStatsManager.recordRoundSurvived(level.getServer(), player, round);
                 AchievementManager.record(player, "rounds", 1);
                 DailyChallengeManager.recordRound(level.getServer(), player);
@@ -5016,7 +5005,7 @@ public final class Arena {
         // Strikethrough spaces create uninterrupted green rules. Keep a normal
         // space between each rule and the heading so the line never touches text.
         final int topStrokesPerSide = 15;
-        final int bottomStrokes = 25;
+        final int bottomStrokes = 35;
         Component heading = Component.literal(" ".repeat(topStrokesPerSide))
                 .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH)
                 .append(Component.literal(" NÅ SPILLES ").withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD))
@@ -5028,13 +5017,14 @@ public final class Arena {
                 .copy().withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD);
         Component artistLine = Component.literal(artist).withStyle(ChatFormatting.GRAY);
 
+        int headingWidth = topStrokesPerSide * 8 + 8 + minecraftTextWidth("NÅ SPILLES");
         for (UUID uuid : players) {
             ServerPlayer viewer = level.getServer().getPlayerList().getPlayer(uuid);
             if (viewer == null) continue;
             viewer.sendSystemMessage(heading);
             viewer.sendSystemMessage(Component.empty());
-            viewer.sendSystemMessage(centerWithinDivider(songTitle, title, bottomStrokes * 4));
-            viewer.sendSystemMessage(centerWithinDivider(artistLine, artist, bottomStrokes * 4));
+            viewer.sendSystemMessage(centerWithinDivider(songTitle, title, headingWidth));
+            viewer.sendSystemMessage(centerWithinDivider(artistLine, artist, headingWidth));
             viewer.sendSystemMessage(Component.empty());
             viewer.sendSystemMessage(bottom);
         }
