@@ -1,3 +1,7 @@
+# BlockParty 1.6.12
+
+- Adjusted the song-vote threshold: in a two-player lobby both players must vote; with three or more players, all but one must vote before the countdown starts.
+
 # BlockParty 1.6.11
 
 - Song-voting lore now lists the Minecraft names of everyone who voted for each song, for both Main/New and Xmas playlists; shows “Ingen” when there are no votes.
