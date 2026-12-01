@@ -160,6 +160,13 @@
       "artist": "Pegboard Nerds",
       "bpm": 82.49,
       "beatOffsetMs": 390
+    },
+    {
+      "id": "jahn_teigen_optimist",
+      "name": "Optimist",
+      "artist": "Jahn Teigen",
+      "bpm": 117.45,
+      "beatOffsetMs": 510
     }
   ]
 }
