@@ -1,3 +1,7 @@
+# BlockParty 1.6.9
+
+- StageBox Stage Laser Lights at Y 234 now point upward toward the sky, with only subtle movement around the upward aim. Lasers at Y 252 continue tracking downward toward the dancefloor. The distinction applies during both the pre-match cue and live show.
+
 # BlockParty 1.6.8
 
 - Extended both Optimist white lighting flashes from 0.20 to 0.50 seconds by starting them 0.30 seconds earlier. Preserved the blackout timing and chorus/song transitions.
