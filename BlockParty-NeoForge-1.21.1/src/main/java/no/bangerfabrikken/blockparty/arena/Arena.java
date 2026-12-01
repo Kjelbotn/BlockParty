@@ -5037,6 +5037,17 @@ public final class Arena {
         return Component.literal(" ".repeat(leftSpaces)).append(line);
     }
 
+    /**
+     * Centers legacy match-result announcements in the available chat width.
+     * The Now Playing block uses its own compact left-anchored layout.
+     */
+    private static Component centerMatchResultLine(Component line, String plainText) {
+        final int chatLineWidth = 320;
+        int pixelWidth = minecraftTextWidth(plainText);
+        int leftPaddingSpaces = Math.max(0, (chatLineWidth - pixelWidth) / 8);
+        return Component.literal(" ".repeat(leftPaddingSpaces)).append(line);
+    }
+
     private void declareWinner() {
         if (phase == Phase.FINISHING) return;
         if (debugMode) {
