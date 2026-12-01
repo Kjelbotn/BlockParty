@@ -80,7 +80,7 @@ final class AchievementMenu extends ChestMenu {
                     List.of(Component.literal("Dine prestasjoner i BlockParty")
                             .withStyle(ChatFormatting.GRAY))));
 
-            contents.setItem(14, named(Items.RED_CONCRETE, "Ikke påbegynt", ChatFormatting.RED,
+            contents.setItem(15, named(Items.RED_CONCRETE, "Ikke påbegynt", ChatFormatting.RED,
                     List.of(Component.literal(AchievementManager.count(viewer,
                             AchievementManager.Category.LOCKED) + " achievements")
                             .withStyle(ChatFormatting.GRAY))));
@@ -88,14 +88,14 @@ final class AchievementMenu extends ChestMenu {
                     List.of(Component.literal(AchievementManager.count(viewer,
                             AchievementManager.Category.IN_PROGRESS) + " achievements")
                             .withStyle(ChatFormatting.GRAY))));
-            contents.setItem(12, named(Items.LIME_CONCRETE, "Fullført", ChatFormatting.GREEN,
+            contents.setItem(11, named(Items.LIME_CONCRETE, "Fullført", ChatFormatting.GREEN,
                     List.of(Component.literal(AchievementManager.count(viewer,
                             AchievementManager.Category.COMPLETED) + " achievements")
                             .withStyle(ChatFormatting.GRAY))));
 
-            categorySlots.put(14, AchievementManager.Category.LOCKED);
+            categorySlots.put(15, AchievementManager.Category.LOCKED);
             categorySlots.put(13, AchievementManager.Category.IN_PROGRESS);
-            categorySlots.put(12, AchievementManager.Category.COMPLETED);
+            categorySlots.put(11, AchievementManager.Category.COMPLETED);
             return;
         }
 
