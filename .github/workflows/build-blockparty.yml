@@ -54,7 +54,6 @@ jobs:
               - 'BlockParty-NeoForge-1.21.1/src/main/resources/assets/blockparty/xmas_music_playlist.json'
               - 'BlockParty-NeoForge-1.21.1/src/main/resources/assets/blockparty/music_durations.properties'
               - 'BlockParty-NeoForge-1.21.1/src/main/resources/assets/blockparty_music/sounds.json'
-              - '.github/workflows/build-blockparty.yml'
 
       - name: Restore verified audio cache
         if: steps.changes.outputs.audio == 'true' || github.event_name == 'workflow_dispatch'
