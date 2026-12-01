@@ -951,7 +951,8 @@ public final class Arena {
         phase = Phase.COUNTDOWN;
         timerTicks = START_COUNTDOWN_TICKS;
         hideLobbyLeaderboard();
-        broadcast(Component.literal("BlockParty starter om 10 sekunder!").withStyle(ChatFormatting.GREEN));
+        broadcastActionBar(Component.literal("SPILLET STARTER OM  10  SEKUNDER")
+                .withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
         playSound(ModSounds.ROUND_START, SoundSource.PLAYERS, 0.7F, 1.0F);
     }
 
@@ -2761,9 +2762,8 @@ public final class Arena {
 
         // Announce each successful song choice exactly once. Re-clicks and blocked
         // fourth attempts never reach this broadcast.
-        broadcast(Component.literal(player.getGameProfile().getName() + " stemte på sangen ")
+        broadcast(Component.literal(player.getGameProfile().getName() + " stemte på ")
                 .append(MusicTrackManager.displayNameComponent(track.name()))
-                .append(Component.literal(" — " + track.artist() + "."))
                 .withStyle(ChatFormatting.YELLOW));
 
         if (selectionsUsed == 3) {
@@ -3130,7 +3130,7 @@ public final class Arena {
                 if (timerTicks > 0 && timerTicks % 20 == 0) {
                     int secondsLeft = timerTicks / 20;
                     broadcastActionBar(Component.literal("SPILLET STARTER OM  " + secondsLeft + "  SEKUNDER")
-                            .withStyle(ChatFormatting.YELLOW));
+                            .withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
                     if (secondsLeft <= 3) {
                         for (UUID uuid : players) {
                             ServerPlayer countdownPlayer = server.getPlayerList().getPlayer(uuid);
@@ -3183,10 +3183,7 @@ public final class Arena {
                 if (timerTicks <= 0) {
                     Track nowPlaying = selectedMusicTrackId == null ? null : MusicTrackManager.get(id, selectedMusicTrackId);
                     if (nowPlaying != null) {
-                        broadcast(Component.literal("Sangtittel:").withStyle(ChatFormatting.AQUA));
-                        broadcast(MusicTrackManager.displayNameComponent(nowPlaying.name()).withStyle(ChatFormatting.YELLOW));
-                        broadcast(Component.literal("Artist:").withStyle(ChatFormatting.AQUA));
-                        broadcast(Component.literal(nowPlaying.artist()).withStyle(ChatFormatting.YELLOW));
+                        broadcastNowPlaying(nowPlaying);
                     }
                     beginRound(server);
                 }
@@ -4003,7 +4000,7 @@ public final class Arena {
             objective = scoreboard.getObjective(objectiveId);
             if (objective == null) {
                 objective = scoreboard.addObjective(objectiveId, ObjectiveCriteria.DUMMY,
-                        Component.literal("Statistics").withStyle(ChatFormatting.AQUA),
+                        Component.literal("BlockParty Stats").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD),
                         ObjectiveCriteria.RenderType.INTEGER, false, null);
                 objectiveCreated = true;
             }
@@ -4013,14 +4010,10 @@ public final class Arena {
         PlayerStatsManager.PlayerRecord record = PlayerStatsManager.getRecord(player.getUUID());
         PlayerStatsManager.Rank rank = PlayerStatsManager.getRank(record.points());
         Component[] rows = {
-                Component.literal("Points: ").withStyle(ChatFormatting.GOLD)
-                        .append(Component.literal(Integer.toString(record.points())).withStyle(ChatFormatting.RED)),
-                Component.literal("Games Played: ").withStyle(ChatFormatting.GOLD)
-                        .append(Component.literal(Integer.toString(record.gamesPlayed())).withStyle(ChatFormatting.RED)),
-                Component.literal("Placings: ").withStyle(ChatFormatting.GOLD)
-                        .append(Component.literal(Integer.toString(record.podiums())).withStyle(ChatFormatting.RED)),
-                Component.literal("Victories: ").withStyle(ChatFormatting.GOLD)
-                        .append(Component.literal(Integer.toString(record.wins())).withStyle(ChatFormatting.RED))
+                rightAlignedLobbyStat("Points:", record.points()),
+                rightAlignedLobbyStat("Games Played:", record.gamesPlayed()),
+                rightAlignedLobbyStat("Placings:", record.podiums()),
+                rightAlignedLobbyStat("Victories:", record.wins())
         };
         boolean objectiveAlreadyKnown = lobbyStatsObjectivesKnownByClient.contains(player.getUUID());
         if (!objectiveAlreadyKnown && !objectiveCreated) {
@@ -4051,6 +4044,26 @@ public final class Arena {
                     rows.length - i, Optional.of(rows[i]), Optional.of(BlankFormat.INSTANCE)));
         }
         player.connection.send(new ClientboundSetDisplayObjectivePacket(DisplaySlot.SIDEBAR, objective));
+    }
+
+    private static Component rightAlignedLobbyStat(String label, int value) {
+        String number = Integer.toString(value);
+        int labelWidth = approximateChatPixelWidth(label);
+        int valueWidth = approximateChatPixelWidth(number);
+        int padding = Math.max(1, (132 - labelWidth - valueWidth) / 4);
+        return Component.literal(label).withStyle(ChatFormatting.AQUA)
+                .append(Component.literal(" ".repeat(padding)))
+                .append(Component.literal(number).withStyle(ChatFormatting.RED));
+    }
+
+    private static int approximateChatPixelWidth(String text) {
+        int width = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            width += " ilI.,:;'!|".indexOf(ch) >= 0 ? 3
+                    : "mwMW@#%&".indexOf(ch) >= 0 ? 7 : 6;
+        }
+        return width;
     }
 
     private void hideLobbyStatsSidebar(MinecraftServer server) {
@@ -4118,37 +4131,37 @@ public final class Arena {
                 .append(Component.literal(" / ").withStyle(ChatFormatting.GRAY))
                 .append(Component.literal(Integer.toString(getMatchRoundLimit())).withStyle(ChatFormatting.GRAY));
         Component speedLine = Component.literal("Round Speed: ").withStyle(ChatFormatting.GRAY)
-                .append(Component.literal(roundSpeed).withStyle(ChatFormatting.YELLOW));
+                .append(Component.literal(roundSpeed).withStyle(ChatFormatting.GRAY));
         Component findLine = Component.literal("Find: ").withStyle(ChatFormatting.YELLOW)
                 .append(targetColor == null ? Component.literal("—") : getTargetDisplayComponent());
         Component pointsLine = Component.literal("Points: ").withStyle(ChatFormatting.GRAY)
-                .append(Component.literal(Integer.toString(matchPoints)).withStyle(ChatFormatting.GREEN));
+                .append(Component.literal(Integer.toString(matchPoints)).withStyle(ChatFormatting.GRAY));
         Component powerupsLine = Component.literal("Power-Ups: ").withStyle(ChatFormatting.GRAY)
-                .append(Component.literal(Integer.toString(personalPowerups)).withStyle(ChatFormatting.GREEN));
+                .append(Component.literal(Integer.toString(personalPowerups)).withStyle(ChatFormatting.GRAY));
 
         Component[] lines = gameMode == GameMode.MEMORY
                 ? new Component[] {
                     Component.literal(" "),
-                    Component.literal("Dancers Left").withStyle(ChatFormatting.YELLOW),
-                    Component.literal(alive.size() + " Dancers").withStyle(ChatFormatting.GREEN),
+                    Component.literal("Dancers Left").withStyle(ChatFormatting.RED, ChatFormatting.BOLD),
+                    Component.literal(alive.size() + " Dancers").withStyle(ChatFormatting.GRAY),
                     Component.literal(" "),
-                    Component.literal("Game Info").withStyle(ChatFormatting.YELLOW),
+                    Component.literal("Game Info").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
                     findLine,
                     Component.literal(" "),
-                    Component.literal("Your Stats").withStyle(ChatFormatting.GREEN),
+                    Component.literal("Your Stats").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD),
                     pointsLine,
                     powerupsLine
                 }
                 : new Component[] {
                     Component.literal(" "),
-                    Component.literal("Dancers Left").withStyle(ChatFormatting.YELLOW),
-                    Component.literal(alive.size() + " Dancers").withStyle(ChatFormatting.GREEN),
+                    Component.literal("Dancers Left").withStyle(ChatFormatting.RED, ChatFormatting.BOLD),
+                    Component.literal(alive.size() + " Dancers").withStyle(ChatFormatting.GRAY),
                     Component.literal(" "),
-                    Component.literal("Game Info").withStyle(ChatFormatting.YELLOW),
+                    Component.literal("Game Info").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
                     roundLine,
                     speedLine,
                     Component.literal(" "),
-                    Component.literal("Your Stats").withStyle(ChatFormatting.GREEN),
+                    Component.literal("Your Stats").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD),
                     pointsLine,
                     powerupsLine
                 };
@@ -4973,13 +4986,33 @@ public final class Arena {
         updateScoreboard(level.getServer());
     }
 
-    private static Component centerMatchResultLine(Component line, String plainText) {
-        int pixelWidth = 0;
-        for (int i = 0; i < plainText.length(); i++) {
-            char ch = plainText.charAt(i);
-            pixelWidth += " ilI.,:;'!|".indexOf(ch) >= 0 ? 3
-                    : "mwMW@#%&".indexOf(ch) >= 0 ? 7 : 6;
+    private void broadcastNowPlaying(Track track) {
+        if (level == null || track == null) return;
+        String title = track.name();
+        String artist = track.artist();
+        String topPlain = "──────────── NÅ SPILLES ────────────";
+        String bottomPlain = "───────────────────────────────────";
+        Component top = Component.literal("──────────── ").withStyle(ChatFormatting.GREEN)
+                .append(Component.literal("NÅ SPILLES").withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD))
+                .append(Component.literal(" ────────────").withStyle(ChatFormatting.GREEN));
+        Component bottom = Component.literal(bottomPlain).withStyle(ChatFormatting.GREEN);
+        Component songTitle = MusicTrackManager.displayNameComponent(title)
+                .copy().withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD);
+        Component artistLine = Component.literal(artist).withStyle(ChatFormatting.GRAY);
+        for (UUID uuid : players) {
+            ServerPlayer viewer = level.getServer().getPlayerList().getPlayer(uuid);
+            if (viewer == null) continue;
+            viewer.sendSystemMessage(centerMatchResultLine(top, topPlain));
+            viewer.sendSystemMessage(Component.empty());
+            viewer.sendSystemMessage(centerMatchResultLine(songTitle, title));
+            viewer.sendSystemMessage(centerMatchResultLine(artistLine, artist));
+            viewer.sendSystemMessage(Component.empty());
+            viewer.sendSystemMessage(centerMatchResultLine(bottom, bottomPlain));
         }
+    }
+
+    private static Component centerMatchResultLine(Component line, String plainText) {
+        int pixelWidth = approximateChatPixelWidth(plainText);
         int paddingSpaces = Math.max(0, (320 - pixelWidth) / 8);
         return Component.literal(" ".repeat(paddingSpaces)).append(line);
     }
