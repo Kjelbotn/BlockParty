@@ -4006,10 +4006,10 @@ public final class Arena {
         PlayerStatsManager.PlayerRecord record = PlayerStatsManager.getRecord(player.getUUID());
         PlayerStatsManager.Rank rank = PlayerStatsManager.getRank(record.points());
         Component[] rows = {
-                alignedLobbyStat("Poeng:", record.points()),
-                alignedLobbyStat("Runder spilt:", record.gamesPlayed()),
-                alignedLobbyStat("Topp 3:", record.podiums()),
-                alignedLobbyStat("Vunnet:", record.wins())
+                alignedLobbyStat("Points:", record.points()),
+                alignedLobbyStat("Games Played:", record.gamesPlayed()),
+                alignedLobbyStat("Placings:", record.podiums()),
+                alignedLobbyStat("Victories:", record.wins())
         };
         boolean objectiveAlreadyKnown = lobbyStatsObjectivesKnownByClient.contains(player.getUUID());
         if (!objectiveAlreadyKnown && !objectiveCreated) {
@@ -4044,7 +4044,7 @@ public final class Arena {
 
     private static Component alignedLobbyStat(String label, int value) {
         // Keep the value column compact: exactly one space follows the longest label.
-        final String[] labels = {"Poeng:", "Runder spilt:", "Topp 3:", "Vunnet:"};
+        final String[] labels = {"Points:", "Games Played:", "Placings:", "Victories:"};
         int maxLabelWidth = 0;
         for (String item : labels) maxLabelWidth = Math.max(maxLabelWidth, minecraftTextWidth(item));
         int paddingSpaces = 1 + Math.round(Math.max(0, maxLabelWidth - minecraftTextWidth(label)) / 4.0F);
