@@ -5002,29 +5002,25 @@ public final class Arena {
         String title = track.name();
         String artist = track.artist();
 
-        // Strikethrough spaces create uninterrupted green rules. Keep a normal
-        // space between each rule and the heading so the line never touches text.
-        final int topStrokesPerSide = 15;
-        final int bottomStrokes = 35;
-        Component heading = Component.literal(" ".repeat(topStrokesPerSide))
-                .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH)
-                .append(Component.literal(" NÅ SPILLES ").withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD))
-                .append(Component.literal(" ".repeat(topStrokesPerSide))
-                        .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH));
+        // Keep the heading clean: no divider strokes before, after, or through it.
+        // The bottom rule spans the same width as the previous full upper divider.
+        final int dividerWidthPixels = 15 * 8 + 8 + minecraftTextWidth("NÅ SPILLES");
+        final int bottomStrokes = (int) Math.ceil(dividerWidthPixels / 4.0D);
+        Component heading = Component.literal("NÅ SPILLES")
+                .withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD);
         Component bottom = Component.literal(" ".repeat(bottomStrokes))
                 .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH);
         Component songTitle = MusicTrackManager.displayNameComponent(title)
                 .copy().withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD);
         Component artistLine = Component.literal(artist).withStyle(ChatFormatting.GRAY);
 
-        int headingWidth = topStrokesPerSide * 8 + 8 + minecraftTextWidth("NÅ SPILLES");
         for (UUID uuid : players) {
             ServerPlayer viewer = level.getServer().getPlayerList().getPlayer(uuid);
             if (viewer == null) continue;
             viewer.sendSystemMessage(heading);
             viewer.sendSystemMessage(Component.empty());
-            viewer.sendSystemMessage(centerWithinDivider(songTitle, title, headingWidth));
-            viewer.sendSystemMessage(centerWithinDivider(artistLine, artist, headingWidth));
+            viewer.sendSystemMessage(centerWithinDivider(songTitle, title, dividerWidthPixels));
+            viewer.sendSystemMessage(centerWithinDivider(artistLine, artist, dividerWidthPixels));
             viewer.sendSystemMessage(Component.empty());
             viewer.sendSystemMessage(bottom);
         }
