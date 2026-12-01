@@ -4070,6 +4070,7 @@ public final class Arena {
             char ch = text.charAt(i);
             width += switch (ch) {
                 case ' ' -> 4;
+                case '\u2501' -> 8;
                 case '!', '.', ',', ':', ';', '\'', '|' -> 2;
                 case 'i', 'l', 'I', '`' -> 2;
                 case 'f', 't', '(', ')', '[', ']' -> 4;
@@ -5009,10 +5010,10 @@ public final class Arena {
         // three-em-dash glyph used previously, which visibly left gaps).
         final String stroke = "\u2501";
         final String divider = stroke.repeat(15);
-        final String headingPlain = stroke.repeat(3) + " NÅ SPILLES " + stroke.repeat(3);
-        Component heading = Component.literal(stroke.repeat(3) + " ").withStyle(ChatFormatting.GREEN)
+        final String headingPlain = stroke.repeat(4) + " NÅ SPILLES " + stroke.repeat(4);
+        Component heading = Component.literal(stroke.repeat(4) + " ").withStyle(ChatFormatting.GREEN)
                 .append(Component.literal("NÅ SPILLES").withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD))
-                .append(Component.literal(" " + stroke.repeat(3)).withStyle(ChatFormatting.GREEN));
+                .append(Component.literal(" " + stroke.repeat(4)).withStyle(ChatFormatting.GREEN));
         Component bottom = Component.literal(divider).withStyle(ChatFormatting.GREEN);
         Component songTitle = MusicTrackManager.displayNameComponent(title)
                 .copy().withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD);
