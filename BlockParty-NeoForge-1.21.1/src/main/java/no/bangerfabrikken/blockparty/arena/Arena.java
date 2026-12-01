@@ -4050,13 +4050,20 @@ public final class Arena {
     }
 
     private static Component rightAlignedLobbyStat(String label, int value) {
+        // Five spaces after the longest label; shorter labels and shorter values
+        // receive only the extra padding needed to share the same number right edge.
+        final String[] labels = {"Points:", "Games Played:", "Placings:", "Victories:"};
+        final String[] sampleValues = {"2581", "121", "121", "71"};
+        int maxLabelWidth = 0;
+        int maxValueWidth = 0;
+        for (String item : labels) maxLabelWidth = Math.max(maxLabelWidth, minecraftTextWidth(item));
+        for (String item : sampleValues) maxValueWidth = Math.max(maxValueWidth, minecraftTextWidth(item));
         String number = Integer.toString(value);
-        // Keep the sidebar compact while aligning every value to one right edge.
-        final int rightEdge = 108;
-        int gapPixels = Math.max(4, rightEdge - minecraftTextWidth(label) - minecraftTextWidth(number));
-        int spaces = Math.max(1, Math.round(gapPixels / 4.0F));
+        int labelPadding = Math.max(0, maxLabelWidth - minecraftTextWidth(label));
+        int numberPadding = Math.max(0, maxValueWidth - minecraftTextWidth(number));
+        int extraSpaces = Math.round((labelPadding + numberPadding) / 4.0F);
         return Component.literal(label).withStyle(ChatFormatting.AQUA)
-                .append(Component.literal(" ".repeat(spaces)))
+                .append(Component.literal(" ".repeat(5 + extraSpaces)))
                 .append(Component.literal(number).withStyle(ChatFormatting.RED));
     }
 
@@ -5006,14 +5013,16 @@ public final class Arena {
         String title = track.name();
         String artist = track.artist();
 
-        // The announcement is anchored at the left edge of chat. Its text is
-        // centered within the width of the 20-stroke divider, not offset across
-        // the entire chat window.
-        final int dividerWidthPixels = 20 * 4;
-        Component heading = Component.literal("   ").withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH)
-                .append(Component.literal("NÅ SPILLES").withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD))
-                .append(Component.literal("   ").withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH));
-        Component bottom = Component.literal(" ".repeat(20))
+        // Strikethrough spaces create uninterrupted green rules. Keep a normal
+        // space between each rule and the heading so the line never touches text.
+        final int topStrokesPerSide = 15;
+        final int bottomStrokes = 25;
+        Component heading = Component.literal(" ".repeat(topStrokesPerSide))
+                .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH)
+                .append(Component.literal(" NÅ SPILLES ").withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD))
+                .append(Component.literal(" ".repeat(topStrokesPerSide))
+                        .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH));
+        Component bottom = Component.literal(" ".repeat(bottomStrokes))
                 .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH);
         Component songTitle = MusicTrackManager.displayNameComponent(title)
                 .copy().withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD);
@@ -5024,8 +5033,8 @@ public final class Arena {
             if (viewer == null) continue;
             viewer.sendSystemMessage(heading);
             viewer.sendSystemMessage(Component.empty());
-            viewer.sendSystemMessage(centerWithinDivider(songTitle, title, dividerWidthPixels));
-            viewer.sendSystemMessage(centerWithinDivider(artistLine, artist, dividerWidthPixels));
+            viewer.sendSystemMessage(centerWithinDivider(songTitle, title, bottomStrokes * 4));
+            viewer.sendSystemMessage(centerWithinDivider(artistLine, artist, bottomStrokes * 4));
             viewer.sendSystemMessage(Component.empty());
             viewer.sendSystemMessage(bottom);
         }
