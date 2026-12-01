@@ -1,3 +1,11 @@
+# BlockParty 1.6.14
+
+- Updated the lobby sidebar to “BlockParty Stats” in bold yellow; stat labels are aqua and values are red, with consistent right-aligned spacing.
+- Restyled the match sidebar to match the supplied reference: Dancers Left red/bold, Game Info aqua/bold, Your Stats green/bold; supporting rows use gray/white text. Kept the existing multicolour BlockParty heading unchanged.
+- Replaced the chat-based “BlockParty starter om 10 sekunder!” announcement with a bold yellow action-bar countdown above the hotbar.
+- Redesigned the Now Playing chat announcement with centered green dividers, a bold white “NÅ SPILLES” heading, a bold aqua song title, and a regular gray artist line.
+- Shortened song-vote announcements to “[player] stemte på [song]”, omitting the artist name.
+
 # BlockParty 1.6.13
 
 - Spaced out the three achievement category buttons on the root menu: completed (lime) at position 3, in progress (orange) at position 5, and not started (red) at position 7.
