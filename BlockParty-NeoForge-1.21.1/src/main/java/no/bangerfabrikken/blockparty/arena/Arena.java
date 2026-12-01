@@ -99,6 +99,21 @@ public final class Arena {
 
     private static final ResourceLocation XMAS_AMBIENT_SOUND = ResourceLocation.fromNamespaceAndPath("blockparty_music", "ambient_christmas");
 
+    private static final List<String> ELIMINATION_MESSAGES = List.of(
+            "ELIMINERT!",
+            "DÆVVA!",
+            "GJEKK PÅ EIN SMELL!",
+            "GREIDE IKKE MER!",
+            "BURDE GÅTT TIL SPECSAVERS!",
+            "GG!",
+            "RIP!",
+            "NOOB!",
+            "BEDRE LYKKE NESTE GANG!",
+            "TAKK FOR DEG!",
+            "HMS KOMMER Å TAR DEG!",
+            "BANGERFABRIKKEN DOES NOT APPROVE!"
+    );
+
     public static final int MAX_ROUNDS = 25;
     public static final int MIN_PLAYERS = 2;
     public static final int MAX_PLAYERS = 10;
@@ -4979,8 +4994,15 @@ public final class Arena {
             bolt.setPos(player.getX(), pos1.getY() + 0.15, player.getZ());
             level.addFreshEntity(bolt);
         }
-        broadcast(Component.literal(player.getName().getString() + " tapte konkurransen!")
-                .withStyle(ChatFormatting.RED));
+        PlayerStatsManager.PlayerRecord playerRecord = PlayerStatsManager.getRecord(uuid);
+        ChatFormatting rankColor = PlayerStatsManager.getRankColor(
+                PlayerStatsManager.getRank(playerRecord.points()));
+        String eliminationMessage = ELIMINATION_MESSAGES.get(random.nextInt(ELIMINATION_MESSAGES.size()));
+        Component formattedElimination = blockPartyPrefix()
+                .append(Component.literal(player.getName().getString()).withStyle(rankColor))
+                .append(Component.literal(" 🢂 ").withStyle(ChatFormatting.DARK_GRAY))
+                .append(Component.literal(eliminationMessage).withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+        broadcast(formattedElimination);
         PlayerStatsManager.breakStreak(level.getServer(), uuid);
         // Eliminated players must have an entirely empty inventory until the match
         // ends. In particular, never restore their pre-match selected item here: it
