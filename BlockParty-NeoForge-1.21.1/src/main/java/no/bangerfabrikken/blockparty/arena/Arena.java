@@ -5001,8 +5001,8 @@ public final class Arena {
         ChatFormatting rankColor = PlayerStatsManager.getRankColor(
                 PlayerStatsManager.getRank(playerRecord.points()));
         String eliminationMessage = ELIMINATION_MESSAGES.get(random.nextInt(ELIMINATION_MESSAGES.size()));
-        Component formattedElimination = blockPartyPrefix()
-                .append(Component.literal(player.getName().getString()).withStyle(rankColor))
+        // broadcast() adds the standard BlockParty prefix automatically.
+        Component formattedElimination = Component.literal(player.getName().getString()).withStyle(rankColor)
                 .append(Component.literal(" 🢂 ").withStyle(ChatFormatting.DARK_GRAY))
                 .append(Component.literal(eliminationMessage).withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
         broadcast(formattedElimination);
