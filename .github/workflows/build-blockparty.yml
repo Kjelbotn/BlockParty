@@ -41,6 +41,28 @@ jobs:
         with:
           gradle-version: '8.10.2'
 
+      - name: Detect audio-related changes
+        id: changes
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            audio:
+              - 'BlockParty-NeoForge-1.21.1/src/main/resources/assets/blockparty/sounds/music/**'
+              - 'BlockParty-NeoForge-1.21.1/src/main/resources/assets/blockparty/music_playlist.json'
+              - 'BlockParty-NeoForge-1.21.1/src/main/resources/assets/blockparty/xmas_music_playlist.json'
+              - 'BlockParty-NeoForge-1.21.1/src/main/resources/assets/blockparty/music_durations.properties'
+              - 'BlockParty-NeoForge-1.21.1/src/main/resources/assets/blockparty_music/sounds.json'
+              - '.github/workflows/build-blockparty.yml'
+
+      - name: Restore verified audio cache
+        if: steps.changes.outputs.audio == 'true' || github.event_name == 'workflow_dispatch'
+        uses: actions/cache@v4
+        with:
+          path: BlockParty-NeoForge-1.21.1/.audio-cache
+          key: ${{ runner.os }}-blockparty-audio-v1-${{ hashFiles('BlockParty-NeoForge-1.21.1/src/main/resources/assets/blockparty/sounds/music/*.ogg', 'BlockParty-NeoForge-1.21.1/src/main/resources/assets/blockparty/music_playlist.json', 'BlockParty-NeoForge-1.21.1/src/main/resources/assets/blockparty/xmas_music_playlist.json', 'BlockParty-NeoForge-1.21.1/src/main/resources/assets/blockparty_music/sounds.json') }}
+          restore-keys: |
+            ${{ runner.os }}-blockparty-audio-v1-
+
       - name: Verify required project files
         shell: bash
         run: |
@@ -52,6 +74,7 @@ jobs:
           test -s BlockParty-NeoForge-1.21.1/src/main/resources/assets/blockparty/schematics/xmas.schem.b64
 
       - name: Normalize and validate playlist music
+        if: steps.changes.outputs.audio == 'true' || github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           set -euo pipefail
@@ -60,7 +83,8 @@ jobs:
             sudo apt-get install -y ffmpeg
           fi
 
-          assets_dir="BlockParty-NeoForge-1.21.1/src/main/resources/assets"
+          project_dir="BlockParty-NeoForge-1.21.1"
+          assets_dir="$project_dir/src/main/resources/assets"
           asset_dir="$assets_dir/blockparty"
           music_dir="$asset_dir/sounds/music"
           music_events="$assets_dir/blockparty_music/sounds.json"
@@ -68,9 +92,11 @@ jobs:
           xmas_playlist_file="$asset_dir/xmas_music_playlist.json"
           duration_file="$asset_dir/music_durations.properties"
           track_ids_file="$RUNNER_TEMP/blockparty-track-ids.txt"
+          audio_cache="$project_dir/.audio-cache"
+          mkdir -p "$audio_cache"
 
-          # Read the playlist manifest as the single source of truth. This removes the
-          # per-song hard-coded lists that previously had to be updated in this workflow.
+          # Validate playlist structure and registrations every time audio-related
+          # inputs change. Expensive audio processing is cached per source-file hash.
           python3 - "$playlist_file" "$xmas_playlist_file" "$music_events" "$music_dir" > "$track_ids_file" <<'PY'
           import json, math, pathlib, re, sys
           main_path, xmas_path, sound_events_path, music_dir = map(pathlib.Path, sys.argv[1:])
@@ -96,8 +122,6 @@ jobs:
                   for field in ("name", "artist"):
                       if not isinstance(entry.get(field), str) or not entry[field].strip():
                           raise SystemExit(f"Track {track_id} needs a non-empty {field}")
-                  # StageBox lighting is only installed in the main arena. Require
-                  # measured tempo and beat-grid phase only for that active light show.
                   if playlist_path == main_path:
                       bpm = entry.get("bpm")
                       if isinstance(bpm, bool) or not isinstance(bpm, (int, float)) or not math.isfinite(bpm) or bpm < 60 or bpm > 220:
@@ -117,8 +141,6 @@ jobs:
                       raise SystemExit(f"{event_name} must map to blockparty:music/{track_id}")
                   print(track_id)
 
-          # All eight custom slots are pre-wired and ready to use. Only slots listed
-          # in music_playlist.json become selectable songs.
           for slot in range(1, 9):
               track_id = f"custom_{slot}"
               event = sound_events.get(f"music_{track_id}")
@@ -136,43 +158,61 @@ jobs:
           printf "# Measured from the final, normalized OGG files by FFprobe.\n" > "$duration_file"
           for track_id in "${tracks[@]}"; do
             input="$music_dir/$track_id.ogg"
-            output="$music_dir/$track_id.normalized.ogg"
-            decode_log="$RUNNER_TEMP/$track_id-decode.log"
+            source_hash="$(sha256sum "$input" | cut -d ' ' -f 1)"
+            cached_audio="$audio_cache/$track_id-$source_hash.ogg"
+            cached_meta="$audio_cache/$track_id-$source_hash.txt"
 
-            # Put every enabled track into the same stereo Vorbis profile and loudness range.
-            ffmpeg -hide_banner -loglevel error -y -i "$input" \
-              -map 0:a:0 -vn -map_metadata -1 \
-              -af "loudnorm=I=-14:TP=-1.0:LRA=11" -ac 2 -ar 44100 \
-              -c:a libvorbis -q:a 0 "$output"
-            test -s "$output"
-            mv "$output" "$input"
+            if [[ -s "$cached_audio" && -s "$cached_meta" ]]; then
+              IFS='|' read -r codec_info duration_seconds mean_volume < "$cached_meta"
+              cp "$cached_audio" "$input"
+              echo "Cache hit: $track_id.ogg ($source_hash)"
+            else
+              output="$music_dir/$track_id.normalized.ogg"
+              decode_log="$RUNNER_TEMP/$track_id-decode.log"
 
-            codec_info="$(ffprobe -v error -select_streams a:0 \
-              -show_entries stream=codec_name,sample_rate,channels -of csv=p=0 "$input")"
+              ffmpeg -hide_banner -loglevel error -y -i "$input" \
+                -map 0:a:0 -vn -map_metadata -1 \
+                -af "loudnorm=I=-14:TP=-1.0:LRA=11" -ac 2 -ar 44100 \
+                -c:a libvorbis -q:a 0 "$output"
+              test -s "$output"
+              mv "$output" "$input"
+
+              codec_info="$(ffprobe -v error -select_streams a:0 \
+                -show_entries stream=codec_name,sample_rate,channels -of csv=p=0 "$input")"
+              if [[ "$codec_info" != "vorbis,44100,2" ]]; then
+                echo "Unexpected normalized audio format for $track_id.ogg: $codec_info" >&2
+                exit 1
+              fi
+
+              ffmpeg -hide_banner -nostats -v info -i "$input" -af volumedetect -f null - 2> "$decode_log"
+              mean_volume="$(sed -n 's/.*mean_volume: //p' "$decode_log" | tail -n 1 | awk '{print $1}')"
+              if [[ -z "$mean_volume" || "$mean_volume" == "-inf" ]]; then
+                echo "No decodable audio signal found in $track_id.ogg" >&2
+                cat "$decode_log" >&2
+                exit 1
+              fi
+
+              duration="$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$input")"
+              awk -v d="$duration" 'BEGIN { exit !(d > 0 && d < 3600) }'
+              duration_seconds="$(awk -v d="$duration" 'BEGIN { printf "%.3f", d }')"
+
+              # Cache only after normalization, full decode, loudness and duration checks pass.
+              cp "$input" "$cached_audio"
+              printf "%s|%s|%s\n" "$codec_info" "$duration_seconds" "$mean_volume" > "$cached_meta"
+              echo "Verified and cached $track_id.ogg: $codec_info, ${duration_seconds}s, mean volume ${mean_volume}dB"
+            fi
+
             if [[ "$codec_info" != "vorbis,44100,2" ]]; then
-              echo "Unexpected normalized audio format for $track_id.ogg: $codec_info" >&2
+              echo "Invalid cached audio metadata for $track_id.ogg: $codec_info" >&2
               exit 1
             fi
-
-            # Decode the complete OGG and reject empty or silent tracks.
-            ffmpeg -hide_banner -nostats -v info -i "$input" -af volumedetect -f null - 2> "$decode_log"
-            mean_volume="$(sed -n 's/.*mean_volume: //p' "$decode_log" | tail -n 1 | awk '{print $1}')"
-            if [[ -z "$mean_volume" || "$mean_volume" == "-inf" ]]; then
-              echo "No decodable audio signal found in $track_id.ogg" >&2
-              cat "$decode_log" >&2
-              exit 1
-            fi
-
-            duration="$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$input")"
-            awk -v d="$duration" 'BEGIN { exit !(d > 0 && d < 3600) }'
-            duration_seconds="$(awk -v d="$duration" 'BEGIN { printf "%.3f", d }')"
+            awk -v d="$duration_seconds" 'BEGIN { exit !(d > 0 && d < 3600) }'
             printf "%s=%s\n" "$track_id" "$duration_seconds" >> "$duration_file"
-            echo "Validated $track_id.ogg: $codec_info, ${duration_seconds}s, mean volume ${mean_volume}dB"
           done
 
       - name: Build BlockParty
         working-directory: BlockParty-NeoForge-1.21.1
-        run: gradle build --no-daemon
+        run: gradle build --no-daemon --build-cache
 
       - name: Verify playlist assets in the finished JAR
         shell: bash
