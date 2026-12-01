@@ -719,6 +719,188 @@
         19,
         4
       ]
+    },
+    "jahn_teigen_optimist": {
+      "energy": [
+        24,
+        32,
+        28,
+        35,
+        30,
+        38,
+        34,
+        42,
+        48,
+        56,
+        68,
+        82,
+        88,
+        84,
+        86,
+        88,
+        90,
+        82
+      ],
+      "sections": [
+        {
+          "start": 0,
+          "end": 0.46,
+          "type": "INTRO",
+          "energyStart": 20,
+          "energyEnd": 22
+        },
+        {
+          "start": 0.46,
+          "end": 12.69,
+          "type": "VERSE_1",
+          "energyStart": 34,
+          "energyEnd": 40
+        },
+        {
+          "start": 12.69,
+          "end": 21.2,
+          "type": "INTERLUDE",
+          "energyStart": 38,
+          "energyEnd": 42
+        },
+        {
+          "start": 21.2,
+          "end": 33.14,
+          "type": "VERSE_2",
+          "energyStart": 36,
+          "energyEnd": 42
+        },
+        {
+          "start": 33.14,
+          "end": 37.44,
+          "type": "INTERLUDE",
+          "energyStart": 40,
+          "energyEnd": 44
+        },
+        {
+          "start": 37.44,
+          "end": 49.55,
+          "type": "VERSE_3",
+          "energyStart": 38,
+          "energyEnd": 44
+        },
+        {
+          "start": 49.55,
+          "end": 53.39,
+          "type": "INTERLUDE",
+          "energyStart": 45,
+          "energyEnd": 52
+        },
+        {
+          "start": 53.39,
+          "end": 71.94,
+          "type": "CHORUS_1",
+          "energyStart": 84,
+          "energyEnd": 94
+        },
+        {
+          "start": 71.94,
+          "end": 80.1,
+          "type": "INTERLUDE",
+          "energyStart": 55,
+          "energyEnd": 62
+        },
+        {
+          "start": 80.1,
+          "end": 92.33,
+          "type": "VERSE_4",
+          "energyStart": 38,
+          "energyEnd": 44
+        },
+        {
+          "start": 92.33,
+          "end": 96.63,
+          "type": "INTERLUDE",
+          "energyStart": 42,
+          "energyEnd": 48
+        },
+        {
+          "start": 96.63,
+          "end": 108.28,
+          "type": "VERSE_5",
+          "energyStart": 40,
+          "energyEnd": 46
+        },
+        {
+          "start": 108.28,
+          "end": 113.88,
+          "type": "PRE_CHORUS_1",
+          "energyStart": 54,
+          "energyEnd": 72
+        },
+        {
+          "start": 113.88,
+          "end": 114.08,
+          "type": "WHITE_FLASH",
+          "energyStart": 100,
+          "energyEnd": 100
+        },
+        {
+          "start": 114.08,
+          "end": 114.4,
+          "type": "BLACKOUT",
+          "energyStart": 0,
+          "energyEnd": 0
+        },
+        {
+          "start": 114.4,
+          "end": 130.7,
+          "type": "CHORUS_2",
+          "energyStart": 88,
+          "energyEnd": 96
+        },
+        {
+          "start": 130.7,
+          "end": 146.97,
+          "type": "CHORUS_3",
+          "energyStart": 90,
+          "energyEnd": 98
+        },
+        {
+          "start": 146.97,
+          "end": 167.6,
+          "type": "CHORUS_4",
+          "energyStart": 92,
+          "energyEnd": 100
+        },
+        {
+          "start": 167.6,
+          "end": 170.79,
+          "type": "OUTRO",
+          "energyStart": 48,
+          "energyEnd": 25
+        },
+        {
+          "start": 170.79,
+          "end": 170.99,
+          "type": "WHITE_FLASH",
+          "energyStart": 100,
+          "energyEnd": 100
+        },
+        {
+          "start": 170.99,
+          "end": 174.382,
+          "type": "BLACKOUT",
+          "energyStart": 0,
+          "energyEnd": 0
+        }
+      ],
+      "lightingCues": [
+        {
+          "flash": 113.88,
+          "blackout": 114.08,
+          "end": 114.4
+        },
+        {
+          "flash": 170.79,
+          "blackout": 170.99
+        }
+      ]
     }
   }
 }
