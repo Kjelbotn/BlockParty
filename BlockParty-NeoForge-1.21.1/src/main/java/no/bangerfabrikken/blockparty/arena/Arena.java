@@ -4089,12 +4089,16 @@ public final class Arena {
     private static Component alignedLobbyStat(String label, int value) {
         // Pad by the actual vanilla bitmap-font advances, not character count.
         // This places every red value at precisely the same pixel column.
-        final int valueColumnWidth = minecraftTextWidth("Games Played:") + 4;
-        int paddingPixels = Math.max(4, valueColumnWidth - minecraftTextWidth(label));
-        int paddingSpaces = (int) Math.ceil(paddingPixels / 4.0D);
-        // The client-side sidebar font renders the short "Points:" row slightly
-        // narrower than the server's bitmap-width estimate; compensate by two spaces.
-        if ("Points:".equals(label)) paddingSpaces += 2;
+        // Use one shared pixel column for every value. Round the target up to a
+        // multiple of the vanilla space advance, then pad each label to that exact
+        // width. This avoids per-label rounding drift and special-case offsets.
+        final int targetWidth = ((minecraftTextWidth("Games Played:") + 3) / 4) * 4;
+        int paddingSpaces = 0;
+        int paddedWidth = minecraftTextWidth(label);
+        while (paddedWidth < targetWidth) {
+            paddingSpaces++;
+            paddedWidth += 4; // Vanilla space advance.
+        }
         return Component.literal(label).withStyle(ChatFormatting.AQUA)
                 .append(Component.literal(" ".repeat(paddingSpaces)))
                 .append(Component.literal(Integer.toString(value)).withStyle(ChatFormatting.RED));
@@ -5051,7 +5055,7 @@ public final class Arena {
         // Explicitly disable strikethrough on the heading so no line crosses its letters.
         final int topStrokesPerSide = 15;
         final int dividerWidthPixels = topStrokesPerSide * 8 + 8 + minecraftTextWidth("NÅ SPILLES");
-        final int bottomStrokes = 47;
+        final int bottomStrokes = 48;
         Component heading = Component.literal(" ".repeat(topStrokesPerSide))
                 .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH)
                 .append(Component.literal(" ").withStyle(ChatFormatting.GREEN))
@@ -5226,9 +5230,9 @@ public final class Arena {
             int placement = lastPodiumPlayers.indexOf(uuid) + 1;
             String placeText = placement > 0 ? placement + ". plass" : "Fullført";
             // Match-finished card: compact green heading and a centered result block.
-            final int headingStrokesPerSide = 15;
+            final int headingStrokesPerSide = 13;
             final int headingWidth = headingStrokesPerSide * 8 + 8 + minecraftTextWidth("MATCH FERDIG");
-            final int bottomStrokes = (int) Math.ceil(headingWidth / 8.0D);
+            final int bottomStrokes = 66;
             Component resultHeading = Component.literal(" ".repeat(headingStrokesPerSide))
                     .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH)
                     .append(Component.literal(" ").withStyle(ChatFormatting.GREEN))
