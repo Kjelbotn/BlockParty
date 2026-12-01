@@ -1,3 +1,9 @@
+# BlockParty 1.6.25
+
+- Redesigned the match-finished chat card to match the Now Playing visual style.
+- Centered match statistics and winner line beneath a green MATCH FERDIG heading.
+- Removed the separate player-name line and matched the bottom green divider to the heading width.
+
 # BlockParty 1.6.24
 
 - Adjusted lobby BP Stats spacing to move the Points value into alignment with the other red values.
