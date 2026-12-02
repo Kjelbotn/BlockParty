@@ -18,6 +18,7 @@ import no.bangerfabrikken.blockparty.arena.ArenaManager;
 import no.bangerfabrikken.blockparty.arena.PlayerStatsManager;
 import no.bangerfabrikken.blockparty.arena.MusicTrackManager;
 import no.bangerfabrikken.blockparty.arena.SchematicArenaGenerator;
+import no.bangerfabrikken.blockparty.podium.Podium2Manager;
 
 public final class BlockPartyCommands {
     private BlockPartyCommands() {
@@ -63,10 +64,14 @@ public final class BlockPartyCommands {
                         .requires(source -> source.hasPermission(2))
                         .then(Commands.argument("id", StringArgumentType.word())
                                 .executes(context -> setLobby(context.getSource(), StringArgumentType.getString(context, "id")))))
-                .then(Commands.literal("set-podium")
+                .then(Commands.literal("podium")
                         .requires(source -> source.hasPermission(2))
-                        .then(Commands.argument("id", StringArgumentType.word())
-                                .executes(context -> setPodium(context.getSource(), StringArgumentType.getString(context, "id")))))
+                        .then(Commands.literal("set")
+                                .then(Commands.argument("slot", IntegerArgumentType.integer(1, 3))
+                                        .executes(context -> setPodium2(context.getSource(), IntegerArgumentType.getInteger(context, "slot")))))
+                        .then(Commands.literal("paste")
+                                .then(Commands.argument("slot", IntegerArgumentType.integer(1, 3))
+                                        .executes(context -> pastePodium2(context.getSource(), IntegerArgumentType.getInteger(context, "slot")))))
                 .then(Commands.literal("region1")
                         .requires(source -> source.hasPermission(2))
                         .then(Commands.argument("id", StringArgumentType.word())
@@ -374,6 +379,29 @@ public final class BlockPartyCommands {
         ArenaManager.get().save(source.getServer());
         source.sendSuccess(() -> Component.literal("Lobbyspawn for '" + id + "' er oppdatert.").withStyle(ChatFormatting.GREEN), true);
         return 1;
+    }
+
+    private static int setPodium2(CommandSourceStack source, int slot) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        try {
+            Podium2Manager.setSlot(source.getServer(), player, slot);
+            source.sendSuccess(() -> Component.literal("Podium2 plass " + slot + " er lagret.").withStyle(ChatFormatting.GREEN), true);
+            return 1;
+        } catch (IllegalArgumentException ex) {
+            source.sendFailure(Component.literal(ex.getMessage()));
+            return 0;
+        }
+    }
+
+    private static int pastePodium2(CommandSourceStack source, int slot) {
+        try {
+            Podium2Manager.paste(source.getServer(), slot);
+            source.sendSuccess(() -> Component.literal("Podium2 plass " + slot + " er oppdatert.").withStyle(ChatFormatting.GREEN), true);
+            return 1;
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            source.sendFailure(Component.literal(ex.getMessage()));
+            return 0;
+        }
     }
 
     private static int setPodium(CommandSourceStack source, String id) throws CommandSyntaxException {
@@ -832,7 +860,7 @@ public final class BlockPartyCommands {
         source.sendSuccess(() -> Component.literal("/bp region1 <id> og /bp region2 <id> – avgrens hele arenaen og lobbyen"), false);
         source.sendSuccess(() -> Component.literal("/bp ring1 <id> og /bp ring2 <id> – marker området rundt den hvite fargeringen"), false);
         source.sendSuccess(() -> Component.literal("/bp setlobby <id> – sett lobbyens spawnpunkt der du står"), false);
-        source.sendSuccess(() -> Component.literal("/bp set-podium <id> – plasser vinnerpodiet der du står"), false);
+        source.sendSuccess(() -> Component.literal("/bp podium set <1|2|3> – lagre Podium2-plass der du står | /bp podium paste <1|2|3> – oppdater resultatet"), false);
         source.sendSuccess(() -> Component.literal("/bp set-spectator <id> [north|south|east|west] – sett hvor eliminerte spillere havner"), false);
         source.sendSuccess(() -> Component.literal("/bp paste-leaderboard <id> [north|south|east|west] – plasser topplisten og kommandopanelet"), false);
         source.sendSuccess(() -> Component.literal("/bp paste-lobby-screen <id> [north|south|east|west] – plasser musikkavstemningen"), false);

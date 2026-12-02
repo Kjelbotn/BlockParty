@@ -897,6 +897,7 @@ public final class Arena {
         // Keep mode votes through the lobby countdown so the combined GUI remains usable.
 
         applyVisualUpgrade();
+        Podium2Manager.clearResults(level.getServer());
         clearWinnerPodiumAtDjBooth();
         lastPodium.clear();
         lastPodiumPlayers.clear();
@@ -5304,6 +5305,7 @@ public final class Arena {
                     .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH));
             participant.sendSystemMessage(Component.empty());
         }
+        Podium2Manager.publishResults(level.getServer(), lastPodiumPlayers);
         phase = Phase.FINISHING;
         timerTicks = 120;
     }

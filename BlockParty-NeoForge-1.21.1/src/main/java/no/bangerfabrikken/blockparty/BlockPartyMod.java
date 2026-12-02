@@ -35,6 +35,7 @@ import no.bangerfabrikken.blockparty.arena.AchievementManager;
 import no.bangerfabrikken.blockparty.arena.DailyChallengeManager;
 import no.bangerfabrikken.blockparty.arena.PlayerStatsManager;
 import no.bangerfabrikken.blockparty.arena.MusicTrackManager;
+import no.bangerfabrikken.blockparty.podium.Podium2Manager;
 import no.bangerfabrikken.blockparty.command.BlockPartyCommands;
 import no.bangerfabrikken.blockparty.sound.ModSounds;
 import org.slf4j.Logger;
@@ -201,10 +202,12 @@ public final class BlockPartyMod {
         DailyChallengeManager.load(event.getServer());
         ArenaManager.get().load(event.getServer());
         MusicTrackManager.load(event.getServer());
+        Podium2Manager.load(event.getServer());
         ArenaManager.get().refreshLobbyDisplays();
     }
 
     private void onServerStopping(ServerStoppingEvent event) {
+        Podium2Manager.save(event.getServer());
         ArenaManager.get().save(event.getServer());
         ArenaManager.get().shutdown(event.getServer());
         PlayerStatsManager.save(event.getServer());
