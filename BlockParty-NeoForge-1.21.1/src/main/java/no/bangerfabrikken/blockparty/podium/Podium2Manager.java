@@ -6,6 +6,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import com.mojang.authlib.GameProfile;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.storage.LevelResource;
@@ -201,7 +202,11 @@ public final class Podium2Manager {
         }
         PodiumNpcEntity npc = PodiumNpcEntities.PODIUM_NPC.get().create(level);
         if (npc != null) {
-            npc.setPlayerProfile(uuid, record.name());
+            ServerPlayer representedPlayer = level.getServer().getPlayerList().getPlayer(uuid);
+            GameProfile profile = representedPlayer != null
+                    ? representedPlayer.getGameProfile()
+                    : new GameProfile(uuid, record.name());
+            npc.setPlayerProfile(profile);
             npc.moveTo(x, slot.floor.getY() + 1.0D, z, 90.0F, 0.0F);
             npc.setYBodyRot(90.0F);
             npc.setYHeadRot(90.0F);
