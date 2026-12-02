@@ -1790,7 +1790,13 @@ public final class Arena {
             for (Map.Entry<BlockPos, BlockState> entry : floorSnapshot.entrySet()) {
                 if (BlockPartyColors.getColor(entry.getValue()) != targetColor) continue;
                 BlockPos tile = entry.getKey();
-                if (!level.isEmptyBlock(tile.above()) || !level.isEmptyBlock(tile.above(2))) continue;
+                // Arena lighting uses invisible LIGHT blocks one block above the floor.
+                // They have no collision and are safe to stand inside, so only reject
+                // blocks that actually have a collision shape in the player's space.
+                BlockPos feetPos = tile.above();
+                BlockPos headPos = tile.above(2);
+                if (!level.getBlockState(feetPos).getCollisionShape(level, feetPos).isEmpty()
+                        || !level.getBlockState(headPos).getCollisionShape(level, headPos).isEmpty()) continue;
                 boolean occupied = false;
                 for (UUID otherId : alive) {
                     if (otherId.equals(uuid)) continue;
@@ -1885,7 +1891,7 @@ public final class Arena {
             PlayerStatsManager.Rank playerRank = PlayerStatsManager.getRank(
                     PlayerStatsManager.getRecord(uuid).points());
             Component pickupAnnouncement = Component.literal(player.getName().getString())
-                    .withStyle(PlayerStatsManager.getRankColor(playerRank), ChatFormatting.BOLD)
+                    .withStyle(PlayerStatsManager.getRankColor(playerRank))
                     .append(Component.literal(" plukket opp en ").withStyle(ChatFormatting.GRAY))
                     .append(Component.literal(label + "!").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
             broadcast(pickupAnnouncement);
@@ -4091,8 +4097,8 @@ public final class Arena {
         ACTIVE_LOBBY_STATS_VIEWERS.add(player.getUUID());
         PlayerStatsManager.PlayerRecord record = PlayerStatsManager.getRecord(player.getUUID());
         PlayerStatsManager.Rank rank = PlayerStatsManager.getRank(record.points());
-        // Keep exactly three ordinary spaces after "Games Played:" and align
-        // every red value to that row's right edge.
+        // The sidebar's right wall is defined by the Games Played row.
+        // Three non-breaking spaces guarantee a visible gap before its value.
         int targetValueRightEdge = minecraftTextWidth("Games Played:") + 12
                 + minecraftTextWidth(Integer.toString(record.gamesPlayed()));
         Component[] rows = {
@@ -4137,8 +4143,8 @@ public final class Arena {
                 - minecraftTextWidth(label) - minecraftTextWidth(Integer.toString(value)));
         int gapSpaces = gapWidth / 4;
         int remainingPixels = gapWidth % 4;
-        return Component.literal(label).withStyle(ChatFormatting.AQUA)
-                .append(Component.literal(" ".repeat(gapSpaces) + "\u200A".repeat(remainingPixels)))
+        String padding = "\u00A0".repeat(gapSpaces) + "\u200A".repeat(remainingPixels);
+        return Component.literal(label + padding).withStyle(ChatFormatting.AQUA)
                 .append(Component.literal(Integer.toString(value)).withStyle(ChatFormatting.RED));
     }
 
