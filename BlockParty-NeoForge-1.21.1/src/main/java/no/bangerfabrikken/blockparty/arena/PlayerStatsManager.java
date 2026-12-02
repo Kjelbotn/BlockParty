@@ -233,7 +233,7 @@ public final class PlayerStatsManager {
 
     public static void sendLeaderboard(ServerPlayer player) {
         List<PlayerRecord> top = topPlayers(5);
-        final int headingStrokesPerSide = 12;
+        final int headingStrokesPerSide = 16;
         Component heading = Component.literal(" ".repeat(headingStrokesPerSide))
                 .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH)
                 .append(Component.literal(" ").withStyle(ChatFormatting.GREEN))
@@ -261,8 +261,8 @@ public final class PlayerStatsManager {
             }
         }
         player.sendSystemMessage(Component.empty());
-        // Match the visual width of the 13-stroke-per-side heading.
-        player.sendSystemMessage(Component.literal(" ".repeat(48))
+        // Bottom divider extended by four strokes.
+        player.sendSystemMessage(Component.literal(" ".repeat(52))
                 .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH));
     }
 
@@ -329,12 +329,14 @@ public final class PlayerStatsManager {
             player.sendSystemMessage(Component.literal("Du har nådd den høyeste ranken!")
                     .withStyle(ChatFormatting.GREEN));
         } else if (currentIndex + shown + 1 < RANK_NAMES.length) {
-            player.sendSystemMessage(Component.literal("Fortsett å samle poeng for å oppdage flere ranker!")
+            player.sendSystemMessage(Component.literal("Fortsett å samle poeng for")
+                    .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+            player.sendSystemMessage(Component.literal("å oppdage flere ranker!")
                     .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
         }
 
         player.sendSystemMessage(Component.empty());
-        player.sendSystemMessage(Component.literal(" ".repeat(48))
+        player.sendSystemMessage(Component.literal(" ".repeat(47))
                 .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH));
     }
 
