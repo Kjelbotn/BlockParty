@@ -75,7 +75,10 @@ public final class BlockPartyCommands {
                         .then(Commands.literal("text")
                                 .then(Commands.literal("set")
                                         .then(Commands.argument("slot", IntegerArgumentType.integer(1, 3))
-                                                .executes(context -> setPodium2Text(context.getSource(), IntegerArgumentType.getInteger(context, "slot")))))))
+                                                .executes(context -> setPodium2Text(context.getSource(), IntegerArgumentType.getInteger(context, "slot")))))
+                                .then(Commands.literal("clear")
+                                        .then(Commands.argument("slot", IntegerArgumentType.integer(1, 3))
+                                                .executes(context -> clearPodium2Text(context.getSource(), IntegerArgumentType.getInteger(context, "slot")))))))
                 .then(Commands.literal("region1")
                         .requires(source -> source.hasPermission(2))
                         .then(Commands.argument("id", StringArgumentType.word())
@@ -392,6 +395,17 @@ public final class BlockPartyCommands {
             source.sendSuccess(() -> Component.literal("Podium2 plass " + slot + " er lagret.").withStyle(ChatFormatting.GREEN), true);
             return 1;
         } catch (IllegalArgumentException ex) {
+            source.sendFailure(Component.literal(ex.getMessage()));
+            return 0;
+        }
+    }
+
+    private static int clearPodium2Text(CommandSourceStack source, int slot) {
+        try {
+            Podium2Manager.clearTextPosition(source.getServer(), slot);
+            source.sendSuccess(() -> Component.literal("Teksten for podiumplass " + slot + " er fjernet. NPC-en er beholdt.").withStyle(ChatFormatting.GREEN), true);
+            return 1;
+        } catch (IllegalArgumentException | IllegalStateException ex) {
             source.sendFailure(Component.literal(ex.getMessage()));
             return 0;
         }
