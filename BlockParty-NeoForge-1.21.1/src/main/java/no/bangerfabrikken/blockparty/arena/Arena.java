@@ -443,7 +443,7 @@ public final class Arena {
     /** Match sidebar is visible only to enrolled players physically inside this arena during a live match. */
     public boolean shouldShowMatchSidebarTo(ServerPlayer player) {
         return player != null && sidebarObjective != null && isGameInProgress()
-                && players.contains(player.getUUID()) && isInsideBlockPartyArea(player);
+                && players.contains(player.getUUID());
     }
 
     public void sendMatchSidebarTo(ServerPlayer player) {
@@ -1420,7 +1420,7 @@ public final class Arena {
                 BlockPos bottomBorder = new BlockPos(x, ringMinY, z);
                 BlockPos topBorder = new BlockPos(x, ringMaxY, z);
                 if (BlockPartyColors.isConcrete(level.getBlockState(bottomBorder))) {
-                    level.setBlock(bottomBorder, Blocks.GRAY_CONCRETE.defaultBlockState(), 3);
+                    level.setBlock(bottomBorder, Blocks.WHITE_CONCRETE.defaultBlockState(), 3);
                 }
                 if (BlockPartyColors.isConcrete(level.getBlockState(topBorder))) {
                     level.setBlock(topBorder, Blocks.GRAY_CONCRETE.defaultBlockState(), 3);
@@ -4227,7 +4227,7 @@ public final class Arena {
         // Display it only on the clients of players enrolled in this arena.
         for (UUID uuid : players) {
             ServerPlayer participant = server.getPlayerList().getPlayer(uuid);
-            if (participant != null && isInsideBlockPartyArea(participant)) {
+            if (participant != null) {
                 participant.connection.send(new ClientboundSetDisplayObjectivePacket(
                         DisplaySlot.SIDEBAR, sidebarObjective));
             }
