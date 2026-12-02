@@ -4197,9 +4197,17 @@ public final class Arena {
         }
         sidebarObjective = current;
 
-        // Use the server scoreboard so participants receive objective and score updates
-        // reliably, then hide the sidebar from every non-participant.
-        scoreboard.setDisplayObjective(DisplaySlot.SIDEBAR, sidebarObjective);
+        // Keep the match objective off the server-wide SIDEBAR display slot.
+        // A global display objective is replayed by Minecraft during respawn/dimension
+        // synchronization, which can make the match sidebar reappear for survival players.
+        // Display it only on the clients of players enrolled in this arena.
+        for (UUID uuid : players) {
+            ServerPlayer participant = server.getPlayerList().getPlayer(uuid);
+            if (participant != null) {
+                participant.connection.send(new ClientboundSetDisplayObjectivePacket(
+                        DisplaySlot.SIDEBAR, sidebarObjective));
+            }
+        }
         hideSidebarFromNonParticipants(server);
         updateScoreboard(server);
     }
@@ -4291,12 +4299,8 @@ public final class Arena {
 
     private void hideScoreboard(MinecraftServer server) {
         if (sidebarObjective == null) return;
-        Scoreboard scoreboard = server.getScoreboard();
-        if (scoreboard.getDisplayObjective(DisplaySlot.SIDEBAR) == sidebarObjective) {
-            scoreboard.setDisplayObjective(DisplaySlot.SIDEBAR, null);
-        }
-        // Clear the match sidebar, then restore private lobby sidebars for visitors
-        // who were not participants in this arena's match.
+        // The match objective is never installed in the global SIDEBAR slot.
+        // Clear client-side match displays and restore any private lobby sidebar.
         for (ServerPlayer online : server.getPlayerList().getPlayers()) {
             online.connection.send(new ClientboundSetDisplayObjectivePacket(DisplaySlot.SIDEBAR, null));
             if (ACTIVE_LOBBY_STATS_VIEWERS.contains(online.getUUID())) {
