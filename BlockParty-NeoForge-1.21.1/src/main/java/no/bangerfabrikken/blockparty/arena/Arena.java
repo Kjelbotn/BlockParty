@@ -4227,17 +4227,11 @@ public final class Arena {
         }
         sidebarObjective = current;
 
-        // Keep the match objective off the server-wide SIDEBAR display slot.
-        // A global display objective is replayed by Minecraft during respawn/dimension
-        // synchronization, which can make the match sidebar reappear for survival players.
-        // Display it only on the clients of players enrolled in this arena.
-        for (UUID uuid : players) {
-            ServerPlayer participant = server.getPlayerList().getPlayer(uuid);
-            if (participant != null) {
-                participant.connection.send(new ClientboundSetDisplayObjectivePacket(
-                        DisplaySlot.SIDEBAR, sidebarObjective));
-            }
-        }
+        // Register the objective in the server scoreboard's tracked SIDEBAR slot.
+        // Per-player visibility is then enforced by ArenaManager immediately after
+        // the arena tick; this ensures objective/score packets are actually tracked
+        // and delivered to clients (a display-only packet is not sufficient).
+        scoreboard.setDisplayObjective(DisplaySlot.SIDEBAR, sidebarObjective);
         updateScoreboard(server);
     }
 
@@ -4321,6 +4315,9 @@ public final class Arena {
                     ? lobbyStatsObjectives.get(uuid) : null;
             participant.connection.send(new ClientboundSetDisplayObjectivePacket(
                     DisplaySlot.SIDEBAR, lobbyObjective));
+        }
+        if (server.getScoreboard().getDisplayObjective(DisplaySlot.SIDEBAR) == sidebarObjective) {
+            server.getScoreboard().setDisplayObjective(DisplaySlot.SIDEBAR, null);
         }
         sidebarObjective = null;
         previousSidebarObjective = null;
