@@ -13,6 +13,8 @@ import net.neoforged.neoforge.event.CommandEvent;
 import net.neoforged.neoforge.event.ServerChatEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
+import net.minecraft.world.entity.Mob;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
@@ -61,6 +63,7 @@ public final class BlockPartyMod {
 
     public BlockPartyMod(IEventBus modEventBus) {
         modEventBus.addListener(this::registerPayloads);
+        modEventBus.addListener(this::onEntityAttributeCreation);
         NeoForge.EVENT_BUS.addListener(this::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(this::onCommand);
         NeoForge.EVENT_BUS.addListener(this::onServerChat);
@@ -81,6 +84,11 @@ public final class BlockPartyMod {
         PodiumNpcEntities.register(modEventBus);
 
         LOGGER.info("BlockParty {} initialised", "0.19.14-alpha");
+    }
+
+    /** Register the vanilla mob attributes required before a podium NPC can be constructed. */
+    private void onEntityAttributeCreation(EntityAttributeCreationEvent event) {
+        event.put(PodiumNpcEntities.PODIUM_NPC.get(), Mob.createMobAttributes().build());
     }
 
     private void registerPayloads(RegisterPayloadHandlersEvent event) {
