@@ -16,6 +16,12 @@ public final class PodiumNpcRenderer extends LivingEntityRenderer<PodiumNpcEntit
         super(context, new IdlePlayerModel(context), 0.35F);
     }
 
+    /** This renderer must never draw the entity type's fallback name above podium NPCs. */
+    @Override
+    protected boolean shouldShowName(PodiumNpcEntity entity) {
+        return false;
+    }
+
     @Override
     public ResourceLocation getTextureLocation(PodiumNpcEntity entity) {
         if (entity.getPlayerId() == null) return DefaultPlayerSkin.getDefaultTexture();
