@@ -19,7 +19,8 @@ public final class PodiumNpcRenderer extends LivingEntityRenderer<PodiumNpcEntit
     @Override
     public ResourceLocation getTextureLocation(PodiumNpcEntity entity) {
         if (entity.getPlayerId() == null) return DefaultPlayerSkin.getDefaultTexture();
-        GameProfile profile = new GameProfile(entity.getPlayerId(), entity.getPlayerName());
+        GameProfile profile = entity.getSkinProfile();
+        if (profile == null) return DefaultPlayerSkin.getDefaultTexture();
         return Minecraft.getInstance().getSkinManager().getOrLoad(profile)
                 .getNow(DefaultPlayerSkin.get(entity.getPlayerId())).texture();
     }
