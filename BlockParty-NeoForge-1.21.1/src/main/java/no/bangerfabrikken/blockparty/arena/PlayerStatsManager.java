@@ -294,7 +294,7 @@ public final class PlayerStatsManager {
         return ChatFormatting.WHITE;
     }
 
-    /** Shows only the next three ranks, keeping chat output compact. */
+    /** Shows the next three ranks in the formatted leaderboard-style chat layout. */
     public static void sendRankList(ServerPlayer player) {
         int points = getRecord(player.getUUID()).points();
         int currentIndex = 0;
@@ -303,24 +303,39 @@ public final class PlayerStatsManager {
             else break;
         }
 
-        player.sendSystemMessage(Component.literal("BLOCKPARTY — NESTE RANKER")
-                .withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
+        final int headingStrokesPerSide = 15;
+        Component heading = Component.literal(" ".repeat(headingStrokesPerSide))
+                .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH)
+                .append(Component.literal(" ").withStyle(ChatFormatting.GREEN))
+                .append(Component.literal("RANKLIST")
+                        .withStyle(style -> style.withColor(ChatFormatting.WHITE)
+                                .withBold(true).withStrikethrough(false)))
+                .append(Component.literal(" ").withStyle(ChatFormatting.GREEN))
+                .append(Component.literal(" ".repeat(headingStrokesPerSide))
+                        .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH));
+
+        player.sendSystemMessage(heading);
+        player.sendSystemMessage(Component.empty());
+
         int shown = 0;
         for (int i = currentIndex + 1; i < RANK_NAMES.length && shown < 3; i++, shown++) {
+            String threshold = String.format(java.util.Locale.ROOT, "%,d", RANK_THRESHOLDS[i]).replace(',', ' ');
             player.sendSystemMessage(Component.literal(RANK_NAMES[i])
-                    .withStyle(getRankColor(i), net.minecraft.ChatFormatting.BOLD)
-                    .append(Component.literal(" — " + String.format(java.util.Locale.ROOT, "%,d", RANK_THRESHOLDS[i])
-                            .replace(',', ' ') + " poeng").withStyle(ChatFormatting.GRAY)));
+                    .withStyle(getRankColor(i))
+                    .append(Component.literal(" - " + threshold + " poeng").withStyle(ChatFormatting.GRAY)));
         }
+
         if (shown == 0) {
             player.sendSystemMessage(Component.literal("Du har nådd den høyeste ranken!")
-                    .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
+                    .withStyle(ChatFormatting.GREEN));
         } else if (currentIndex + shown + 1 < RANK_NAMES.length) {
             player.sendSystemMessage(Component.literal("Fortsett å samle poeng for å oppdage flere ranker!")
                     .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
         }
-        player.sendSystemMessage(Component.literal("Bruk /bp rank for å se din nåværende rank.")
-                .withStyle(ChatFormatting.YELLOW));
+
+        player.sendSystemMessage(Component.empty());
+        player.sendSystemMessage(Component.literal(" ".repeat(48))
+                .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH));
     }
 
     public static void sendProfile(ServerPlayer player) { sendPlayerRank(player); }
