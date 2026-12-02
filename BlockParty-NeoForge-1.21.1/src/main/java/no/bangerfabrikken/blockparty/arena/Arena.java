@@ -1428,16 +1428,22 @@ public final class Arena {
             }
         }
 
-        // Rows 2 and 3 are the two white-concrete colour indicators. Capture
-        // both rows so they change to the target colour during a match and
-        // return to white when the original accents are restored.
+        // Rows 2 and 3 are the two colour indicators. Older builds may
+        // have left them in a previous match colour, so normalize every
+        // concrete block in these two rows to white before taking the snapshot.
+        // The snapshot is then the source of truth for both recolouring and
+        // restoring the idle white state.
         for (int x = ringMinX; x <= ringMaxX; x++) {
             for (int y = ringMinY + 1; y < ringMaxY; y++) {
                 for (int z = ringMinZ; z <= ringMaxZ; z++) {
                     BlockPos ringBlock = new BlockPos(x, y, z);
                     BlockState ringState = level.getBlockState(ringBlock);
-                    if (ringState.is(Blocks.WHITE_CONCRETE)) {
-                        originalArenaAccentSnapshot.put(ringBlock.immutable(), ringState);
+                    if (BlockPartyColors.isConcrete(ringState)) {
+                        BlockState idleState = Blocks.WHITE_CONCRETE.defaultBlockState();
+                        if (!ringState.is(Blocks.WHITE_CONCRETE)) {
+                            level.setBlock(ringBlock, idleState, 3);
+                        }
+                        originalArenaAccentSnapshot.put(ringBlock.immutable(), idleState);
                     }
                 }
             }
