@@ -75,7 +75,7 @@ public final class BlockPartyCommands {
                         .then(Commands.literal("text")
                                 .then(Commands.literal("set")
                                         .then(Commands.argument("slot", IntegerArgumentType.integer(1, 3))
-                                                .executes(context -> setPodium2Text(context.getSource(), IntegerArgumentType.getInteger(context, "slot"))))))
+                                                .executes(context -> setPodium2Text(context.getSource(), IntegerArgumentType.getInteger(context, "slot")))))))
                 .then(Commands.literal("region1")
                         .requires(source -> source.hasPermission(2))
                         .then(Commands.argument("id", StringArgumentType.word())
