@@ -1412,15 +1412,15 @@ public final class Arena {
             return;
         }
 
-        // Rows 1 and 4 are permanent gray-concrete borders. Older builds may
-        // already have recoloured them, so explicitly repair those two outer
-        // courses instead of merely skipping them in the colour snapshot.
+        // Rows 1 and 4 are permanent gray-concrete borders and must never
+        // participate in the match colour effect. Repair both outer courses
+        // to gray, including any blocks recoloured by older builds.
         for (int x = ringMinX; x <= ringMaxX; x++) {
             for (int z = ringMinZ; z <= ringMaxZ; z++) {
                 BlockPos bottomBorder = new BlockPos(x, ringMinY, z);
                 BlockPos topBorder = new BlockPos(x, ringMaxY, z);
                 if (BlockPartyColors.isConcrete(level.getBlockState(bottomBorder))) {
-                    level.setBlock(bottomBorder, Blocks.WHITE_CONCRETE.defaultBlockState(), 3);
+                    level.setBlock(bottomBorder, Blocks.GRAY_CONCRETE.defaultBlockState(), 3);
                 }
                 if (BlockPartyColors.isConcrete(level.getBlockState(topBorder))) {
                     level.setBlock(topBorder, Blocks.GRAY_CONCRETE.defaultBlockState(), 3);
@@ -1428,9 +1428,9 @@ public final class Arena {
             }
         }
 
-        // Only rows 2 and 3 (the two inner Y courses) are colour indicators.
-        // Gray concrete is never included in the snapshot, so it cannot be
-        // changed by round colours; the inner courses are restored afterwards.
+        // Rows 2 and 3 are the two white-concrete colour indicators. Capture
+        // both rows so they change to the target colour during a match and
+        // return to white when the original accents are restored.
         for (int x = ringMinX; x <= ringMaxX; x++) {
             for (int y = ringMinY + 1; y < ringMaxY; y++) {
                 for (int z = ringMinZ; z <= ringMaxZ; z++) {
