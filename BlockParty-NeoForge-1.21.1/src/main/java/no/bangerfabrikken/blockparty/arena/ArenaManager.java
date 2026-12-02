@@ -32,6 +32,8 @@ public final class ArenaManager {
     private final Map<String, Arena> arenas = new LinkedHashMap<>();
     private int lobbyItemRefreshTicks;
     private final Map<UUID, String> enforcedSidebarStates = new HashMap<>();
+    /** Forces per-player visibility refresh when the globally tracked objective changes. */
+    private String lastTrackedSidebarObjective = "";
 
     private ArenaManager() {
     }
@@ -154,10 +156,13 @@ public final class ArenaManager {
      * bp_match sidebar persisted by older BlockParty builds in scoreboard.dat.
      */
     private void enforceSidebarVisibility(MinecraftServer server) {
+        // Keep the active match objective registered with ServerScoreboard so its
+        // objective and score updates are tracked and sent to clients. A raw
+        // ClientboundSetDisplayObjectivePacket alone does not start that tracking.
         var globalSidebar = server.getScoreboard().getDisplayObjective(DisplaySlot.SIDEBAR);
-        if (globalSidebar != null && "bp_match".equals(globalSidebar.getName())) {
-            server.getScoreboard().setDisplayObjective(DisplaySlot.SIDEBAR, null);
-        }
+        String trackedName = globalSidebar == null ? "" : globalSidebar.getName();
+        boolean globalObjectiveChanged = !trackedName.equals(lastTrackedSidebarObjective);
+        lastTrackedSidebarObjective = trackedName;
 
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             Arena matchArena = null;
@@ -175,18 +180,21 @@ public final class ArenaManager {
                     : lobbyArena != null ? "lobby:" + lobbyArena.getId() : "none";
             String previousState = enforcedSidebarStates.put(player.getUUID(), desiredState);
 
-            // Re-send the active match objective while the match is live. The server
-            // can reset a player's display slot during teleport/respawn; a one-time
-            // transition-only packet is not reliable for the whole match.
-            if (matchArena != null) {
-                matchArena.sendMatchSidebarTo(player);
-            } else if (!desiredState.equals(previousState)) {
-                if (lobbyArena != null) {
+            // Re-apply visibility when a player's arena state changes or when
+            // the tracked global objective changes. This hides the match sidebar
+            // from spectators/non-participants while keeping it visible to players.
+            if (globalObjectiveChanged || !desiredState.equals(previousState)) {
+                if (matchArena != null) {
+                    matchArena.sendMatchSidebarTo(player);
+                } else if (lobbyArena != null) {
                     lobbyArena.sendLobbyStatsSidebarTo(player);
                 } else {
                     player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetDisplayObjectivePacket(
                             DisplaySlot.SIDEBAR, null));
                 }
+            } else if (matchArena != null) {
+                // Teleport and respawn can reset the client display slot mid-match.
+                matchArena.sendMatchSidebarTo(player);
             }
         }
     }
