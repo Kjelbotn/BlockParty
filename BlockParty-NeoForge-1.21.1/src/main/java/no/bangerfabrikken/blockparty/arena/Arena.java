@@ -1382,16 +1382,19 @@ public final class Arena {
             return;
         }
 
-        // Capture white concrete only, within the user's exact 3D selection.
-        // The selected frame is recoloured to match the target; every other block
-        // in the arena, lobby, spectator area and display structure is untouched.
+        // The selected indicator frame is white concrete between matches, but it
+        // may still be coloured from an interrupted/older match when this snapshot
+        // is rebuilt. Capture every concrete colour inside the explicitly selected
+        // cuboid and normalize its restore-state to white concrete. This prevents
+        // an old orange (or other) target colour from becoming the new baseline.
+        // No blocks outside the administrator's exact ring selection are touched.
         for (int x = ringMinX; x <= ringMaxX; x++) {
             for (int y = ringMinY; y <= ringMaxY; y++) {
                 for (int z = ringMinZ; z <= ringMaxZ; z++) {
                     BlockPos ringBlock = new BlockPos(x, y, z);
                     BlockState ringState = level.getBlockState(ringBlock);
-                    if (ringState.is(Blocks.WHITE_CONCRETE)) {
-                        originalArenaAccentSnapshot.put(ringBlock.immutable(), ringState);
+                    if (BlockPartyColors.isConcrete(ringState)) {
+                        originalArenaAccentSnapshot.put(ringBlock.immutable(), Blocks.WHITE_CONCRETE.defaultBlockState());
                     }
                 }
             }
