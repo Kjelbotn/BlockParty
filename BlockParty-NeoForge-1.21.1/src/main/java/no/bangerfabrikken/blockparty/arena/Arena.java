@@ -5379,7 +5379,9 @@ public final class Arena {
             int podiumRank = lastPodiumPlayers.indexOf(uuid);
             if (matchWinnerId != null && podiumRank >= 0 && !"xmas".equals(id)) teleportPlayerToPodium(player, podiumRank);
             player.inventoryMenu.broadcastChanges();
-            sendSystemMessage(player, Component.literal("Takk for at du spilte BlockParty! Trykk på stjernen for å bli med på neste runde!")
+            sendSystemMessage(player, Component.literal("Takk for at du spilte BlockParty!")
+                    .withStyle(ChatFormatting.GREEN));
+            sendSystemMessage(player, Component.literal("Trykk på stjernen for å bli med på neste runde!")
                     .withStyle(ChatFormatting.GREEN));
         }
 
