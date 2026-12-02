@@ -92,6 +92,10 @@ public final class PodiumNpcEntity extends PathfinderMob {
         noPhysics = true;
     }
 
+    /** The podium uses its own two-line text display; never show the entity type nameplate. */
+    @Override
+    public boolean shouldShowName() { return false; }
+
     @Override
     public boolean removeWhenFarAway(double distanceToClosestPlayer) { return false; }
 
