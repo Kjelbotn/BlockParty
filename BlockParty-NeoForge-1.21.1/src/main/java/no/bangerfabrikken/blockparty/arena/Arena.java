@@ -66,6 +66,7 @@ import net.minecraft.sounds.SoundSource;
 import no.bangerfabrikken.blockparty.BlockPartyMod;
 import no.bangerfabrikken.blockparty.util.BlockPartyColors;
 import no.bangerfabrikken.blockparty.util.BlockPartyText;
+import no.bangerfabrikken.blockparty.podium.Podium2Manager;
 import no.bangerfabrikken.blockparty.sound.ModSounds;
 import no.bangerfabrikken.blockparty.arena.MusicTrackManager.Track;
 

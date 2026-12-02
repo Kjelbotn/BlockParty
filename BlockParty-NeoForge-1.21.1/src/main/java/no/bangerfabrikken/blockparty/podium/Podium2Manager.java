@@ -139,7 +139,7 @@ public final class Podium2Manager {
         for (ServerLevel level : server.getAllLevels()) removeDisplays(level, index);
     }
     private static void removeDisplays(ServerLevel level, int index) {
-        for (Entity entity : new ArrayList<>(level.getEntities().getAll())) {
+        for (Entity entity : level.getEntities().getAll()) {
             if (entity instanceof Display.TextDisplay
                     && (entity.getTags().contains(tag(index, "name")) || entity.getTags().contains(tag(index, "place"))))
                 entity.discard();
