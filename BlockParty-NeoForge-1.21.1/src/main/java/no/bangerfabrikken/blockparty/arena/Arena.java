@@ -609,7 +609,9 @@ public final class Arena {
                     Math.max(regionPos1.getX(), regionPos2.getX()) + 1.0,
                     Math.max(regionPos1.getY(), regionPos2.getY()) + 1.0,
                     Math.max(regionPos1.getZ(), regionPos2.getZ()) + 1.0);
-            for (Mob mob : level.getEntitiesOfClass(Mob.class, customArea)) mob.discard();
+            for (Mob mob : level.getEntitiesOfClass(Mob.class, customArea)) {
+                if (!(mob instanceof no.bangerfabrikken.blockparty.podium.PodiumNpcEntity)) mob.discard();
+            }
             return;
         }
         int minX = Math.min(pos1.getX(), pos2.getX()) - 14;
@@ -620,8 +622,12 @@ public final class Arena {
         AABB arenaArea = new AABB(minX, floorY - 18, minZ, maxX + 1, floorY + 31, maxZ + 1);
         AABB lobbyArea = new AABB(lobbyX - 40, lobbyY - 5, lobbyZ - 26,
                 lobbyX + 40, lobbyY + 31, lobbyZ + 45);
-        for (Mob mob : level.getEntitiesOfClass(Mob.class, arenaArea)) mob.discard();
-        for (Mob mob : level.getEntitiesOfClass(Mob.class, lobbyArea)) mob.discard();
+        for (Mob mob : level.getEntitiesOfClass(Mob.class, arenaArea)) {
+            if (!(mob instanceof no.bangerfabrikken.blockparty.podium.PodiumNpcEntity)) mob.discard();
+        }
+        for (Mob mob : level.getEntitiesOfClass(Mob.class, lobbyArea)) {
+            if (!(mob instanceof no.bangerfabrikken.blockparty.podium.PodiumNpcEntity)) mob.discard();
+        }
     }
 
     public boolean isConfigured() {
@@ -1382,18 +1388,32 @@ public final class Arena {
             return;
         }
 
-        // The top and bottom courses of the frame are permanent gray-concrete
-        // borders. Only the concrete levels strictly between them are colour
-        // indicators. Excluding ringMinY/ringMaxY prevents the border courses
-        // from being captured, recoloured during rounds, or restored as white.
-        // The X/Z bounds still come from the administrator's explicit selection.
+        // Rows 1 and 4 are permanent gray-concrete borders. Older builds may
+        // already have recoloured them, so explicitly repair those two outer
+        // courses instead of merely skipping them in the colour snapshot.
+        for (int x = ringMinX; x <= ringMaxX; x++) {
+            for (int z = ringMinZ; z <= ringMaxZ; z++) {
+                BlockPos bottomBorder = new BlockPos(x, ringMinY, z);
+                BlockPos topBorder = new BlockPos(x, ringMaxY, z);
+                if (BlockPartyColors.isConcrete(level.getBlockState(bottomBorder))) {
+                    level.setBlock(bottomBorder, Blocks.GRAY_CONCRETE.defaultBlockState(), 3);
+                }
+                if (BlockPartyColors.isConcrete(level.getBlockState(topBorder))) {
+                    level.setBlock(topBorder, Blocks.GRAY_CONCRETE.defaultBlockState(), 3);
+                }
+            }
+        }
+
+        // Only rows 2 and 3 (the two inner Y courses) are colour indicators.
+        // Gray concrete is never included in the snapshot, so it cannot be
+        // changed by round colours; the inner courses are restored afterwards.
         for (int x = ringMinX; x <= ringMaxX; x++) {
             for (int y = ringMinY + 1; y < ringMaxY; y++) {
                 for (int z = ringMinZ; z <= ringMaxZ; z++) {
                     BlockPos ringBlock = new BlockPos(x, y, z);
                     BlockState ringState = level.getBlockState(ringBlock);
-                    if (BlockPartyColors.isConcrete(ringState)) {
-                        originalArenaAccentSnapshot.put(ringBlock.immutable(), Blocks.WHITE_CONCRETE.defaultBlockState());
+                    if (ringState.is(Blocks.WHITE_CONCRETE)) {
+                        originalArenaAccentSnapshot.put(ringBlock.immutable(), ringState);
                     }
                 }
             }
@@ -1458,7 +1478,7 @@ public final class Arena {
 
     private void updateArenaAccents(DyeColor color) {
         // Xmas is a fixed white/neutral palette: never recolour its stained-glass walls or screen.
-        if (level == null || color == null || "xmas".equals(id)) return;
+        if (level == null || color == null || "xmas".equals(id) || !isGameInProgress()) return;
         for (Map.Entry<BlockPos, BlockState> entry : originalArenaAccentSnapshot.entrySet()) {
             Block original = entry.getValue().getBlock();
             boolean stainedGlass = false;
