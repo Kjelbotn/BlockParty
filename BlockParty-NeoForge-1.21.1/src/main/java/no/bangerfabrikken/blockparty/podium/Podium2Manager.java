@@ -136,6 +136,7 @@ public final class Podium2Manager {
         slot.textSet = false;
         for (ServerLevel level : server.getAllLevels()) {
             for (Entity entity : level.getEntities().getAll()) {
+                if (entity == null) continue;
                 if (entity.getTags().contains(tag(number - 1, "name"))
                         || entity.getTags().contains(tag(number - 1, "place"))) {
                     entity.discard();
@@ -248,6 +249,7 @@ public final class Podium2Manager {
     }
     private static void removeSlotEntities(ServerLevel level, int index, boolean includePlacementLabel) {
         for (Entity entity : level.getEntities().getAll()) {
+            if (entity == null) continue;
             if (entity.getTags().contains(tag(index, "npc"))
                     || entity.getTags().contains(tag(index, "name"))
                     || (includePlacementLabel && entity.getTags().contains(tag(index, "place")))) {
