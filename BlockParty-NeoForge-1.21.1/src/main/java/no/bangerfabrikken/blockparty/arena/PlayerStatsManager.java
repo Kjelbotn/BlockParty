@@ -233,21 +233,37 @@ public final class PlayerStatsManager {
 
     public static void sendLeaderboard(ServerPlayer player) {
         List<PlayerRecord> top = topPlayers(5);
-        player.sendSystemMessage(Component.literal("BLOCKPARTY TOPPLISTE").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
-        player.sendSystemMessage(Component.literal("TOPP 5 DANSERE").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
+        final int headingStrokesPerSide = 13;
+        Component heading = Component.literal(" ".repeat(headingStrokesPerSide))
+                .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH)
+                .append(Component.literal(" ").withStyle(ChatFormatting.GREEN))
+                .append(Component.literal("TOPPLISTE")
+                        .withStyle(style -> style.withColor(ChatFormatting.WHITE)
+                                .withBold(true).withStrikethrough(false)))
+                .append(Component.literal(" ").withStyle(ChatFormatting.GREEN))
+                .append(Component.literal(" ".repeat(headingStrokesPerSide))
+                        .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH));
+
+        player.sendSystemMessage(heading);
+        player.sendSystemMessage(Component.empty());
         if (top.isEmpty()) {
-            player.sendSystemMessage(Component.literal("Ingen poeng registrert ennå. Overlev en runde for å få ditt første poeng!").withStyle(ChatFormatting.GRAY));
-            return;
+            player.sendSystemMessage(Component.literal("Ingen poeng registrert ennå. Overlev en runde for å få ditt første poeng!")
+                    .withStyle(ChatFormatting.GRAY));
+        } else {
+            for (int i = 0; i < top.size(); i++) {
+                PlayerRecord record = top.get(i);
+                Rank rank = getRank(record.points());
+                player.sendSystemMessage(Component.literal("#" + (i + 1) + " ")
+                        .withStyle(i == 0 ? ChatFormatting.GOLD : ChatFormatting.WHITE, ChatFormatting.BOLD)
+                        .append(Component.literal(record.name()).withStyle(getRankColor(rank), ChatFormatting.BOLD))
+                        .append(Component.literal(" " + record.points() + " ").withStyle(ChatFormatting.WHITE))
+                        .append(Component.literal(rank.name()).withStyle(getRankColor(rank), ChatFormatting.BOLD)));
+            }
         }
-        for (int i = 0; i < top.size(); i++) {
-            PlayerRecord record = top.get(i);
-            Rank rank = getRank(record.points());
-            ChatFormatting place = i == 0 ? ChatFormatting.GREEN : i == 1 ? ChatFormatting.YELLOW : ChatFormatting.GRAY;
-            player.sendSystemMessage(Component.literal("#" + (i + 1) + " ").withStyle(place, ChatFormatting.BOLD)
-                    .append(Component.literal(record.name()).withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD))
-                    .append(Component.literal("  " + record.points() + " poeng ").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD))
-                    .append(Component.literal("[" + rank.name() + "]").withStyle(ChatFormatting.GREEN)));
-        }
+        player.sendSystemMessage(Component.empty());
+        // Match the visual width of the 13-stroke-per-side heading.
+        player.sendSystemMessage(Component.literal(" ".repeat(43))
+                .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH));
     }
 
     /** Returns the shared chat/list colour for a rank index. */
