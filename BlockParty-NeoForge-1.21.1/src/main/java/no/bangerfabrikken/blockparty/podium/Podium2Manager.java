@@ -113,6 +113,9 @@ public final class Podium2Manager {
     public static synchronized void setTextPosition(MinecraftServer server, ServerPlayer player, int number) {
         checkSlot(number);
         Slot slot = SLOTS[number - 1];
+        if (slot.dimension == null) throw new IllegalStateException("Sett podiumplassen med /bp podium set " + number + " før du plasserer teksten.");
+        if (!slot.dimension.equals(player.serverLevel().dimension().location().toString()))
+            throw new IllegalArgumentException("Teksten må plasseres i samme dimensjon som podiumplassen.");
         slot.textDimension = player.serverLevel().dimension().location().toString();
         slot.textX = player.getX();
         slot.textY = player.getY() + 2.0D;
