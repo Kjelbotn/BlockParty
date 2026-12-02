@@ -1428,7 +1428,8 @@ public final class Arena {
             }
         }
 
-        // Rows 2 and 3 are the two colour indicators. Older builds may
+        // Frame layout is fixed: gray / white / white / gray. Only rows 2 and 3
+        // are colour indicators. Older builds may
         // have left them in a previous match colour, so normalize every
         // concrete block in these two rows to white before taking the snapshot.
         // The snapshot is then the source of truth for both recolouring and
