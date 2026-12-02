@@ -62,7 +62,7 @@ public final class Podium2Manager {
         } catch (Exception ex) { BlockPartyMod.LOGGER.error("Could not load Podium2 configuration.", ex); }
         for (int i = 0; i < 3; i++) {
             ServerLevel level = findLevel(server, SLOTS[i].dimension);
-            if (level != null && RESULT_IDS[i] != null) refreshSlot(level, i);
+            if (level != null) refreshSlot(level, i);
         }
     }
 
@@ -123,7 +123,7 @@ public final class Podium2Manager {
         slot.textSet = true;
         save(server);
         ServerLevel podiumLevel = findLevel(server, slot.dimension);
-        if (podiumLevel != null && RESULT_IDS[number - 1] != null) refreshSlot(podiumLevel, number - 1);
+        if (podiumLevel != null) refreshSlot(podiumLevel, number - 1);
     }
 
     /** Removes only the two text displays for a slot and clears its saved text anchor. */
@@ -183,15 +183,22 @@ public final class Podium2Manager {
         Slot slot = SLOTS[index];
         if (slot.floor == null || !level.dimension().location().toString().equals(slot.dimension)) return;
         UUID uuid = RESULT_IDS[index];
-        if (uuid == null) return;
-        PlayerStatsManager.PlayerRecord record = PlayerStatsManager.getRecord(uuid);
+        PlayerStatsManager.PlayerRecord record = uuid == null ? null : PlayerStatsManager.getRecord(uuid);
         ChatFormatting placeColor = index == 0 ? ChatFormatting.GREEN : index == 1 ? ChatFormatting.YELLOW : ChatFormatting.GOLD;
-        Component name = Component.literal(record.name()).withStyle(PlayerStatsManager.getRankColor(PlayerStatsManager.getRank(record.points())));
         Component place = Component.literal("Kom på " + (index + 1) + ". plass").withStyle(placeColor);
+        Component name = record == null ? null : Component.literal(record.name())
+                .withStyle(PlayerStatsManager.getRankColor(PlayerStatsManager.getRank(record.points())));
         double x = slot.floor.getX() + 0.5, y = slot.floor.getY() + 2.25, z = slot.floor.getZ() + 0.5;
         double textX = slot.textSet && level.dimension().location().toString().equals(slot.textDimension) ? slot.textX : x;
         double textY = slot.textSet && level.dimension().location().toString().equals(slot.textDimension) ? slot.textY : y;
         double textZ = slot.textSet && level.dimension().location().toString().equals(slot.textDimension) ? slot.textZ : z;
+        // Always show the placement line as a preview, even before a match has
+        // produced a player result for this slot.
+        if (name == null) {
+            BlockPartyText.spawnTextDisplay(level, textX, textY - 0.16, textZ, 90.0F,
+                    place, 0.75F, tag(index, "place"));
+            return;
+        }
         PodiumNpcEntity npc = PodiumNpcEntities.PODIUM_NPC.get().create(level);
         if (npc != null) {
             npc.setPlayerProfile(uuid, record.name());
