@@ -5356,9 +5356,6 @@ public final class Arena {
         restoreOriginalFloor();
         restoreOriginalArenaAccents();
 
-        // The match is fully over: move the podium from the lobby corner to the DJ booth.
-        if (matchWinnerId != null && !"xmas".equals(id)) buildWinnerPodiumAtDjBooth();
-
         // The match is fully over: return every participant, including the winner and
         // eliminated spectators, to the BlockParty lobby. They remain in the session
         // until they explicitly use /bp leave or the redstone-dust leave item.
@@ -5380,8 +5377,6 @@ public final class Arena {
             if ("xmas".equals(id)) {
                 sendMusicControl(player, XMAS_AMBIENT_SOUND, MusicControlPayload.LOOP);
             }
-            int podiumRank = lastPodiumPlayers.indexOf(uuid);
-            if (matchWinnerId != null && podiumRank >= 0 && !"xmas".equals(id)) teleportPlayerToPodium(player, podiumRank);
             player.inventoryMenu.broadcastChanges();
             sendSystemMessage(player, Component.literal("Takk for at du spilte BlockParty!")
                     .withStyle(ChatFormatting.GREEN));
@@ -5389,9 +5384,12 @@ public final class Arena {
                     .withStyle(ChatFormatting.GREEN));
         }
 
-        // Start the 20-second podium display window only after all participants have returned.
-        podiumDisplayTicks = matchWinnerId != null && !"xmas".equals(id) && !lastPodiumPlayers.isEmpty() ? 20 * 20 : 0;
-        podiumFireworksTicks = matchWinnerId != null && !"xmas".equals(id) && !podiumFreezePositions.isEmpty() ? 200 : 0;
+        // The legacy physical winner podium is retired. Everyone stays in the lobby;
+        // results are shown by the configured Podium2Manager displays instead.
+        podiumDisplayTicks = 0;
+        podiumFireworksTicks = 0;
+        podiumFreezeTicks.clear();
+        podiumFreezePositions.clear();
 
         alive.clear();
         eliminatedPlayers.clear();
