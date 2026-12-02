@@ -4091,11 +4091,10 @@ public final class Arena {
         ACTIVE_LOBBY_STATS_VIEWERS.add(player.getUUID());
         PlayerStatsManager.PlayerRecord record = PlayerStatsManager.getRecord(player.getUUID());
         PlayerStatsManager.Rank rank = PlayerStatsManager.getRank(record.points());
-        int targetValueRightEdge = Math.max(
-                Math.max(minecraftTextWidth("Points:") + minecraftTextWidth(Integer.toString(record.points())),
-                        minecraftTextWidth("Games Played:") + minecraftTextWidth(Integer.toString(record.gamesPlayed()))),
-                Math.max(minecraftTextWidth("Placings:") + minecraftTextWidth(Integer.toString(record.podiums())),
-                        minecraftTextWidth("Victories:") + minecraftTextWidth(Integer.toString(record.wins()))));
+        // Keep exactly three ordinary spaces after "Games Played:" and align
+        // every red value to that row's right edge.
+        int targetValueRightEdge = minecraftTextWidth("Games Played:") + 12
+                + minecraftTextWidth(Integer.toString(record.gamesPlayed()));
         Component[] rows = {
                 alignedLobbyStat("Points:", record.points(), targetValueRightEdge),
                 alignedLobbyStat("Games Played:", record.gamesPlayed(), targetValueRightEdge),
@@ -4137,8 +4136,9 @@ public final class Arena {
         int gapWidth = Math.max(0, targetValueRightEdge
                 - minecraftTextWidth(label) - minecraftTextWidth(Integer.toString(value)));
         int gapSpaces = gapWidth / 4;
+        int remainingPixels = gapWidth % 4;
         return Component.literal(label).withStyle(ChatFormatting.AQUA)
-                .append(Component.literal(" ".repeat(gapSpaces)))
+                .append(Component.literal(" ".repeat(gapSpaces) + "\u200A".repeat(remainingPixels)))
                 .append(Component.literal(Integer.toString(value)).withStyle(ChatFormatting.RED));
     }
 
