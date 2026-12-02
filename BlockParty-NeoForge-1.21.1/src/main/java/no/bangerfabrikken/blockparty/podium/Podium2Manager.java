@@ -146,16 +146,30 @@ public final class Podium2Manager {
     }
 
     public static synchronized void clearResults(MinecraftServer server) {
-        for (int i = 0; i < 3; i++) { RESULT_IDS[i] = null; removeSlotEntities(server, i); }
+        // A new match clears only the previous players/NPCs. The placement labels
+        // are fixed podium signage and must remain visible permanently.
+        for (int i = 0; i < 3; i++) {
+            RESULT_IDS[i] = null;
+            removeSlotEntities(server, i, false);
+            ServerLevel level = findLevel(server, SLOTS[i].dimension);
+            if (level != null) refreshSlot(level, i);
+        }
         save(server);
     }
 
     public static synchronized void publishResults(MinecraftServer server, List<UUID> placements) {
-        for (int i = 0; i < 3; i++) { RESULT_IDS[i] = null; removeSlotEntities(server, i); }
+        for (int i = 0; i < 3; i++) {
+            RESULT_IDS[i] = null;
+            removeSlotEntities(server, i, false);
+        }
         for (int i = 0; i < Math.min(3, placements.size()); i++) {
             UUID uuid = placements.get(i);
             if (PlayerStatsManager.getRecord(uuid).name().equals("Unknown")) continue;
             RESULT_IDS[i] = uuid;
+        }
+        // Refresh every configured slot, including slots without a player result,
+        // so "Kom på X. plass" is always recreated and never depends on placement.
+        for (int i = 0; i < 3; i++) {
             ServerLevel level = findLevel(server, SLOTS[i].dimension);
             if (level != null) refreshSlot(level, i);
         }
@@ -222,13 +236,18 @@ public final class Podium2Manager {
     }
 
     private static void removeSlotEntities(MinecraftServer server, int index) {
-        for (ServerLevel level : server.getAllLevels()) removeSlotEntities(level, index);
+        for (ServerLevel level : server.getAllLevels()) removeSlotEntities(level, index, true);
     }
     private static void removeSlotEntities(ServerLevel level, int index) {
+        removeSlotEntities(level, index, true);
+    }
+    private static void removeSlotEntities(ServerLevel level, int index, boolean includePlacementLabel) {
         for (Entity entity : level.getEntities().getAll()) {
             if (entity.getTags().contains(tag(index, "npc"))
                     || entity.getTags().contains(tag(index, "name"))
-                    || entity.getTags().contains(tag(index, "place"))) entity.discard();
+                    || (includePlacementLabel && entity.getTags().contains(tag(index, "place")))) {
+                entity.discard();
+            }
         }
     }
     private static String tag(int index, String line) { return TAG_PREFIX + (index + 1) + "_" + line; }
