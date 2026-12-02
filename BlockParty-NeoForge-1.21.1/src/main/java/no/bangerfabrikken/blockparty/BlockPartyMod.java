@@ -106,6 +106,8 @@ public final class BlockPartyMod {
     }
 
     private void onEntityJoinLevel(EntityJoinLevelEvent event) {
+        // Podium NPCs are intentional lobby entities; do not treat them as ambient mobs.
+        if (event.getEntity() instanceof no.bangerfabrikken.blockparty.podium.PodiumNpcEntity) return;
         if (!(event.getEntity() instanceof Mob mob) || !(event.getLevel() instanceof ServerLevel serverLevel)) return;
         if (ArenaManager.get().isProtectedMobLocation(serverLevel, mob.getX(), mob.getY(), mob.getZ())) {
             event.setCanceled(true);
