@@ -253,15 +253,16 @@ public final class PlayerStatsManager {
             for (int i = 0; i < top.size(); i++) {
                 PlayerRecord record = top.get(i);
                 Rank rank = getRank(record.points());
+                ChatFormatting rankColor = getRankColor(rank);
                 player.sendSystemMessage(Component.literal("#" + (i + 1) + " ")
-                        .withStyle(i == 0 ? ChatFormatting.GOLD : ChatFormatting.WHITE, ChatFormatting.BOLD)
-                        .append(Component.literal(record.name()).withStyle(getRankColor(rank), ChatFormatting.BOLD))
-                        .append(Component.literal(" " + record.points() + " ").withStyle(ChatFormatting.WHITE))
-                        .append(Component.literal(rank.name()).withStyle(getRankColor(rank), ChatFormatting.BOLD)));
+                        .withStyle(i == 0 ? ChatFormatting.GOLD : ChatFormatting.WHITE)
+                        .append(Component.literal(Integer.toString(record.points())).withStyle(ChatFormatting.WHITE))
+                        .append(Component.literal(" | ").withStyle(ChatFormatting.GRAY))
+                        .append(Component.literal(rank.name()).withStyle(rankColor))
+                        .append(Component.literal(" " + record.name()).withStyle(rankColor)));
             }
         }
         player.sendSystemMessage(Component.empty());
-        // Bottom divider extended by four strokes.
         player.sendSystemMessage(Component.literal(" ".repeat(52))
                 .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH));
     }
