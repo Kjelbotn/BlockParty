@@ -440,6 +440,30 @@ public final class Arena {
     public boolean containsPlayer(UUID playerId) { return players.contains(playerId); }
     public boolean hasReturnLocation(UUID playerId) { return returnLocations.containsKey(playerId); }
 
+    /** Match sidebar is visible only to enrolled players physically inside this arena during a live match. */
+    public boolean shouldShowMatchSidebarTo(ServerPlayer player) {
+        return player != null && sidebarObjective != null && isGameInProgress()
+                && players.contains(player.getUUID()) && isInsideBlockPartyArea(player);
+    }
+
+    public void sendMatchSidebarTo(ServerPlayer player) {
+        if (player != null && sidebarObjective != null) {
+            player.connection.send(new ClientboundSetDisplayObjectivePacket(
+                    DisplaySlot.SIDEBAR, sidebarObjective));
+        }
+    }
+
+    public boolean hasLobbyStatsSidebarFor(UUID playerId) {
+        return playerId != null && ACTIVE_LOBBY_STATS_VIEWERS.contains(playerId)
+                && lobbyStatsObjectives.containsKey(playerId);
+    }
+
+    public void sendLobbyStatsSidebarTo(ServerPlayer player) {
+        if (player == null) return;
+        Objective objective = lobbyStatsObjectives.get(player.getUUID());
+        player.connection.send(new ClientboundSetDisplayObjectivePacket(DisplaySlot.SIDEBAR, objective));
+    }
+
     /** Fallback for /bp leave if a session UUID was lost: only match players physically near this running arena. */
     public boolean canLocatePlayerForLeave(ServerPlayer player) {
         UUID uuid = player.getUUID();
@@ -4203,34 +4227,17 @@ public final class Arena {
         // Display it only on the clients of players enrolled in this arena.
         for (UUID uuid : players) {
             ServerPlayer participant = server.getPlayerList().getPlayer(uuid);
-            if (participant != null) {
+            if (participant != null && isInsideBlockPartyArea(participant)) {
                 participant.connection.send(new ClientboundSetDisplayObjectivePacket(
                         DisplaySlot.SIDEBAR, sidebarObjective));
             }
         }
-        hideSidebarFromNonParticipants(server);
         updateScoreboard(server);
-    }
-
-    private void hideSidebarFromNonParticipants(MinecraftServer server) {
-        for (ServerPlayer online : server.getPlayerList().getPlayers()) {
-            if (players.contains(online.getUUID())) continue;
-
-            // The match objective is installed on the shared server scoreboard, so
-            // every client can receive it when the display slot changes. Explicitly
-            // restore each non-participant's private lobby sidebar (or clear it) rather
-            // than skipping lobby viewers and leaving them with the match scoreboard.
-            Objective lobbyObjective = ACTIVE_LOBBY_STATS_VIEWERS.contains(online.getUUID())
-                    ? lobbyStatsObjectives.get(online.getUUID()) : null;
-            online.connection.send(new ClientboundSetDisplayObjectivePacket(
-                    DisplaySlot.SIDEBAR, lobbyObjective));
-        }
     }
 
     private void updateScoreboard(MinecraftServer server) {
         if (sidebarObjective == null) return;
         Scoreboard scoreboard = server.getScoreboard();
-        hideSidebarFromNonParticipants(server);
 
         ServerPlayer profilePlayer = null;
         for (UUID uuid : players) {
@@ -4299,16 +4306,15 @@ public final class Arena {
 
     private void hideScoreboard(MinecraftServer server) {
         if (sidebarObjective == null) return;
-        // The match objective is never installed in the global SIDEBAR slot.
-        // Clear client-side match displays and restore any private lobby sidebar.
-        for (ServerPlayer online : server.getPlayerList().getPlayers()) {
-            online.connection.send(new ClientboundSetDisplayObjectivePacket(DisplaySlot.SIDEBAR, null));
-            if (ACTIVE_LOBBY_STATS_VIEWERS.contains(online.getUUID())) {
-                Objective lobbyObjective = lobbyStatsObjectives.get(online.getUUID());
-                if (lobbyObjective != null) {
-                    online.connection.send(new ClientboundSetDisplayObjectivePacket(DisplaySlot.SIDEBAR, lobbyObjective));
-                }
-            }
+        // Clear the match sidebar only for this arena's participants. Other arenas
+        // manage their own participants and must not have their sidebar cleared here.
+        for (UUID uuid : players) {
+            ServerPlayer participant = server.getPlayerList().getPlayer(uuid);
+            if (participant == null) continue;
+            Objective lobbyObjective = ACTIVE_LOBBY_STATS_VIEWERS.contains(uuid)
+                    ? lobbyStatsObjectives.get(uuid) : null;
+            participant.connection.send(new ClientboundSetDisplayObjectivePacket(
+                    DisplaySlot.SIDEBAR, lobbyObjective));
         }
         sidebarObjective = null;
         previousSidebarObjective = null;
