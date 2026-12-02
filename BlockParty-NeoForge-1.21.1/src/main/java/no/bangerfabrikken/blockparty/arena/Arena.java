@@ -4206,9 +4206,16 @@ public final class Arena {
 
     private void hideSidebarFromNonParticipants(MinecraftServer server) {
         for (ServerPlayer online : server.getPlayerList().getPlayers()) {
-            if (!players.contains(online.getUUID()) && !ACTIVE_LOBBY_STATS_VIEWERS.contains(online.getUUID())) {
-                online.connection.send(new ClientboundSetDisplayObjectivePacket(DisplaySlot.SIDEBAR, null));
-            }
+            if (players.contains(online.getUUID())) continue;
+
+            // The match objective is installed on the shared server scoreboard, so
+            // every client can receive it when the display slot changes. Explicitly
+            // restore each non-participant's private lobby sidebar (or clear it) rather
+            // than skipping lobby viewers and leaving them with the match scoreboard.
+            Objective lobbyObjective = ACTIVE_LOBBY_STATS_VIEWERS.contains(online.getUUID())
+                    ? lobbyStatsObjectives.get(online.getUUID()) : null;
+            online.connection.send(new ClientboundSetDisplayObjectivePacket(
+                    DisplaySlot.SIDEBAR, lobbyObjective));
         }
     }
 
