@@ -4,6 +4,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
@@ -90,6 +91,12 @@ public final class PodiumNpcEntity extends PathfinderMob {
         setNoGravity(true);
         setPersistenceRequired();
         noPhysics = true;
+    }
+
+    /** Friendly name shown in the target HUD when a player points at the podium NPC. */
+    @Override
+    public Component getName() {
+        return Component.literal("BlockParty");
     }
 
     /** The podium uses its own two-line text display; never show the entity type nameplate. */
