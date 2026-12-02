@@ -1412,43 +1412,16 @@ public final class Arena {
             return;
         }
 
-        // Rows 1 and 4 are permanent gray-concrete borders and must never
-        // participate in the match colour effect. Repair both outer courses
-        // to gray, including any blocks recoloured by older builds.
+        // Only the two specified world-height courses are colour indicators.
+        // A block is eligible only if it is WHITE_CONCRETE at capture time.
+        // Every other height and every non-white block is left completely alone.
         for (int x = ringMinX; x <= ringMaxX; x++) {
-            for (int z = ringMinZ; z <= ringMaxZ; z++) {
-                BlockPos bottomBorder = new BlockPos(x, ringMinY, z);
-                BlockPos topBorder = new BlockPos(x, ringMaxY, z);
-                if (bottomBorder.getY() != 248 && bottomBorder.getY() != 251
-                        && BlockPartyColors.isConcrete(level.getBlockState(bottomBorder))) {
-                    level.setBlock(bottomBorder, Blocks.GRAY_CONCRETE.defaultBlockState(), 3);
-                }
-                if (topBorder.getY() != 248 && topBorder.getY() != 251
-                        && BlockPartyColors.isConcrete(level.getBlockState(topBorder))) {
-                    level.setBlock(topBorder, Blocks.GRAY_CONCRETE.defaultBlockState(), 3);
-                }
-            }
-        }
-
-        // The configured frame is exactly four concrete courses high:
-        // bottom gray, two white colour indicators, top gray. Do not scan
-        // every Y level between the borders: that can turn unrelated parts
-        // of a taller selection white. Only the two explicitly defined
-        // middle courses are allowed to change during a match.
-        for (int x = ringMinX; x <= ringMaxX; x++) {
-            for (int y = ringMinY + 1; y <= ringMinY + 2 && y < ringMaxY; y++) {
-                // Absolute world heights 248 and 251 are fixed frame courses.
-                // Do not normalize or add them to the recolour/restore snapshot.
-                if (y == 248 || y == 251) continue;
+            for (int y : new int[]{249, 250}) {
                 for (int z = ringMinZ; z <= ringMaxZ; z++) {
                     BlockPos ringBlock = new BlockPos(x, y, z);
                     BlockState ringState = level.getBlockState(ringBlock);
-                    if (BlockPartyColors.isConcrete(ringState)) {
-                        BlockState idleState = Blocks.WHITE_CONCRETE.defaultBlockState();
-                        if (!ringState.is(Blocks.WHITE_CONCRETE)) {
-                            level.setBlock(ringBlock, idleState, 3);
-                        }
-                        originalArenaAccentSnapshot.put(ringBlock.immutable(), idleState);
+                    if (ringState.is(Blocks.WHITE_CONCRETE)) {
+                        originalArenaAccentSnapshot.put(ringBlock.immutable(), Blocks.WHITE_CONCRETE.defaultBlockState());
                     }
                 }
             }
