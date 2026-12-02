@@ -48,8 +48,14 @@ public final class Podium2Manager {
                 if (xyz.length != 3) continue;
                 SLOTS[i].dimension = dim;
                 SLOTS[i].floor = new BlockPos(Integer.parseInt(xyz[0]), Integer.parseInt(xyz[1]), Integer.parseInt(xyz[2]));
+                String result = p.getProperty("result." + (i + 1), "");
+                if (!result.isBlank()) { try { RESULT_IDS[i] = UUID.fromString(result); } catch (IllegalArgumentException ignored) { RESULT_IDS[i] = null; } }
             }
         } catch (Exception ex) { BlockPartyMod.LOGGER.error("Could not load Podium2 configuration.", ex); }
+        for (int i = 0; i < 3; i++) {
+            ServerLevel level = findLevel(server, SLOTS[i].dimension);
+            if (level != null && RESULT_IDS[i] != null) refreshSlot(level, i);
+        }
     }
 
     public static synchronized void save(MinecraftServer server) {
@@ -60,6 +66,7 @@ public final class Podium2Manager {
             String prefix = "slot." + (i + 1) + ".";
             p.setProperty(prefix + "dimension", slot.dimension);
             p.setProperty(prefix + "floor", slot.floor.getX() + "," + slot.floor.getY() + "," + slot.floor.getZ());
+            if (RESULT_IDS[i] != null) p.setProperty("result." + (i + 1), RESULT_IDS[i].toString());
         }
         Path file = file(server);
         try {
@@ -89,11 +96,12 @@ public final class Podium2Manager {
     }
 
     public static synchronized void clearResults(MinecraftServer server) {
-        for (int i = 0; i < 3; i++) { RESULT_IDS[i] = null; removeDisplays(server, i); }
+        for (int i = 0; i < 3; i++) { RESULT_IDS[i] = null; removeSlotEntities(server, i); }
+        save(server);
     }
 
     public static synchronized void publishResults(MinecraftServer server, List<UUID> placements) {
-        clearResults(server);
+        for (int i = 0; i < 3; i++) { RESULT_IDS[i] = null; removeSlotEntities(server, i); }
         for (int i = 0; i < Math.min(3, placements.size()); i++) {
             UUID uuid = placements.get(i);
             if (PlayerStatsManager.getRecord(uuid).name().equals("Unknown")) continue;
@@ -101,6 +109,7 @@ public final class Podium2Manager {
             ServerLevel level = findLevel(server, SLOTS[i].dimension);
             if (level != null) refreshSlot(level, i);
         }
+        save(server);
     }
 
     public static synchronized void paste(MinecraftServer server, int number) {
@@ -121,7 +130,7 @@ public final class Podium2Manager {
     }
 
     private static void refreshSlot(ServerLevel level, int index) {
-        removeDisplays(level, index);
+        removeSlotEntities(level, index);
         Slot slot = SLOTS[index];
         if (slot.floor == null || !level.dimension().location().toString().equals(slot.dimension)) return;
         UUID uuid = RESULT_IDS[index];
@@ -131,18 +140,31 @@ public final class Podium2Manager {
         Component name = Component.literal(record.name()).withStyle(PlayerStatsManager.getRankColor(PlayerStatsManager.getRank(record.points())));
         Component place = Component.literal("Kom på " + (index + 1) + ". plass").withStyle(placeColor);
         double x = slot.floor.getX() + 0.5, y = slot.floor.getY() + 2.25, z = slot.floor.getZ() + 0.5;
-        BlockPartyText.spawnTextDisplay(level, x, y, z, 90.0F, name, 1.0F, tag(index, "name"));
-        BlockPartyText.spawnTextDisplay(level, x, y - 0.28, z, 90.0F, place, 0.75F, tag(index, "place"));
+        PodiumNpcEntity npc = PodiumNpcEntities.PODIUM_NPC.get().create(level);
+        if (npc != null) {
+            npc.setPlayerProfile(uuid, record.name());
+            npc.moveTo(x, slot.floor.getY() + 1.0D, z, 90.0F, 0.0F);
+            npc.setYBodyRot(90.0F);
+            npc.setYHeadRot(90.0F);
+            npc.addTag(tag(index, "npc"));
+            npc.setNoAi(true);
+            npc.setNoGravity(true);
+            npc.setInvulnerable(true);
+            npc.noPhysics = true;
+            level.addFreshEntity(npc);
+        }
+        BlockPartyText.spawnTextDisplay(level, x, y + 0.22, z, 90.0F, name, 1.0F, tag(index, "name"));
+        BlockPartyText.spawnTextDisplay(level, x, y - 0.06, z, 90.0F, place, 0.75F, tag(index, "place"));
     }
 
-    private static void removeDisplays(MinecraftServer server, int index) {
-        for (ServerLevel level : server.getAllLevels()) removeDisplays(level, index);
+    private static void removeSlotEntities(MinecraftServer server, int index) {
+        for (ServerLevel level : server.getAllLevels()) removeSlotEntities(level, index);
     }
-    private static void removeDisplays(ServerLevel level, int index) {
+    private static void removeSlotEntities(ServerLevel level, int index) {
         for (Entity entity : level.getEntities().getAll()) {
-            if (entity instanceof Display.TextDisplay
-                    && (entity.getTags().contains(tag(index, "name")) || entity.getTags().contains(tag(index, "place"))))
-                entity.discard();
+            if (entity.getTags().contains(tag(index, "npc"))
+                    || entity.getTags().contains(tag(index, "name"))
+                    || entity.getTags().contains(tag(index, "place"))) entity.discard();
         }
     }
     private static String tag(int index, String line) { return TAG_PREFIX + (index + 1) + "_" + line; }
