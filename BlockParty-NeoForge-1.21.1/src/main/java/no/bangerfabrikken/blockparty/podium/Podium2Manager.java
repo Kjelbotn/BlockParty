@@ -236,7 +236,12 @@ public final class Podium2Manager {
     }
 
     private static void removeSlotEntities(MinecraftServer server, int index) {
-        for (ServerLevel level : server.getAllLevels()) removeSlotEntities(level, index, true);
+        removeSlotEntities(server, index, true);
+    }
+    private static void removeSlotEntities(MinecraftServer server, int index, boolean includePlacementLabel) {
+        for (ServerLevel level : server.getAllLevels()) {
+            removeSlotEntities(level, index, includePlacementLabel);
+        }
     }
     private static void removeSlotEntities(ServerLevel level, int index) {
         removeSlotEntities(level, index, true);
