@@ -30,7 +30,7 @@ public final class Podium2Manager {
     private static final UUID[] RESULT_IDS = new UUID[3];
 
     private Podium2Manager() {}
-    private static final class Slot { String dimension; BlockPos floor; }
+    private static final class Slot { String dimension; BlockPos floor; String textDimension; double textX, textY, textZ; boolean textSet; }
 
     public static synchronized void load(MinecraftServer server) {
         for (Slot slot : SLOTS) { slot.dimension = null; slot.floor = null; }
@@ -48,6 +48,14 @@ public final class Podium2Manager {
                 if (xyz.length != 3) continue;
                 SLOTS[i].dimension = dim;
                 SLOTS[i].floor = new BlockPos(Integer.parseInt(xyz[0]), Integer.parseInt(xyz[1]), Integer.parseInt(xyz[2]));
+                String textDimension = p.getProperty(prefix + "textDimension", "");
+                if (!textDimension.isBlank()) {
+                    SLOTS[i].textDimension = textDimension;
+                    SLOTS[i].textX = Double.parseDouble(p.getProperty(prefix + "textX", "0"));
+                    SLOTS[i].textY = Double.parseDouble(p.getProperty(prefix + "textY", "0"));
+                    SLOTS[i].textZ = Double.parseDouble(p.getProperty(prefix + "textZ", "0"));
+                    SLOTS[i].textSet = true;
+                }
                 String result = p.getProperty("result." + (i + 1), "");
                 if (!result.isBlank()) { try { RESULT_IDS[i] = UUID.fromString(result); } catch (IllegalArgumentException ignored) { RESULT_IDS[i] = null; } }
             }
@@ -66,6 +74,12 @@ public final class Podium2Manager {
             String prefix = "slot." + (i + 1) + ".";
             p.setProperty(prefix + "dimension", slot.dimension);
             p.setProperty(prefix + "floor", slot.floor.getX() + "," + slot.floor.getY() + "," + slot.floor.getZ());
+            if (slot.textSet && slot.textDimension != null) {
+                p.setProperty(prefix + "textDimension", slot.textDimension);
+                p.setProperty(prefix + "textX", Double.toString(slot.textX));
+                p.setProperty(prefix + "textY", Double.toString(slot.textY));
+                p.setProperty(prefix + "textZ", Double.toString(slot.textZ));
+            }
             if (RESULT_IDS[i] != null) p.setProperty("result." + (i + 1), RESULT_IDS[i].toString());
         }
         Path file = file(server);
@@ -93,6 +107,20 @@ public final class Podium2Manager {
         slot.floor = feet.below().immutable();
         save(server);
         refreshSlot(level, number - 1);
+    }
+
+    /** Saves one shared anchor for the two fixed text lines of a podium slot. */
+    public static synchronized void setTextPosition(MinecraftServer server, ServerPlayer player, int number) {
+        checkSlot(number);
+        Slot slot = SLOTS[number - 1];
+        slot.textDimension = player.serverLevel().dimension().location().toString();
+        slot.textX = player.getX();
+        slot.textY = player.getY() + 2.0D;
+        slot.textZ = player.getZ();
+        slot.textSet = true;
+        save(server);
+        ServerLevel podiumLevel = findLevel(server, slot.dimension);
+        if (podiumLevel != null && RESULT_IDS[number - 1] != null) refreshSlot(podiumLevel, number - 1);
     }
 
     public static synchronized void clearResults(MinecraftServer server) {
@@ -140,6 +168,9 @@ public final class Podium2Manager {
         Component name = Component.literal(record.name()).withStyle(PlayerStatsManager.getRankColor(PlayerStatsManager.getRank(record.points())));
         Component place = Component.literal("Kom på " + (index + 1) + ". plass").withStyle(placeColor);
         double x = slot.floor.getX() + 0.5, y = slot.floor.getY() + 2.25, z = slot.floor.getZ() + 0.5;
+        double textX = slot.textSet && level.dimension().location().toString().equals(slot.textDimension) ? slot.textX : x;
+        double textY = slot.textSet && level.dimension().location().toString().equals(slot.textDimension) ? slot.textY : y;
+        double textZ = slot.textSet && level.dimension().location().toString().equals(slot.textDimension) ? slot.textZ : z;
         PodiumNpcEntity npc = PodiumNpcEntities.PODIUM_NPC.get().create(level);
         if (npc != null) {
             npc.setPlayerProfile(uuid, record.name());
@@ -153,8 +184,8 @@ public final class Podium2Manager {
             npc.noPhysics = true;
             level.addFreshEntity(npc);
         }
-        BlockPartyText.spawnTextDisplay(level, x, y + 0.22, z, 90.0F, name, 1.0F, tag(index, "name"));
-        BlockPartyText.spawnTextDisplay(level, x, y - 0.06, z, 90.0F, place, 0.75F, tag(index, "place"));
+        BlockPartyText.spawnTextDisplay(level, textX, textY + 0.16, textZ, 90.0F, name, 1.0F, tag(index, "name"));
+        BlockPartyText.spawnTextDisplay(level, textX, textY - 0.16, textZ, 90.0F, place, 0.75F, tag(index, "place"));
     }
 
     private static void removeSlotEntities(MinecraftServer server, int index) {
