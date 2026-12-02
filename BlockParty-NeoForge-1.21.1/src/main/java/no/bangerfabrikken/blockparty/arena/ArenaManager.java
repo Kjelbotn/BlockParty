@@ -174,15 +174,19 @@ public final class ArenaManager {
             String desiredState = matchArena != null ? "match:" + matchArena.getId()
                     : lobbyArena != null ? "lobby:" + lobbyArena.getId() : "none";
             String previousState = enforcedSidebarStates.put(player.getUUID(), desiredState);
-            if (desiredState.equals(previousState)) continue;
 
+            // Re-send the active match objective while the match is live. The server
+            // can reset a player's display slot during teleport/respawn; a one-time
+            // transition-only packet is not reliable for the whole match.
             if (matchArena != null) {
                 matchArena.sendMatchSidebarTo(player);
-            } else if (lobbyArena != null) {
-                lobbyArena.sendLobbyStatsSidebarTo(player);
-            } else {
-                player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetDisplayObjectivePacket(
-                        DisplaySlot.SIDEBAR, null));
+            } else if (!desiredState.equals(previousState)) {
+                if (lobbyArena != null) {
+                    lobbyArena.sendLobbyStatsSidebarTo(player);
+                } else {
+                    player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetDisplayObjectivePacket(
+                            DisplaySlot.SIDEBAR, null));
+                }
             }
         }
     }
