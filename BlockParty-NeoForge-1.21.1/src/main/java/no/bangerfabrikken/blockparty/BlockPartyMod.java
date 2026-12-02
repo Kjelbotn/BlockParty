@@ -36,6 +36,7 @@ import no.bangerfabrikken.blockparty.arena.DailyChallengeManager;
 import no.bangerfabrikken.blockparty.arena.PlayerStatsManager;
 import no.bangerfabrikken.blockparty.arena.MusicTrackManager;
 import no.bangerfabrikken.blockparty.podium.Podium2Manager;
+import no.bangerfabrikken.blockparty.podium.PodiumNpcEntities;
 import no.bangerfabrikken.blockparty.command.BlockPartyCommands;
 import no.bangerfabrikken.blockparty.sound.ModSounds;
 import org.slf4j.Logger;
@@ -77,6 +78,7 @@ public final class BlockPartyMod {
         NeoForge.EVENT_BUS.addListener(this::onLivingAttack);
         NeoForge.EVENT_BUS.addListener(this::onLivingFall);
         ModSounds.register(modEventBus);
+        PodiumNpcEntities.register(modEventBus);
 
         LOGGER.info("BlockParty {} initialised", "0.19.14-alpha");
     }
