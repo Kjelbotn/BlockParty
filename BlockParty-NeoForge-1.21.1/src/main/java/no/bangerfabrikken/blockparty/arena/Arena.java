@@ -4097,15 +4097,15 @@ public final class Arena {
         ACTIVE_LOBBY_STATS_VIEWERS.add(player.getUUID());
         PlayerStatsManager.PlayerRecord record = PlayerStatsManager.getRecord(player.getUUID());
         PlayerStatsManager.Rank rank = PlayerStatsManager.getRank(record.points());
-        // The sidebar's right wall is defined by the Games Played row.
-        // Three non-breaking spaces guarantee a visible gap before its value.
-        int targetValueRightEdge = minecraftTextWidth("Games Played:") + 12
-                + minecraftTextWidth(Integer.toString(record.gamesPlayed()));
+        // Fixed two-column layout: the longest label ("Games Played:") gets
+        // exactly four normal spaces before the value column. Shorter labels
+        // are padded to that same pixel position; values never move with labels.
+        int valueColumnX = minecraftTextWidth("Games Played:") + 4 * minecraftTextWidth(" ");
         Component[] rows = {
-                alignedLobbyStat("Points:", record.points(), targetValueRightEdge),
-                alignedLobbyStat("Games Played:", record.gamesPlayed(), targetValueRightEdge),
-                alignedLobbyStat("Placings:", record.podiums(), targetValueRightEdge),
-                alignedLobbyStat("Victories:", record.wins(), targetValueRightEdge)
+                alignedLobbyStat("Points:", record.points(), valueColumnX),
+                alignedLobbyStat("Games Played:", record.gamesPlayed(), valueColumnX),
+                alignedLobbyStat("Placings:", record.podiums(), valueColumnX),
+                alignedLobbyStat("Victories:", record.wins(), valueColumnX)
         };
         boolean objectiveAlreadyKnown = lobbyStatsObjectivesKnownByClient.contains(player.getUUID());
         if (!objectiveAlreadyKnown && !objectiveCreated) {
@@ -4138,13 +4138,14 @@ public final class Arena {
         player.connection.send(new ClientboundSetDisplayObjectivePacket(DisplaySlot.SIDEBAR, objective));
     }
 
-    private static Component alignedLobbyStat(String label, int value, int targetValueRightEdge) {
-        int gapWidth = Math.max(0, targetValueRightEdge
-                - minecraftTextWidth(label) - minecraftTextWidth(Integer.toString(value)));
-        int gapSpaces = gapWidth / 4;
-        int remainingPixels = gapWidth % 4;
-        String padding = "\u00A0".repeat(gapSpaces) + "\u200A".repeat(remainingPixels);
-        return Component.literal(label + padding).withStyle(ChatFormatting.AQUA)
+    private static Component alignedLobbyStat(String label, int value, int valueColumnX) {
+        int gapWidth = Math.max(0, valueColumnX - minecraftTextWidth(label));
+        int fullSpaces = gapWidth / 4;
+        int partialWidth = gapWidth % 4;
+        Component gap = Component.literal(" ".repeat(fullSpaces));
+        if (partialWidth > 0) gap = gap.append(Component.literal("\u200A".repeat(partialWidth)));
+        return Component.literal(label).withStyle(ChatFormatting.AQUA)
+                .append(gap)
                 .append(Component.literal(Integer.toString(value)).withStyle(ChatFormatting.RED));
     }
 
