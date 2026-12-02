@@ -7,6 +7,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.scores.DisplaySlot;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.LevelResource;
 import no.bangerfabrikken.blockparty.BlockPartyMod;
@@ -19,6 +20,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Properties;
 import java.util.UUID;
@@ -29,6 +31,7 @@ public final class ArenaManager {
 
     private final Map<String, Arena> arenas = new LinkedHashMap<>();
     private int lobbyItemRefreshTicks;
+    private final Map<UUID, String> enforcedSidebarStates = new HashMap<>();
 
     private ArenaManager() {
     }
@@ -143,6 +146,45 @@ public final class ArenaManager {
         for (Arena arena : arenas.values()) {
             arena.tick(server);
         }
+        enforceSidebarVisibility(server);
+    }
+
+    /**
+     * Owns the final per-player sidebar decision. This also clears a legacy global
+     * bp_match sidebar persisted by older BlockParty builds in scoreboard.dat.
+     */
+    private void enforceSidebarVisibility(MinecraftServer server) {
+        var globalSidebar = server.getScoreboard().getDisplayObjective(DisplaySlot.SIDEBAR);
+        if (globalSidebar != null && "bp_match".equals(globalSidebar.getName())) {
+            server.getScoreboard().setDisplayObjective(DisplaySlot.SIDEBAR, null);
+        }
+
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            Arena matchArena = null;
+            Arena lobbyArena = null;
+            for (Arena arena : arenas.values()) {
+                if (matchArena == null && arena.shouldShowMatchSidebarTo(player)) {
+                    matchArena = arena;
+                }
+                if (lobbyArena == null && arena.hasLobbyStatsSidebarFor(player.getUUID())) {
+                    lobbyArena = arena;
+                }
+            }
+
+            String desiredState = matchArena != null ? "match:" + matchArena.getId()
+                    : lobbyArena != null ? "lobby:" + lobbyArena.getId() : "none";
+            String previousState = enforcedSidebarStates.put(player.getUUID(), desiredState);
+            if (desiredState.equals(previousState)) continue;
+
+            if (matchArena != null) {
+                matchArena.sendMatchSidebarTo(player);
+            } else if (lobbyArena != null) {
+                lobbyArena.sendLobbyStatsSidebarTo(player);
+            } else {
+                player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetDisplayObjectivePacket(
+                        DisplaySlot.SIDEBAR, null));
+            }
+        }
     }
 
     /** True when a player is physically inside any BlockParty lobby, arena or spectator footprint. */
@@ -187,6 +229,7 @@ public final class ArenaManager {
     }
 
     public void handleLogout(ServerPlayer player) {
+        enforcedSidebarStates.remove(player.getUUID());
         Arena arena = findArena(player.getUUID());
         if (arena != null) arena.handleLogout(player);
     }
