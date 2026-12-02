@@ -4091,17 +4091,16 @@ public final class Arena {
         ACTIVE_LOBBY_STATS_VIEWERS.add(player.getUUID());
         PlayerStatsManager.PlayerRecord record = PlayerStatsManager.getRecord(player.getUUID());
         PlayerStatsManager.Rank rank = PlayerStatsManager.getRank(record.points());
-        // Align the final digit using figure spaces, whose advance matches a digit.
-        // Ordinary spaces are 4 px wide while digits are 5 px, so they cannot align
-        // every possible number length exactly.
-        int valueColumnDigits = Math.max(
-                Math.max(Integer.toString(record.points()).length(), Integer.toString(record.gamesPlayed()).length()),
-                Math.max(Integer.toString(record.podiums()).length(), Integer.toString(record.wins()).length()));
+        int targetValueRightEdge = Math.max(
+                Math.max(minecraftTextWidth("Points:") + minecraftTextWidth(Integer.toString(record.points())),
+                        minecraftTextWidth("Games Played:") + minecraftTextWidth(Integer.toString(record.gamesPlayed()))),
+                Math.max(minecraftTextWidth("Placings:") + minecraftTextWidth(Integer.toString(record.podiums())),
+                        minecraftTextWidth("Victories:") + minecraftTextWidth(Integer.toString(record.wins()))));
         Component[] rows = {
-                alignedLobbyStat("Points:", record.points(), valueColumnDigits),
-                alignedLobbyStat("Games Played:", record.gamesPlayed(), valueColumnDigits),
-                alignedLobbyStat("Placings:", record.podiums(), valueColumnDigits),
-                alignedLobbyStat("Victories:", record.wins(), valueColumnDigits)
+                alignedLobbyStat("Points:", record.points(), targetValueRightEdge),
+                alignedLobbyStat("Games Played:", record.gamesPlayed(), targetValueRightEdge),
+                alignedLobbyStat("Placings:", record.podiums(), targetValueRightEdge),
+                alignedLobbyStat("Victories:", record.wins(), targetValueRightEdge)
         };
         boolean objectiveAlreadyKnown = lobbyStatsObjectivesKnownByClient.contains(player.getUUID());
         if (!objectiveAlreadyKnown && !objectiveCreated) {
@@ -4134,15 +4133,13 @@ public final class Arena {
         player.connection.send(new ClientboundSetDisplayObjectivePacket(DisplaySlot.SIDEBAR, objective));
     }
 
-    private static Component alignedLobbyStat(String label, int value, int valueColumnDigits) {
-        final int labelColumnWidth = ((minecraftTextWidth("Games Played:") + 3) / 4) * 4;
-        int labelPaddingSpaces = Math.max(0, (labelColumnWidth - minecraftTextWidth(label) + 3) / 4);
-        String number = Integer.toString(value);
-        // Keep the value column left-aligned: every number starts immediately
-        // after the same label column, regardless of how many digits it contains.
+    private static Component alignedLobbyStat(String label, int value, int targetValueRightEdge) {
+        int gapWidth = Math.max(0, targetValueRightEdge
+                - minecraftTextWidth(label) - minecraftTextWidth(Integer.toString(value)));
+        int gapSpaces = gapWidth / 4;
         return Component.literal(label).withStyle(ChatFormatting.AQUA)
-                .append(Component.literal(" ".repeat(labelPaddingSpaces)))
-                .append(Component.literal(number).withStyle(ChatFormatting.RED));
+                .append(Component.literal(" ".repeat(gapSpaces)))
+                .append(Component.literal(Integer.toString(value)).withStyle(ChatFormatting.RED));
     }
 
     /** Pixel advances from Minecraft's default 5x8 font for these ASCII labels. */
