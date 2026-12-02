@@ -126,6 +126,24 @@ public final class Podium2Manager {
         if (podiumLevel != null && RESULT_IDS[number - 1] != null) refreshSlot(podiumLevel, number - 1);
     }
 
+    /** Removes only the two text displays for a slot and clears its saved text anchor. */
+    public static synchronized void clearTextPosition(MinecraftServer server, int number) {
+        checkSlot(number);
+        Slot slot = SLOTS[number - 1];
+        slot.textDimension = null;
+        slot.textX = slot.textY = slot.textZ = 0.0D;
+        slot.textSet = false;
+        for (ServerLevel level : server.getAllLevels()) {
+            for (Entity entity : level.getEntities().getAll()) {
+                if (entity.getTags().contains(tag(number - 1, "name"))
+                        || entity.getTags().contains(tag(number - 1, "place"))) {
+                    entity.discard();
+                }
+            }
+        }
+        save(server);
+    }
+
     public static synchronized void clearResults(MinecraftServer server) {
         for (int i = 0; i < 3; i++) { RESULT_IDS[i] = null; removeSlotEntities(server, i); }
         save(server);
