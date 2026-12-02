@@ -1419,10 +1419,12 @@ public final class Arena {
             for (int z = ringMinZ; z <= ringMaxZ; z++) {
                 BlockPos bottomBorder = new BlockPos(x, ringMinY, z);
                 BlockPos topBorder = new BlockPos(x, ringMaxY, z);
-                if (BlockPartyColors.isConcrete(level.getBlockState(bottomBorder))) {
+                if (bottomBorder.getY() != 248 && bottomBorder.getY() != 251
+                        && BlockPartyColors.isConcrete(level.getBlockState(bottomBorder))) {
                     level.setBlock(bottomBorder, Blocks.GRAY_CONCRETE.defaultBlockState(), 3);
                 }
-                if (BlockPartyColors.isConcrete(level.getBlockState(topBorder))) {
+                if (topBorder.getY() != 248 && topBorder.getY() != 251
+                        && BlockPartyColors.isConcrete(level.getBlockState(topBorder))) {
                     level.setBlock(topBorder, Blocks.GRAY_CONCRETE.defaultBlockState(), 3);
                 }
             }
@@ -1435,6 +1437,9 @@ public final class Arena {
         // middle courses are allowed to change during a match.
         for (int x = ringMinX; x <= ringMaxX; x++) {
             for (int y = ringMinY + 1; y <= ringMinY + 2 && y < ringMaxY; y++) {
+                // Absolute world heights 248 and 251 are fixed frame courses.
+                // Do not normalize or add them to the recolour/restore snapshot.
+                if (y == 248 || y == 251) continue;
                 for (int z = ringMinZ; z <= ringMaxZ; z++) {
                     BlockPos ringBlock = new BlockPos(x, y, z);
                     BlockState ringState = level.getBlockState(ringBlock);
