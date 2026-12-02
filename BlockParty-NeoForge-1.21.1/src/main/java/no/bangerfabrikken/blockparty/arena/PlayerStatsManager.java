@@ -263,7 +263,7 @@ public final class PlayerStatsManager {
             }
         }
         player.sendSystemMessage(Component.empty());
-        player.sendSystemMessage(Component.literal(" ".repeat(52))
+        player.sendSystemMessage(Component.literal(" ".repeat(50))
                 .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH));
     }
 
@@ -337,7 +337,7 @@ public final class PlayerStatsManager {
         }
 
         player.sendSystemMessage(Component.empty());
-        player.sendSystemMessage(Component.literal(" ".repeat(47))
+        player.sendSystemMessage(Component.literal(" ".repeat(46))
                 .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH));
     }
 
