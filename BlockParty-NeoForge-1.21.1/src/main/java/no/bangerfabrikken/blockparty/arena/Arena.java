@@ -4142,7 +4142,7 @@ public final class Arena {
         int gapWidth = Math.max(0, valueColumnX - minecraftTextWidth(label));
         int fullSpaces = gapWidth / 4;
         int partialWidth = gapWidth % 4;
-        Component gap = Component.literal(" ".repeat(fullSpaces));
+        MutableComponent gap = Component.literal(" ".repeat(fullSpaces));
         if (partialWidth > 0) gap = gap.append(Component.literal("\u200A".repeat(partialWidth)));
         return Component.literal(label).withStyle(ChatFormatting.AQUA)
                 .append(gap)
