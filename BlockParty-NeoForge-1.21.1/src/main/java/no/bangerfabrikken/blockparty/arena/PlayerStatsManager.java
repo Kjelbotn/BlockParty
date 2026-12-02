@@ -233,7 +233,7 @@ public final class PlayerStatsManager {
 
     public static void sendLeaderboard(ServerPlayer player) {
         List<PlayerRecord> top = topPlayers(5);
-        final int headingStrokesPerSide = 13;
+        final int headingStrokesPerSide = 12;
         Component heading = Component.literal(" ".repeat(headingStrokesPerSide))
                 .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH)
                 .append(Component.literal(" ").withStyle(ChatFormatting.GREEN))
@@ -262,7 +262,7 @@ public final class PlayerStatsManager {
         }
         player.sendSystemMessage(Component.empty());
         // Match the visual width of the 13-stroke-per-side heading.
-        player.sendSystemMessage(Component.literal(" ".repeat(43))
+        player.sendSystemMessage(Component.literal(" ".repeat(48))
                 .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH));
     }
 
