@@ -71,7 +71,11 @@ public final class BlockPartyCommands {
                                         .executes(context -> setPodium2(context.getSource(), IntegerArgumentType.getInteger(context, "slot")))))
                         .then(Commands.literal("paste")
                                 .then(Commands.argument("slot", IntegerArgumentType.integer(1, 3))
-                                        .executes(context -> pastePodium2(context.getSource(), IntegerArgumentType.getInteger(context, "slot"))))))
+                                        .executes(context -> pastePodium2(context.getSource(), IntegerArgumentType.getInteger(context, "slot")))))
+                        .then(Commands.literal("text")
+                                .then(Commands.literal("set")
+                                        .then(Commands.argument("slot", IntegerArgumentType.integer(1, 3))
+                                                .executes(context -> setPodium2Text(context.getSource(), IntegerArgumentType.getInteger(context, "slot"))))))
                 .then(Commands.literal("region1")
                         .requires(source -> source.hasPermission(2))
                         .then(Commands.argument("id", StringArgumentType.word())
@@ -388,6 +392,18 @@ public final class BlockPartyCommands {
             source.sendSuccess(() -> Component.literal("Podium2 plass " + slot + " er lagret.").withStyle(ChatFormatting.GREEN), true);
             return 1;
         } catch (IllegalArgumentException ex) {
+            source.sendFailure(Component.literal(ex.getMessage()));
+            return 0;
+        }
+    }
+
+    private static int setPodium2Text(CommandSourceStack source, int slot) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        try {
+            Podium2Manager.setTextPosition(source.getServer(), player, slot);
+            source.sendSuccess(() -> Component.literal("Tekstposisjon for podiumplass " + slot + " er lagret (begge linjene).").withStyle(ChatFormatting.GREEN), true);
+            return 1;
+        } catch (IllegalArgumentException | IllegalStateException ex) {
             source.sendFailure(Component.literal(ex.getMessage()));
             return 0;
         }
