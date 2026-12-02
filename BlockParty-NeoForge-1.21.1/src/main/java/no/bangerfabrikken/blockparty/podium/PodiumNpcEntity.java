@@ -5,6 +5,8 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.EntityType;
+import com.mojang.authlib.GameProfile;
+import com.mojang.authlib.properties.Property;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -18,6 +20,10 @@ public final class PodiumNpcEntity extends PathfinderMob {
             SynchedEntityData.defineId(PodiumNpcEntity.class, EntityDataSerializers.OPTIONAL_UUID);
     private static final EntityDataAccessor<String> PLAYER_NAME =
             SynchedEntityData.defineId(PodiumNpcEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<String> SKIN_TEXTURE =
+            SynchedEntityData.defineId(PodiumNpcEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<String> SKIN_SIGNATURE =
+            SynchedEntityData.defineId(PodiumNpcEntity.class, EntityDataSerializers.STRING);
 
     public PodiumNpcEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -25,6 +31,7 @@ public final class PodiumNpcEntity extends PathfinderMob {
         setNoGravity(true);
         setInvulnerable(true);
         setSilent(true);
+        setPersistenceRequired();
         noPhysics = true;
     }
 
@@ -33,15 +40,45 @@ public final class PodiumNpcEntity extends PathfinderMob {
         super.defineSynchedData(builder);
         builder.define(PLAYER_ID, Optional.empty());
         builder.define(PLAYER_NAME, "");
+        builder.define(SKIN_TEXTURE, "");
+        builder.define(SKIN_SIGNATURE, "");
     }
 
-    public void setPlayerProfile(UUID uuid, String name) {
-        entityData.set(PLAYER_ID, Optional.ofNullable(uuid));
-        entityData.set(PLAYER_NAME, name == null ? "" : name);
+    public void setPlayerProfile(GameProfile profile) {
+        entityData.set(PLAYER_ID, Optional.ofNullable(profile == null ? null : profile.getId()));
+        entityData.set(PLAYER_NAME, profile == null ? "" : profile.getName());
+        String texture = "";
+        String signature = "";
+        if (profile != null) {
+            var properties = profile.getProperties().get("textures");
+            if (!properties.isEmpty()) {
+                Property property = properties.iterator().next();
+                texture = property.value();
+                signature = property.hasSignature() ? property.signature() : "";
+            }
+        }
+        entityData.set(SKIN_TEXTURE, texture);
+        entityData.set(SKIN_SIGNATURE, signature);
     }
 
     public UUID getPlayerId() { return entityData.get(PLAYER_ID).orElse(null); }
     public String getPlayerName() { return entityData.get(PLAYER_NAME); }
+    public String getSkinTexture() { return entityData.get(SKIN_TEXTURE); }
+    public String getSkinSignature() { return entityData.get(SKIN_SIGNATURE); }
+
+    public GameProfile getSkinProfile() {
+        UUID uuid = getPlayerId();
+        if (uuid == null) return null;
+        GameProfile profile = new GameProfile(uuid, getPlayerName());
+        String texture = getSkinTexture();
+        if (!texture.isBlank()) {
+            String signature = getSkinSignature();
+            profile.getProperties().put("textures", signature.isBlank()
+                    ? new Property("textures", texture)
+                    : new Property("textures", texture, signature));
+        }
+        return profile;
+    }
 
     @Override
     protected void registerGoals() { }
@@ -51,8 +88,12 @@ public final class PodiumNpcEntity extends PathfinderMob {
         super.tick();
         setDeltaMovement(Vec3.ZERO);
         setNoGravity(true);
+        setPersistenceRequired();
         noPhysics = true;
     }
+
+    @Override
+    public boolean removeWhenFarAway(double distanceToClosestPlayer) { return false; }
 
     @Override
     public boolean isPushable() { return false; }
@@ -72,17 +113,22 @@ public final class PodiumNpcEntity extends PathfinderMob {
         UUID uuid = getPlayerId();
         if (uuid != null) tag.putUUID("BlockPartyPlayerId", uuid);
         tag.putString("BlockPartyPlayerName", getPlayerName());
+        tag.putString("BlockPartySkinTexture", getSkinTexture());
+        tag.putString("BlockPartySkinSignature", getSkinSignature());
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
-        setPlayerProfile(tag.hasUUID("BlockPartyPlayerId") ? tag.getUUID("BlockPartyPlayerId") : null,
-                tag.getString("BlockPartyPlayerName"));
+        entityData.set(PLAYER_ID, tag.hasUUID("BlockPartyPlayerId") ? Optional.of(tag.getUUID("BlockPartyPlayerId")) : Optional.empty());
+        entityData.set(PLAYER_NAME, tag.getString("BlockPartyPlayerName"));
+        entityData.set(SKIN_TEXTURE, tag.getString("BlockPartySkinTexture"));
+        entityData.set(SKIN_SIGNATURE, tag.getString("BlockPartySkinSignature"));
         setNoAi(true);
         setNoGravity(true);
         setInvulnerable(true);
         setSilent(true);
+        setPersistenceRequired();
         noPhysics = true;
     }
 }
