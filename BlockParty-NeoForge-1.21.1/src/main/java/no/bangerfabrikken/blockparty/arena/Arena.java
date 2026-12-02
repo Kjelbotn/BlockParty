@@ -1428,14 +1428,13 @@ public final class Arena {
             }
         }
 
-        // Frame layout is fixed: gray / white / white / gray. Only rows 2 and 3
-        // are colour indicators. Older builds may
-        // have left them in a previous match colour, so normalize every
-        // concrete block in these two rows to white before taking the snapshot.
-        // The snapshot is then the source of truth for both recolouring and
-        // restoring the idle white state.
+        // The configured frame is exactly four concrete courses high:
+        // bottom gray, two white colour indicators, top gray. Do not scan
+        // every Y level between the borders: that can turn unrelated parts
+        // of a taller selection white. Only the two explicitly defined
+        // middle courses are allowed to change during a match.
         for (int x = ringMinX; x <= ringMaxX; x++) {
-            for (int y = ringMinY + 1; y < ringMaxY; y++) {
+            for (int y = ringMinY + 1; y <= ringMinY + 2 && y < ringMaxY; y++) {
                 for (int z = ringMinZ; z <= ringMaxZ; z++) {
                     BlockPos ringBlock = new BlockPos(x, y, z);
                     BlockState ringState = level.getBlockState(ringBlock);
