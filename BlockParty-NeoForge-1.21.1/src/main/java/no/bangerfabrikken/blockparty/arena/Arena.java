@@ -1501,10 +1501,12 @@ public final class Arena {
 
     private void restoreOriginalArenaAccents() {
         if (level == null) return;
+        // Keep the white indicator positions cached between matches. Clearing
+        // this snapshot here would make every match after the first unable to
+        // recolour the frame, because captureArenaAccents() runs on arena load.
         for (Map.Entry<BlockPos, BlockState> entry : originalArenaAccentSnapshot.entrySet()) {
-            level.setBlock(entry.getKey(), entry.getValue(), 3);
+            level.setBlock(entry.getKey(), Blocks.WHITE_CONCRETE.defaultBlockState(), 3);
         }
-        originalArenaAccentSnapshot.clear();
         setDjLights(true);
     }
 
