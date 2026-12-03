@@ -498,5 +498,45 @@
         "volume": 1
       }
     ]
+  },
+  "music_atom_bomb_baby": {
+    "subtitle": "subtitles.blockparty.music_atom_bomb_baby",
+    "sounds": [
+      {
+        "name": "blockparty:music/atom_bomb_baby",
+        "stream": true,
+        "volume": 1
+      }
+    ]
+  },
+  "music_uranium_fever": {
+    "subtitle": "subtitles.blockparty.music_uranium_fever",
+    "sounds": [
+      {
+        "name": "blockparty:music/uranium_fever",
+        "stream": true,
+        "volume": 1
+      }
+    ]
+  },
+  "music_bremsespor": {
+    "subtitle": "subtitles.blockparty.music_bremsespor",
+    "sounds": [
+      {
+        "name": "blockparty:music/bremsespor",
+        "stream": true,
+        "volume": 1
+      }
+    ]
+  },
+  "music_liten_tiss": {
+    "subtitle": "subtitles.blockparty.music_liten_tiss",
+    "sounds": [
+      {
+        "name": "blockparty:music/liten_tiss",
+        "stream": true,
+        "volume": 1
+      }
+    ]
   }
 }
