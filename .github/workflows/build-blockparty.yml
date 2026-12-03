@@ -109,8 +109,8 @@ jobs:
               tracks = playlist.get("tracks")
               if not isinstance(tracks, list) or not tracks:
                   raise SystemExit(f"{playlist_path.name} must contain a non-empty tracks array")
-              if len(tracks) > 27:
-                  raise SystemExit(f"{playlist_path.name} has {len(tracks)} tracks; the voting menu supports 27")
+              if len(tracks) > 36:
+                  raise SystemExit(f"{playlist_path.name} has {len(tracks)} tracks; the voting menu supports 36")
               for entry in tracks:
                   if not isinstance(entry, dict):
                       raise SystemExit("Every playlist track must be a JSON object")
