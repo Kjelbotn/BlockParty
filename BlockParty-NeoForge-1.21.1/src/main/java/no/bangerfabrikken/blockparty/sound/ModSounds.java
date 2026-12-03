@@ -50,6 +50,10 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_DASEDUFT_I_LUFTEN = musicSound("music_daseduft_i_luften");
     public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_PINK_CLOUD = musicSound("music_pink_cloud");
     public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_JAHN_TEIGEN_OPTIMIST = musicSound("music_jahn_teigen_optimist");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_ATOM_BOMB_BABY = musicSound("music_atom_bomb_baby");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_URANIUM_FEVER = musicSound("music_uranium_fever");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_BREMSESPOR = musicSound("music_bremsespor");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_LITEN_TISS = musicSound("music_liten_tiss");
     public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_XMAS_OSLO_GOSPELKOR_EN_STJERNE = musicSound("music_oslo_gospelkor_en_stjerne_skinner_i_natt");
     public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_XMAS_TRAVELLIN_STRAWBERRIES_STOVEL_DANCE = musicSound("music_travellin_strawberries_the_stovel_dance");
     public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_XMAS_SOLVGUTTENE_DEILIG_ER_JORDEN = musicSound("music_solvguttene_deilig_er_jorden");
