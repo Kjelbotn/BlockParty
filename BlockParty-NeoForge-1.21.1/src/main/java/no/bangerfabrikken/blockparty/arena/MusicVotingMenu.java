@@ -23,9 +23,9 @@ import java.util.UUID;
 /** Server-authoritative, non-transferable chest GUI with a horizontal row of song choices. */
 final class MusicVotingMenu extends ChestMenu {
     private static final int ROWS = 6;
-    private static final int FIRST_ROW = 2;
+    private static final int FIRST_ROW = 1;
     private static final int MAX_COLUMNS = 9;
-    private static final int MAX_VISIBLE_TRACKS = 27;
+    private static final int MAX_VISIBLE_TRACKS = 36;
     private final Arena arena;
     private final SimpleContainer songContainer;
     private final UUID viewerId;
