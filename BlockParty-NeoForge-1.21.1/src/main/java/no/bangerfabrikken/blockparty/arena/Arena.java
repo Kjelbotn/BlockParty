@@ -4323,7 +4323,7 @@ public final class Arena {
                 : (round <= 5 ? 0 : round <= 10 ? 6 : round <= 15 ? 12 : round <= 20 ? 19 : 24);
         int maxPattern = "xmas".equals(id)
                 ? (round <= 5 ? 11 : round <= 10 ? 19 : round <= 15 ? 25 : round <= 20 ? 29 : 31)
-                : (round <= 5 ? 12 : round <= 10 ? 22 : round <= 15 ? 29 : round <= 20 ? 40 : 43);
+                : (round <= 5 ? 12 : round <= 10 ? 22 : round <= 15 ? 29 : round <= 20 ? 40 : 55);
         int patternCount = maxPattern - minPattern + 1;
         int pattern;
         // Xmas occasionally gets a dedicated festive pixel-art motif instead of
@@ -4513,6 +4513,64 @@ public final class Arena {
                     int hash = Math.floorMod(gx * 43 + gz * 71 + gx * gz * 13, 97);
                     index = hash + ((gx + gz) % 2 == 0 ? 0 : colors.size() / 2) + twist;
                 } // fractured colour islands
+                case 44 -> {
+                    int gx = x / 4, gz = z / 4;
+                    index = (gx * 3 + gz * 5 + ((gx + gz) % 2) * 7) + twist;
+                } // chunky offset checker blocks
+                case 45 -> {
+                    int quadrant = (dx >= 0 ? 1 : 0) + (dz >= 0 ? 2 : 0);
+                    int localX = Math.floorMod(ax + quadrant * 3, 12);
+                    int localZ = Math.floorMod(az + quadrant * 5, 12);
+                    index = (localX / 2 + localZ / 2 + quadrant * 3) + twist;
+                } // four rotating colour quadrants
+                case 46 -> {
+                    int diamond = Math.abs(dx) + Math.abs(dz);
+                    index = diamond / 2 + Math.floorMod(dx - dz, 5) * 2 + twist;
+                } // layered diamond lattice
+                case 47 -> {
+                    int lane = Math.floorMod(x + z * 2, 18);
+                    index = (lane < 9 ? lane : 17 - lane) + (z / 5) * 2 + twist;
+                } // folded zig-zag ribbons
+                case 48 -> {
+                    double angle = Math.atan2(dz, dx);
+                    int spoke = Math.floorMod((int) Math.floor(angle * 16.0 / (Math.PI * 2.0)), 16);
+                    int radius = (int) Math.floor(Math.hypot(dx, dz) / 3.0);
+                    index = spoke * 2 + radius + twist;
+                } // sixteen radial spokes
+                case 49 -> {
+                    int gx = x / 5, gz = z / 5;
+                    int edge = Math.min(Math.min(x % 5, 4 - x % 5), Math.min(z % 5, 4 - z % 5));
+                    index = gx * 7 + gz * 11 + (edge == 0 ? 0 : 5) + twist;
+                } // framed square mosaic cells
+                case 50 -> {
+                    double waveA = Math.sin((x + z) * 0.22);
+                    double waveB = Math.sin((x - z) * 0.31);
+                    index = (int) Math.floor((waveA + waveB + 2.0) * 5.0) + (x / 6) + twist;
+                } // crossing diagonal wave bands
+                case 51 -> {
+                    int gx = x / 3, gz = z / 3;
+                    int corridor = Math.floorMod(gx * 7 + gz * 11 + (gx * gz) % 9, 13);
+                    index = corridor + ((gx + gz) % 2 == 0 ? 0 : colors.size() / 2) + twist;
+                } // winding maze corridors
+                case 52 -> {
+                    int triangle = Math.floorMod(x + 2 * z, 12);
+                    index = (triangle < 6 ? triangle : 11 - triangle) + (x / 4) * 2 + twist;
+                } // repeating triangular facets
+                case 53 -> {
+                    int radius = (int) Math.floor(Math.hypot(dx, dz));
+                    index = radius / 2 + (radius / 5) * 3 + twist;
+                } // bold bullseye target rings
+                case 54 -> {
+                    int diagonalA = Math.floorMod(x + z, 10);
+                    int diagonalB = Math.floorMod(x - z, 10);
+                    index = diagonalA + diagonalB * 2 + twist;
+                } // interlocking diagonal crosshatch
+                case 55 -> {
+                    double angle = Math.atan2(dz, dx);
+                    double radius = Math.hypot(dx, dz);
+                    index = (int) Math.floor((Math.sin(angle * 8.0) * 4.0
+                            + Math.cos(angle * 5.0) * 3.0 + radius * 0.35) * 2.0) + twist;
+                } // eight-point starburst
                 default -> {
                     int roundLimit = getMatchRoundLimit();
                     int cell = round >= roundLimit ? 1 : round >= (int) Math.ceil(roundLimit * 0.8) ? 2 : 3;
