@@ -15,8 +15,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
 
+import java.text.Collator;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -54,7 +57,14 @@ final class MusicVotingMenu extends ChestMenu {
     void refreshContents() {
         songContainer.clearContent();
         trackBySlot.clear();
-        List<MusicTrackManager.Track> tracks = MusicTrackManager.getTracks(arena.getId());
+        List<MusicTrackManager.Track> tracks = new ArrayList<>(MusicTrackManager.getTracks(arena.getId()));
+        Collator norwegianCollator = Collator.getInstance(Locale.forLanguageTag("nb-NO"));
+        tracks.sort((first, second) -> {
+            int titleOrder = norwegianCollator.compare(first.name(), second.name());
+            if (titleOrder != 0) return titleOrder;
+            int artistOrder = norwegianCollator.compare(first.artist(), second.artist());
+            return artistOrder != 0 ? artistOrder : first.id().compareTo(second.id());
+        });
         int count = Math.min(tracks.size(), MAX_VISIBLE_TRACKS);
         String selectedTrack = arena.getPlayerMusicVote(viewerId);
 

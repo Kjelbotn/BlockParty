@@ -4323,7 +4323,7 @@ public final class Arena {
                 : (round <= 5 ? 0 : round <= 10 ? 6 : round <= 15 ? 12 : round <= 20 ? 19 : 24);
         int maxPattern = "xmas".equals(id)
                 ? (round <= 5 ? 11 : round <= 10 ? 19 : round <= 15 ? 25 : round <= 20 ? 29 : 31)
-                : (round <= 5 ? 12 : round <= 10 ? 22 : round <= 15 ? 29 : round <= 20 ? 40 : 55);
+                : (round <= 5 ? 12 : round <= 10 ? 22 : round <= 15 ? 35 : round <= 20 ? 51 : 67);
         int patternCount = maxPattern - minPattern + 1;
         int pattern;
         // Xmas occasionally gets a dedicated festive pixel-art motif instead of
@@ -4571,6 +4571,74 @@ public final class Arena {
                     index = (int) Math.floor((Math.sin(angle * 8.0) * 4.0
                             + Math.cos(angle * 5.0) * 3.0 + radius * 0.35) * 2.0) + twist;
                 } // eight-point starburst
+                case 56 -> {
+                    int band = Math.floorMod(z + Math.abs(dx), 16);
+                    index = (band < 8 ? band : 15 - band) * 2 + (dx < 0 ? 4 : 0) + twist;
+                } // broad mirrored chevrons
+                case 57 -> {
+                    int outer = Math.max(ax, az);
+                    int inner = Math.max(Math.abs(dx + 7), Math.abs(dz - 6));
+                    index = (outer / 4) * 3 + (inner / 3) * 2 + twist;
+                } // offset nested square frames
+                case 58 -> {
+                    double angle = Math.atan2(dz, dx);
+                    int blade = Math.floorMod((int) Math.floor((angle + Math.PI) * 6.0 / (Math.PI * 2.0)), 6);
+                    int radius = (int) Math.floor(Math.hypot(dx, dz) / 5.0);
+                    index = blade * 3 + radius * 2 + twist;
+                } // six broad pinwheel blades
+                case 59 -> {
+                    double wave = Math.sin(x * 0.16 + Math.sin(z * 0.11) * 2.2);
+                    index = (int) Math.floor((wave + 1.0) * 5.0) + (z / 8) * 2 + twist;
+                } // wide horizontal flowing rivers
+                case 60 -> {
+                    double wave = Math.cos(z * 0.17 + Math.sin(x * 0.12) * 2.0);
+                    index = (int) Math.floor((wave + 1.0) * 5.0) + (x / 8) * 2 + twist;
+                } // wide vertical flowing ribbons
+                case 61 -> {
+                    int diamond = Math.max(Math.abs(dx), Math.abs(dz)) + Math.min(ax, az);
+                    index = (diamond / 4) * 3 + Math.floorMod((dx + dz) / 5, 4) * 2 + twist;
+                } // oversized interlocking diamonds
+                case 62 -> {
+                    double a = Math.hypot(dx + width / 4.0, dz + depth / 4.0);
+                    double b = Math.hypot(dx - width / 4.0, dz - depth / 4.0);
+                    double c = Math.hypot(dx + width / 4.0, dz - depth / 4.0);
+                    double d = Math.hypot(dx - width / 4.0, dz + depth / 4.0);
+                    index = (int) Math.floor(Math.min(Math.min(a, b), Math.min(c, d)) / 3.5) + twist;
+                } // four large corner targets
+                case 63 -> {
+                    int vertical = Math.floorMod(x + width / 2, 14);
+                    int horizontal = Math.floorMod(z + depth / 2, 14);
+                    boolean cross = vertical < 4 || horizontal < 4;
+                    index = (cross ? 1 : 0) + (x / 7 + z / 7) * 2 + twist;
+                } // repeating plus-sign lattice
+                case 64 -> {
+                    int edge = Math.min(Math.min(x, width - 1 - x), Math.min(z, depth - 1 - z));
+                    int layer = edge / 3;
+                    int spiral = Math.floorMod((int) Math.floor(Math.atan2(dz, dx) * 2.0
+                            + Math.hypot(dx, dz) / 3.0), 8);
+                    index = layer * 3 + spiral + twist;
+                } // broad square spiral staircase
+                case 65 -> {
+                    double angle = Math.atan2(dz, dx);
+                    double radius = Math.hypot(dx, dz);
+                    double star = Math.abs(Math.cos(angle * 5.0));
+                    index = (int) Math.floor((star * 8.0 + radius * 0.22) / 2.0) + twist;
+                } // five-point starburst bands
+                case 66 -> {
+                    int cellX = x / 8, cellZ = z / 8;
+                    int localX = x % 8, localZ = z % 8;
+                    int corner = Math.min(Math.min(localX, 7 - localX), Math.min(localZ, 7 - localZ));
+                    index = cellX * 5 + cellZ * 7 + (corner < 2 ? 0 : 6) + twist;
+                } // large framed colour tiles
+                case 67 -> {
+                    int row = Math.floorDiv(z, 6);
+                    int shiftedX = x + Math.floorMod(row, 2) * 3;
+                    int cellX = Math.floorDiv(shiftedX, 6);
+                    int localX = Math.floorMod(shiftedX, 6);
+                    int localZ = Math.floorMod(z, 6);
+                    int edge = Math.min(Math.min(localX, 5 - localX), Math.min(localZ, 5 - localZ));
+                    index = cellX * 3 + row * 5 + (edge == 0 ? 0 : 7) + twist;
+                } // oversized offset hex-like tile pattern
                 default -> {
                     int roundLimit = getMatchRoundLimit();
                     int cell = round >= roundLimit ? 1 : round >= (int) Math.ceil(roundLimit * 0.8) ? 2 : 3;
