@@ -185,6 +185,15 @@ def main():
         shutil.copy2(cached_audio, destination)
         duration_lines.append(f"{track_id}={duration}")
 
+    # Keep every bundled music asset in the JAR, including inactive tracks and custom_1..custom_8.
+    active_ids = {track_id for track_id, _ in tracks}
+    for source in sorted(args.music_dir.glob("*.ogg")):
+        if source.stem in active_ids:
+            continue
+        destination = args.output_dir / f"assets/blockparty/sounds/music/{source.name}"
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, destination)
+
     duration_path.write_text("\n".join(duration_lines) + "\n", encoding="utf-8")
 
 
