@@ -130,9 +130,6 @@ def main():
         if f"blockparty:music/{track_id}" not in names:
             raise SystemExit(f"Custom slot {track_id} is not correctly pre-wired")
 
-    if shutil.which("ffprobe") is None:
-        raise SystemExit("ffprobe is required for playlist audio verification/cache metadata.")
-
     if args.output_dir.exists():
         shutil.rmtree(args.output_dir)
     args.output_dir.mkdir(parents=True, exist_ok=True)
@@ -147,6 +144,12 @@ def main():
         cache_key = hashlib.sha256(f"{source_hash}|{args.profile}".encode("utf-8")).hexdigest()
         cached_audio = args.cache_dir / f"{track_id}-{cache_key}.ogg"
         cached_meta = args.cache_dir / f"{track_id}-{cache_key}.txt"
+        # Migrate the previous workflow's source-hash cache entries without reprocessing audio.
+        legacy_audio = args.cache_dir / f"{track_id}-{source_hash}.ogg"
+        legacy_meta = args.cache_dir / f"{track_id}-{source_hash}.txt"
+        if not cached_audio.is_file() and legacy_audio.is_file() and legacy_meta.is_file():
+            shutil.copy2(legacy_audio, cached_audio)
+            shutil.copy2(legacy_meta, cached_meta)
 
         if cached_audio.is_file() and cached_audio.stat().st_size > 0 and cached_meta.is_file():
             parts = cached_meta.read_text(encoding="utf-8").strip().split("|")
