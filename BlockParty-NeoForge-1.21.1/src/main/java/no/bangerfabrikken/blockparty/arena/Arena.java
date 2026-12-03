@@ -298,7 +298,7 @@ public final class Arena {
 
     /** Active beacon blocks are placed one block above five separate floor tiles. */
     private final Map<BlockPos, BlockState> activeBeacons = new HashMap<>();
-    private static final String RANDOM_MUSIC_VOTE = "__random__";
+    static final String RANDOM_MUSIC_VOTE = "__random__";
     private final Map<UUID, String> musicVotes = new HashMap<>();
     /** Number of distinct song selections per player: initial vote plus at most two changes. */
     private final Map<UUID, Integer> musicVoteChanges = new HashMap<>();
