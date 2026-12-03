@@ -56,3 +56,29 @@ processResources {
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
+
+def verifyPlaylistAudio = tasks.register('verifyPlaylistAudio', no.bangerfabrikken.blockparty.gradle.VerifyPlaylistAudioTask) {
+    audioFiles.from(fileTree('src/main/resources/assets/blockparty/sounds/music') {
+        include '*.ogg'
+    })
+    playlistFiles.from(files(
+        'src/main/resources/assets/blockparty/music_playlist.json',
+        'src/main/resources/assets/blockparty/xmas_music_playlist.json',
+        'src/main/resources/assets/blockparty_music/sounds.json'
+    ))
+    verifierScript.set(layout.projectDirectory.file('scripts/verify_playlist_audio.py'))
+    audioCacheDirectory.set(layout.projectDirectory.dir('.audio-cache'))
+    outputDirectory.set(layout.buildDirectory.dir('generated/verifiedAudio'))
+    skipVerification.set(providers.gradleProperty('blockparty.skipAudioVerification').map { it.toBoolean() }.orElse(false))
+    normalizationProfile.set('loudnorm-I-14-TP-1-LRA-11-stereo-44100-vorbis-q0-verifier-v1')
+}
+
+sourceSets.main.resources {
+    exclude 'assets/blockparty/sounds/music/**'
+    exclude 'assets/blockparty/music_durations.properties'
+}
+
+tasks.named('processResources') {
+    dependsOn verifyPlaylistAudio
+    from(verifyPlaylistAudio.flatMap { it.outputDirectory })
+}
