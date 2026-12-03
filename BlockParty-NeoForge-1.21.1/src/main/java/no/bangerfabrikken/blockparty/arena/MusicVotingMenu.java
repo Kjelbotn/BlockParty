@@ -113,12 +113,16 @@ final class MusicVotingMenu extends ChestMenu {
         addModeVote(47, Items.NETHER_STAR, "CLASSIC", Arena.GameMode.CLASSIC, selectedMode, hasModeVote);
         addModeVote(49, Items.BOOK, "MEMORY MODE", Arena.GameMode.MEMORY, selectedMode, hasModeVote);
         addModeVote(51, Items.IRON_SWORD, "HARDCORE MODE", Arena.GameMode.HARDCORE, selectedMode, hasModeVote);
-        ItemStack heading = new ItemStack(Items.COMPASS);
-        heading.set(DataComponents.CUSTOM_NAME, Component.literal("STEM PÅ SPILLMODUS")
-                .withStyle(ChatFormatting.YELLOW));
-        heading.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Velg Classic, Memory eller Hardcore").withStyle(ChatFormatting.GRAY))));
-        songContainer.setItem(4, heading);
+        boolean randomSelected = Arena.RANDOM_MUSIC_VOTE.equals(selectedTrack);
+        ItemStack randomSong = new ItemStack(Items.ENDER_PEARL);
+        randomSong.set(DataComponents.CUSTOM_NAME, Component.literal((randomSelected ? "✓ " : "") + "RANDOM SANG")
+                .withStyle(randomSelected ? ChatFormatting.GREEN : ChatFormatting.LIGHT_PURPLE));
+        randomSong.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Stemmer: " + arena.getRandomMusicVoteCount()).withStyle(ChatFormatting.YELLOW),
+                Component.literal("La BlockParty trekke en tilfeldig sang").withStyle(ChatFormatting.GRAY),
+                Component.literal(randomSelected ? "DITT NÅVÆRENDE VALG" : "Klikk for å stemme eller bytte valg")
+                        .withStyle(randomSelected ? ChatFormatting.GREEN : ChatFormatting.LIGHT_PURPLE))));
+        songContainer.setItem(4, randomSong);
     }
 
 
@@ -148,6 +152,13 @@ final class MusicVotingMenu extends ChestMenu {
             arena.setPreferredGameMode(serverPlayer, mode);
             refreshContents();
             broadcastChanges();
+            return;
+        }
+        if (slotId == 4) {
+            if (!arena.voteRandomMusic(serverPlayer)) {
+                refreshContents();
+                broadcastChanges();
+            }
             return;
         }
         String trackId = trackBySlot.get(slotId);
