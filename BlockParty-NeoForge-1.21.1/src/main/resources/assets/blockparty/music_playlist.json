@@ -167,6 +167,34 @@
       "artist": "Jahn Teigen",
       "bpm": 117.45,
       "beatOffsetMs": 510
+    },
+    {
+      "id": "atom_bomb_baby",
+      "name": "Atom Bomb Baby",
+      "artist": "The Five Stars",
+      "bpm": 161.5,
+      "beatOffsetMs": 314
+    },
+    {
+      "id": "uranium_fever",
+      "name": "Uranium Fever",
+      "artist": "Elton Britt",
+      "bpm": 120,
+      "beatOffsetMs": 424
+    },
+    {
+      "id": "bremsespor",
+      "name": "Bremsespor",
+      "artist": "Bangerfabrikken",
+      "bpm": 94,
+      "beatOffsetMs": 142
+    },
+    {
+      "id": "liten_tiss",
+      "name": "Liten tiss",
+      "artist": "Bangerfabrikken",
+      "bpm": 115,
+      "beatOffsetMs": 316
     }
   ]
 }
