@@ -298,12 +298,14 @@ public final class Arena {
 
     /** Active beacon blocks are placed one block above five separate floor tiles. */
     private final Map<BlockPos, BlockState> activeBeacons = new HashMap<>();
+    private static final String RANDOM_MUSIC_VOTE = "__random__";
     private final Map<UUID, String> musicVotes = new HashMap<>();
     /** Number of distinct song selections per player: initial vote plus at most two changes. */
     private final Map<UUID, Integer> musicVoteChanges = new HashMap<>();
     private final Set<UUID> musicVotingUnlocked = new HashSet<>();
     private final Set<UUID> fullLobbyInventoryNotices = new HashSet<>();
     private String selectedMusicTrackId;
+    private boolean selectedMusicWasRandom;
     private Objective sidebarObjective;
     private Objective previousSidebarObjective;
     private static final Map<UUID, Objective> lobbyStatsObjectives = new HashMap<>();
@@ -981,10 +983,10 @@ public final class Arena {
         stopMusic();
         selectedMusicTrackId = selectWinningSong();
         specialScreenTicks = 0;
-        Track winningTrack = selectedMusicTrackId == null ? null : MusicTrackManager.get(id, selectedMusicTrackId);
-        if (winningTrack != null) {
-            broadcast(MusicTrackManager.displayNameComponent(winningTrack.name()).append(Component.literal(" av " + winningTrack.artist() + " vant!"))
-                    .withStyle(ChatFormatting.GREEN));
+        if (selectedMusicWasRandom) {
+            broadcast(Component.literal("Random sang vant!").withStyle(ChatFormatting.GREEN));
+        } else {
+            broadcast(Component.literal("Sangavstemningen er avsluttet!").withStyle(ChatFormatting.GREEN));
         }
 
         for (UUID uuid : players) {
@@ -2186,18 +2188,27 @@ public final class Arena {
 
     private String selectWinningSong() {
         List<Track> tracks = MusicTrackManager.getTracks(id);
+        selectedMusicWasRandom = false;
         if (tracks.isEmpty()) return null;
         Map<String, Integer> counts = new HashMap<>();
         Set<String> enabledIds = new HashSet<>();
         for (Track track : tracks) enabledIds.add(track.id());
-        for (String id : musicVotes.values()) {
-            if (enabledIds.contains(id)) counts.merge(id, 1, Integer::sum);
+        for (String vote : musicVotes.values()) {
+            if (RANDOM_MUSIC_VOTE.equals(vote) || enabledIds.contains(vote)) counts.merge(vote, 1, Integer::sum);
         }
-        if (counts.isEmpty()) return tracks.get(random.nextInt(tracks.size())).id();
+        if (counts.isEmpty()) {
+            selectedMusicWasRandom = true;
+            return tracks.get(random.nextInt(tracks.size())).id();
+        }
         int max = counts.values().stream().mapToInt(Integer::intValue).max().orElse(0);
         List<String> winners = counts.entrySet().stream().filter(entry -> entry.getValue() == max)
                 .map(Map.Entry::getKey).toList();
-        return winners.get(random.nextInt(winners.size()));
+        String winner = winners.get(random.nextInt(winners.size()));
+        if (RANDOM_MUSIC_VOTE.equals(winner)) {
+            selectedMusicWasRandom = true;
+            return tracks.get(random.nextInt(tracks.size())).id();
+        }
+        return winner;
     }
 
     private void playSelectedMusic() {
@@ -2767,6 +2778,10 @@ public final class Arena {
         return musicVotes.get(playerId);
     }
 
+    int getRandomMusicVoteCount() {
+        return (int) musicVotes.values().stream().filter(RANDOM_MUSIC_VOTE::equals).count();
+    }
+
     boolean hasPlayerVoted(UUID playerId) {
         return musicVotes.containsKey(playerId);
     }
@@ -2777,6 +2792,19 @@ public final class Arena {
     }
 
     public boolean voteMusic(ServerPlayer player, String trackId) {
+        Track track = MusicTrackManager.get(id, trackId);
+        if (track == null) {
+            sendSystemMessage(player, Component.literal("Fant ikke sangen " + trackId + ".").withStyle(ChatFormatting.RED));
+            return false;
+        }
+        return recordMusicVote(player, track.id(), false);
+    }
+
+    public boolean voteRandomMusic(ServerPlayer player) {
+        return recordMusicVote(player, RANDOM_MUSIC_VOTE, true);
+    }
+
+    private boolean recordMusicVote(ServerPlayer player, String vote, boolean randomVote) {
         if (!players.contains(player.getUUID()) || !musicVotingUnlocked.contains(player.getUUID())
                 || !isInsideBlockPartyArea(player)) {
             sendSystemMessage(player, Component.literal("Du må trykke på Nether Star før du kan stemme.")
@@ -2788,56 +2816,33 @@ public final class Arena {
                     .withStyle(ChatFormatting.RED));
             return false;
         }
-        Track track = MusicTrackManager.get(id, trackId);
-        if (track == null) {
-            sendSystemMessage(player, Component.literal("Fant ikke sangen " + trackId + ".").withStyle(ChatFormatting.RED));
-            return false;
-        }
         UUID voterId = player.getUUID();
         String previousVote = musicVotes.get(voterId);
-        if (track.id().equals(previousVote)) {
-            // Repeated clicks on the current song are ignored: no chat spam and no attempt used.
-            return false;
-        }
+        if (vote.equals(previousVote)) return false;
 
         int selectionsUsed = musicVoteChanges.getOrDefault(voterId, 0);
-        if (selectionsUsed >= 3) {
-            // The pink notice was already shown immediately after the third selection.
-            // Silently ignore later clicks so the player cannot spam their own chat either.
-            return false;
-        }
+        if (selectionsUsed >= 3) return false;
 
-        musicVotes.put(voterId, track.id());
+        musicVotes.put(voterId, vote);
         if (previousVote == null) AchievementManager.record(player, "music_votes", 1);
         selectionsUsed++;
         musicVoteChanges.put(voterId, selectionsUsed);
 
-        if (previousVote != null) {
-            sendSystemMessage(player, MusicTrackManager.displayNameComponent("Stemmen din er endret til ").append(MusicTrackManager.displayNameComponent(track.name())).append(Component.literal(" — " + track.artist() + "."))
-                    .withStyle(ChatFormatting.GREEN));
-        } else {
-            sendSystemMessage(player, MusicTrackManager.displayNameComponent("Du stemte på ").append(MusicTrackManager.displayNameComponent(track.name())).append(Component.literal(" — " + track.artist() + "!"))
-                    .withStyle(ChatFormatting.GREEN));
-        }
-
-        // Announce each successful song choice exactly once. Re-clicks and blocked
-        // fourth attempts never reach this broadcast.
-        broadcast(Component.literal(player.getGameProfile().getName() + " stemte på ")
-                .append(MusicTrackManager.displayNameComponent(track.name()))
+        String choiceText = randomVote ? "en random sang" : "en sang";
+        sendSystemMessage(player, Component.literal(previousVote == null
+                ? "Du stemte på " + choiceText + "!"
+                : "Stemmen din er endret til " + choiceText + "!").withStyle(ChatFormatting.GREEN));
+        broadcast(Component.literal(player.getGameProfile().getName() + " stemte på " + choiceText + "!")
                 .withStyle(ChatFormatting.YELLOW));
 
         if (selectionsUsed == 3) {
             sendSystemMessage(player, Component.literal("Du kan ikke stemme flere ganger.. :-)")
                     .withStyle(ChatFormatting.RED));
         }
-        if (phase == Phase.COUNTDOWN) {
-            selectedMusicTrackId = selectWinningSong();
-        }
+        if (phase == Phase.COUNTDOWN) selectedMusicTrackId = selectWinningSong();
         refreshOpenMusicVotingMenus();
         refreshDjScreen();
         tryStartWhenEnoughPlayersHaveVotedForSongs(player.serverLevel().getServer());
-        // After recording the song vote, immediately give this player the separate
-        // two-choice mode GUI. COUNTDOWN remains open for late mode votes.
         openGameModeMenu(player);
         return true;
     }
@@ -5527,6 +5532,7 @@ public final class Arena {
         // when the match ends so returning lobby players can vote next match.
         musicVoteChanges.clear();
         selectedMusicTrackId = null;
+        selectedMusicWasRandom = false;
         cottonPickerPlayers.clear();
         points.clear();
         powerupsCollected.clear();
