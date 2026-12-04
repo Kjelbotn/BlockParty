@@ -568,5 +568,15 @@
         "volume": 1
       }
     ]
+  },
+  "music_calcutta": {
+    "subtitle": "subtitles.blockparty.music_calcutta",
+    "sounds": [
+      {
+        "name": "blockparty:music/calcutta",
+        "stream": true,
+        "volume": 1
+      }
+    ]
   }
 }
