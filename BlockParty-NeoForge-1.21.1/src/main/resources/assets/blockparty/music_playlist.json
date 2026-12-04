@@ -195,6 +195,27 @@
       "artist": "Bangerfabrikken",
       "bpm": 115,
       "beatOffsetMs": 316
+    },
+    {
+      "id": "vengaboys_boom_boom_boom_boom",
+      "name": "Boom, Boom, Boom, Boom!!",
+      "artist": "Vengaboys",
+      "bpm": 136,
+      "beatOffsetMs": 70
+    },
+    {
+      "id": "vengaboys_we_like_to_party",
+      "name": "We Like to Party!",
+      "artist": "Vengaboys",
+      "bpm": 136,
+      "beatOffsetMs": 210
+    },
+    {
+      "id": "fattern_badekaret_til_pelle",
+      "name": "Badekaret til Pelle",
+      "artist": "Fattern",
+      "bpm": 123.05,
+      "beatOffsetMs": 859
     }
   ]
 }

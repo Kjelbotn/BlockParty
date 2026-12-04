@@ -538,5 +538,35 @@
         "volume": 1
       }
     ]
+  },
+  "music_vengaboys_boom_boom_boom_boom": {
+    "subtitle": "subtitles.blockparty.music_vengaboys_boom_boom_boom_boom",
+    "sounds": [
+      {
+        "name": "blockparty:music/vengaboys_boom_boom_boom_boom",
+        "stream": true,
+        "volume": 1
+      }
+    ]
+  },
+  "music_vengaboys_we_like_to_party": {
+    "subtitle": "subtitles.blockparty.music_vengaboys_we_like_to_party",
+    "sounds": [
+      {
+        "name": "blockparty:music/vengaboys_we_like_to_party",
+        "stream": true,
+        "volume": 1
+      }
+    ]
+  },
+  "music_fattern_badekaret_til_pelle": {
+    "subtitle": "subtitles.blockparty.music_fattern_badekaret_til_pelle",
+    "sounds": [
+      {
+        "name": "blockparty:music/fattern_badekaret_til_pelle",
+        "stream": true,
+        "volume": 1
+      }
+    ]
   }
 }
