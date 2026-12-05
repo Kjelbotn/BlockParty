@@ -74,6 +74,7 @@ Power-ups are spawned through the in-game beacon system and their effects are ma
 BlockParty has separate main and Christmas playlists.
 
 - Players can vote for tracks in the lobby.
+- The lobby BP Stats sidebar uses colon-free labels and a shared right-aligned value edge.
 - Players can change their vote, and the menu displays voting information.
 - Random Song is available.
 - The game handles playback, looping and match-related pause/resume.
