@@ -5205,15 +5205,18 @@ public final class Arena {
         // plus a milestone bonus every fifth round.
         int pointsPerRound = gameMode == GameMode.HARDCORE ? 2 : 1;
         boolean milestoneRound = round % 5 == 0;
-        // A milestone replaces the ordinary round reward; it is not added on top.
-        int permanentReward = milestoneRound ? round * pointsPerRound : pointsPerRound;
+        // Every survived round grants the ordinary reward; milestone rounds add a bonus on top.
+        int milestoneBonus = milestoneRound ? round * pointsPerRound : 0;
+        int permanentReward = pointsPerRound + milestoneBonus;
         for (UUID uuid : alive) {
             points.merge(uuid, 1, Integer::sum);
             int actualReward = permanentReward * (PlayerStatsManager.isDoubleXpEnabled() ? 2 : 1);
             matchProgressionPoints.merge(uuid, actualReward, Integer::sum);
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(uuid);
             if (player != null) {
-                String rewardText = "+" + (permanentReward * (PlayerStatsManager.isDoubleXpEnabled() ? 2 : 1)) + " poeng";
+                int displayedBonus = (milestoneRound ? milestoneBonus : pointsPerRound)
+                        * (PlayerStatsManager.isDoubleXpEnabled() ? 2 : 1);
+                String rewardText = "+" + displayedBonus + " poeng";
                 Component pointNotice = Component.literal(rewardText).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD);
                 player.sendSystemMessage(blockPartyPrefix().append(pointNotice));
                 PlayerStatsManager.recordRoundSurvived(level.getServer(), player, round, permanentReward);
