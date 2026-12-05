@@ -1,8 +1,14 @@
+# BlockParty 2.0.33
+
+- Rebuilt the lobby BP Stats rows using exact-width invisible spacer glyphs from a dedicated mod font. Labels share one left edge and values share one right edge without expanding the sidebar with approximate whitespace.
+- Uses verified Mojangles character advances for the labels and numeric values.
+
 # BlockParty 2.0.32
 
 - Fixed the Java compilation error in the BP Stats font-width switch (duplicate case labels).
 - Corrected the fixed-column layout to include the explicit label-to-number gap and right-align every value at the same absolute edge.
 - Song-voting announcements remain regular-weight lime green.
+
 
 # BlockParty 2.0.31
 

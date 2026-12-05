@@ -4123,17 +4123,20 @@ public final class Arena {
         ACTIVE_LOBBY_STATS_VIEWERS.add(player.getUUID());
         PlayerStatsManager.PlayerRecord record = PlayerStatsManager.getRecord(player.getUUID());
         PlayerStatsManager.Rank rank = PlayerStatsManager.getRank(record.points());
-        // Two independent fixed columns: label start and numeric right edge never move per row.
-        // Fixed widths are based on the vanilla Minecraft default font advances.
+        // Each row has the same measured total width: labels begin at X=0 and values
+        // share the same absolute right edge. The gap is filled by exact-width invisible glyphs.
         String[] labels = {"Points", "Games Played", "Placings", "Victories"};
         int[] values = {record.points(), record.gamesPlayed(), record.podiums(), record.wins()};
-        int labelColumnWidth = 76;
-        int columnGap = 8;
-        int valueColumnWidth = 30;
-        int valueRightEdge = labelColumnWidth + columnGap + valueColumnWidth;
+        int widestLabel = 0;
+        int widestValue = 0;
+        for (int i = 0; i < labels.length; i++) {
+            widestLabel = Math.max(widestLabel, minecraftTextWidth(labels[i]));
+            widestValue = Math.max(widestValue, minecraftTextWidth(Integer.toString(values[i])));
+        }
+        int statsRowWidth = widestLabel + 8 + widestValue;
         Component[] rows = new Component[labels.length];
         for (int i = 0; i < labels.length; i++) {
-            rows[i] = alignedLobbyStat(labels[i], values[i], labelColumnWidth, valueRightEdge);
+            rows[i] = alignedLobbyStat(labels[i], values[i], statsRowWidth);
         }
         boolean objectiveAlreadyKnown = lobbyStatsObjectivesKnownByClient.contains(player.getUUID());
         if (!objectiveAlreadyKnown && !objectiveCreated) {
@@ -4166,48 +4169,42 @@ public final class Arena {
         player.connection.send(new ClientboundSetDisplayObjectivePacket(DisplaySlot.SIDEBAR, objective));
     }
 
-    private static Component alignedLobbyStat(String label, int value, int labelColumnWidth, int valueRightEdge) {
+    private static Component alignedLobbyStat(String label, int value, int rowWidth) {
         String valueText = Integer.toString(value);
-        int labelPadding = Math.max(0, labelColumnWidth - minecraftTextWidth(label));
-        int columnGap = 8;
-        int valueColumnWidth = valueRightEdge - labelColumnWidth - columnGap;
-        int valuePadding = Math.max(0, valueColumnWidth - minecraftTextWidth(valueText));
-        MutableComponent labelGap = pixelPadding(labelPadding);
-        MutableComponent fixedColumnGap = pixelPadding(columnGap);
-        MutableComponent valueGap = pixelPadding(valuePadding);
+        int spacerWidth = Math.max(0, rowWidth - minecraftTextWidth(label) - minecraftTextWidth(valueText));
         return Component.literal(label).withStyle(ChatFormatting.AQUA)
-                .append(labelGap)
-                .append(fixedColumnGap)
-                .append(valueGap)
+                .append(pixelSpacer(spacerWidth))
                 .append(Component.literal(valueText).withStyle(ChatFormatting.RED));
     }
 
-    private static MutableComponent pixelPadding(int pixels) {
-        int fullSpaces = pixels / 4;
-        int partialWidth = pixels % 4;
-        MutableComponent padding = Component.literal(" ".repeat(fullSpaces));
-        if (partialWidth > 0) padding = padding.append(Component.literal("\u200A".repeat(partialWidth)));
-        return padding;
+    /**
+     * Uses the mod's private-use space glyphs. Each glyph has an exact 1-8 px advance,
+     * so padding is invisible, exact, and does not rely on normal spaces or fallback fonts.
+     */
+    private static MutableComponent pixelSpacer(int pixels) {
+        StringBuilder spacer = new StringBuilder();
+        while (pixels > 0) {
+            int width = Math.min(8, pixels);
+            spacer.append((char) (0xE000 + width - 1));
+            pixels -= width;
+        }
+        return Component.literal(spacer.toString()).withStyle(style ->
+                style.withFont(ResourceLocation.fromNamespaceAndPath(BlockPartyMod.MOD_ID, "stats")));
     }
 
-    /** Pixel advances for the vanilla Minecraft default font characters used by BP Stats. */
+    /** Exact Mojangles advances for the ASCII characters used in BP Stats. */
     private static int minecraftTextWidth(String text) {
         int width = 0;
         for (int i = 0; i < text.length(); i++) {
             char ch = text.charAt(i);
             width += switch (ch) {
                 case ' ' -> 4;
-                case '!', '.', ',', ':', ';', '\'', '`', 'i', 'l', '|' -> 2;
-                case 'I' -> 4;
-                case '"', '(', ')', '[', ']', '{', '}', 'f', 'r', 't' -> 4;
-                case 'j' -> 3;
-                case 's', 'z' -> 5;
-                case 'm', 'w', 'M', 'W', '@', '#', '%' -> 6;
-                case 'A','B','C','D','E','F','G','H','J','K','L','N','O','P','Q','R','S','T','U','V','X','Y','Z' -> 6;
-                case 'a','b','c','d','e','g','h','k','n','o','p','q','u','v','x','y' -> 6;
-                case '0','1','2','3','4','5','6','7','8','9' -> 6;
-                case 'å','æ','ø','Å','Æ','Ø','é','è','á','à','ö','ü','ä' -> 6;
-                default -> 5;
+                case '!', '\'', ',', '.', ':', '|', 'i' -> 2;
+                case '"', '(', ')', '*', 'I', '[', ']', '{', '}', 't' -> 4;
+                case '<', '>', 'f', 'k' -> 5;
+                case '@', '~' -> 7;
+                case 'l' -> 3;
+                default -> 6;
             };
         }
         return width;
