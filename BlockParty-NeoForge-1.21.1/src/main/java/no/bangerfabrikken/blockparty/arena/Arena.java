@@ -5196,15 +5196,24 @@ public final class Arena {
     }
 
     private void finishRound() {
-        // Each player who survives this round earns one permanent world-wide point.
+        // Match score still tracks rounds survived. Permanent progression points use
+        // a separate reward: one per round in Classic/Memory, two in Hardcore,
+        // plus a milestone bonus every fifth round.
+        int pointsPerRound = gameMode == GameMode.HARDCORE ? 2 : 1;
+        int milestoneBonus = round % 5 == 0 ? round * pointsPerRound : 0;
+        int permanentReward = pointsPerRound + milestoneBonus;
         for (UUID uuid : alive) {
             points.merge(uuid, 1, Integer::sum);
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(uuid);
             if (player != null) {
+                String rewardText = "+" + permanentReward + " poeng";
+                if (milestoneBonus > 0) {
+                    rewardText += " (" + pointsPerRound + " for runden + " + milestoneBonus + " bonus)";
+                }
                 Component pointNotice = Component.literal("＋").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD)
-                        .append(Component.literal("1 poeng").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+                        .append(Component.literal(rewardText).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
                 player.sendSystemMessage(blockPartyPrefix().append(pointNotice));
-                PlayerStatsManager.recordRoundSurvived(level.getServer(), player, round);
+                PlayerStatsManager.recordRoundSurvived(level.getServer(), player, round, permanentReward);
                 AchievementManager.record(player, "rounds", 1);
                 DailyChallengeManager.recordRound(level.getServer(), player);
             }
