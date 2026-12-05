@@ -753,10 +753,13 @@ public final class Arena {
         String lobbyName = "xmas".equals(id) ? "XMAS" : "CLASSIC";
         Component announcement = Component.literal(joiningPlayer.getName().getString())
                 .withStyle(ChatFormatting.GREEN)
-                .append(Component.literal(" ble med i BlockParty " + lobbyName
-                        + "-lobbyen. Bli med du også! ").withStyle(ChatFormatting.YELLOW))
+                .append(Component.literal(" ble med i BlockParty " + lobbyName + "-lobbyen.")
+                        .withStyle(ChatFormatting.YELLOW));
+        Component invitation = Component.literal("Bli med du også! ")
+                .withStyle(ChatFormatting.YELLOW)
                 .append(Component.literal("/bp").withStyle(ChatFormatting.YELLOW));
         level.getServer().getPlayerList().broadcastSystemMessage(announcement, false);
+        level.getServer().getPlayerList().broadcastSystemMessage(invitation, false);
     }
 
     /** Explicit match registration, triggered only by the lobby Nether Star. */
