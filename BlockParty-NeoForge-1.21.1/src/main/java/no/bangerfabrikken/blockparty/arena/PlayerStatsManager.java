@@ -118,12 +118,13 @@ public final class PlayerStatsManager {
     }
 
     /**
-     * Adds one permanent point for each round survived and updates the personal round record.
+     * Adds the supplied permanent survival reward and updates the personal round record.
      * Deliberately does not change currentStreak/bestStreak: those count match victories only.
      */
-    public static synchronized int recordRoundSurvived(MinecraftServer server, ServerPlayer player, int round) {
+    public static synchronized int recordRoundSurvived(MinecraftServer server, ServerPlayer player,
+                                                         int round, int pointsAwarded) {
         PlayerRecord old = getOrCreate(player);
-        int points = old.points() + 1;
+        int points = old.points() + Math.max(0, pointsAwarded);
         int personalBest = Math.max(old.personalBest(), round);
         PLAYERS.put(player.getUUID(), new PlayerRecord(player.getUUID(), player.getGameProfile().getName(),
                 points, old.currentStreak(), old.bestStreak(), personalBest, old.wins(), old.mvpAwards(), old.gamesPlayed(), old.podiums()));
