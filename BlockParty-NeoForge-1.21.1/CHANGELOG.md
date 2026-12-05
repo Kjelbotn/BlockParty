@@ -1,3 +1,8 @@
+# BlockParty 2.0.23
+
+- Added Hans Rotmo's "Vårres jul" to the independent Xmas playlist, including its bundled audio, sound registration and voting/playback entry.
+- Incremented the mod version to 2.0.23.
+
 # BlockParty 1.6.26
 
 - Aligned all lobby BP Stats values to one shared pixel column without label-specific spacing overrides.
