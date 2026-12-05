@@ -1,3 +1,7 @@
+# BlockParty 2.0.28
+
+- Split the lobby join announcement into two chat lines: the player joining the CLASSIC/XMAS lobby is announced first, followed by “Bli med du også! /bp” on its own line.
+
 # BlockParty 2.0.27
 
 - Split the lobby welcome message into two separate chat lines: “Velkommen til BlockParty!” followed by “Trykk på Nether Star for å bli med!”
