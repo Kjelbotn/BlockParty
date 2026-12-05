@@ -4,16 +4,6 @@ on:
   push:
     branches:
       - main
-      - fix/xmas-displays-spectator
-      - fix/xmas-1-1-6-screen-spectator-border
-      - fix/1-1-7-xmas-screen-adventure-spectators
-      - fix/xmas-display-entity-fps-1-4-8
-      - release/1.4.19
-      - release/1.4.20
-      - 'release/**'
-      - feature/1.5.25-stagebox-integration
-      - fix/1.5.30-stagebox-light-regression
-      - feature/1.5.35-song-structure-and-yay-fix
   pull_request:
     branches:
       - main
