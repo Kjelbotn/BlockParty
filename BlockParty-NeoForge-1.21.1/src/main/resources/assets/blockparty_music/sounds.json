@@ -578,5 +578,15 @@
         "volume": 1
       }
     ]
+  },
+  "music_varres_jul": {
+    "subtitle": "subtitles.blockparty.music_varres_jul",
+    "sounds": [
+      {
+        "name": "blockparty:music/varres_jul",
+        "stream": true,
+        "volume": 1
+      }
+    ]
   }
 }
