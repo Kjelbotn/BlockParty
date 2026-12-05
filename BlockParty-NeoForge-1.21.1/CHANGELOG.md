@@ -1,6 +1,11 @@
+# BlockParty 2.0.24
+
+- Registered the missing `blockparty_music:music_varres_jul` SoundEvent. The Xmas playlist entry and OGG were already present, but the server skipped the track because its sound event was not registered.
+- Kept Vårres jul exclusive to the Xmas playlist.
+
 # BlockParty 2.0.23
 
-- Added Hans Rotmo's "Vårres jul" to the independent Xmas playlist, including its bundled audio, sound registration and voting/playback entry.
+- Added Hans Rotmo's "Vårres jul" to the independent Xmas playlist, including its bundled audio and voting/playback entry. The sound-event registration was missing and is corrected in 2.0.24.
 - Incremented the mod version to 2.0.23.
 
 # BlockParty 1.6.26
