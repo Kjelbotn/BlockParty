@@ -5861,7 +5861,7 @@ public final class Arena {
         // LEADERBOARD PANEL — keep a constant vertical centre regardless of list length.
         List<Component> lines = new ArrayList<>();
         lines.add(Component.literal("TOPPLISTE").withStyle(ChatFormatting.YELLOW));
-        lines.add(Component.literal("TOPP 5 DANSERE").withStyle(ChatFormatting.GREEN));
+        lines.add(Component.literal("TOPP 5 DANSERE  •  POENG  •  SEIRE").withStyle(ChatFormatting.GREEN));
         List<PlayerStatsManager.PlayerRecord> top = PlayerStatsManager.topPlayers(5);
         if (top.isEmpty()) {
             lines.add(Component.literal("Ingen poeng ennå – overlev en runde for å få poeng!").withStyle(ChatFormatting.GRAY));
@@ -5872,8 +5872,9 @@ public final class Arena {
                 ChatFormatting placeColor = i == 0 ? ChatFormatting.GREEN : i == 1 ? ChatFormatting.YELLOW : ChatFormatting.GRAY;
                 lines.add(Component.literal("#" + (i + 1) + "  ").withStyle(placeColor)
                         .append(Component.literal(record.name()).withStyle(ChatFormatting.WHITE))
-                        .append(Component.literal("   " + record.points() + " poeng   ").withStyle(ChatFormatting.GREEN))
-                        .append(Component.literal(rank.name()).withStyle(ChatFormatting.AQUA)));
+                        .append(Component.literal("   " + record.points() + " poeng").withStyle(ChatFormatting.GREEN))
+                        .append(Component.literal("   " + record.wins() + (record.wins() == 1 ? " seier" : " seire")).withStyle(ChatFormatting.GOLD))
+                        .append(Component.literal("   " + rank.name()).withStyle(ChatFormatting.AQUA)));
             }
         }
         lines.add(Component.literal("/bp leaderboard  •  /bp ranklist").withStyle(ChatFormatting.YELLOW));
