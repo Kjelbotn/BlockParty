@@ -1,6 +1,10 @@
-# BlockParty 2.0.28
+# BlockParty 2.0.29
 
-- Split the lobby join announcement into two chat lines: the player joining the CLASSIC/XMAS lobby is announced first, followed by “Bli med du også! /bp” on its own line.
+- Improved the lobby BP Stats sidebar: removed colons from labels and right-aligned all values to one shared pixel edge using measured Minecraft font widths.
+- Kept the lobby join announcement on two lines without a BlockParty prefix on either line. The invitation “Bli med du også! /bp” is on its own line.
+- Kept the lobby welcome and Nether Star instruction on separate lines.
+- Kept music vote announcements lime green, with the selected song and artist bold.
+
 
 # BlockParty 2.0.27
 

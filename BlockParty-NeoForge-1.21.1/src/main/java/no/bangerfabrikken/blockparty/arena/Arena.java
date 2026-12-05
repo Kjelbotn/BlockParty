@@ -4125,16 +4125,21 @@ public final class Arena {
         ACTIVE_LOBBY_STATS_VIEWERS.add(player.getUUID());
         PlayerStatsManager.PlayerRecord record = PlayerStatsManager.getRecord(player.getUUID());
         PlayerStatsManager.Rank rank = PlayerStatsManager.getRank(record.points());
-        // Fixed two-column layout: the longest label ("Games Played:") gets
-        // exactly four normal spaces before the value column. Shorter labels
-        // are padded to that same pixel position; values never move with labels.
-        int valueColumnX = minecraftTextWidth("Games Played:") + 4 * minecraftTextWidth(" ");
-        Component[] rows = {
-                alignedLobbyStat("Points:", record.points(), valueColumnX),
-                alignedLobbyStat("Games Played:", record.gamesPlayed(), valueColumnX),
-                alignedLobbyStat("Placings:", record.podiums(), valueColumnX),
-                alignedLobbyStat("Victories:", record.wins(), valueColumnX)
-        };
+        // Keep labels left-aligned and values right-aligned to one shared pixel edge.
+        // The four-pixel gap after the longest label keeps the columns visually distinct.
+        String[] labels = {"Points", "Games Played", "Placings", "Victories"};
+        int[] values = {record.points(), record.gamesPlayed(), record.podiums(), record.wins()};
+        int labelWidth = 0;
+        int valueWidth = 0;
+        for (int i = 0; i < labels.length; i++) {
+            labelWidth = Math.max(labelWidth, minecraftTextWidth(labels[i]));
+            valueWidth = Math.max(valueWidth, minecraftTextWidth(Integer.toString(values[i])));
+        }
+        int valueRightEdge = labelWidth + 4 * minecraftTextWidth(" ") + valueWidth;
+        Component[] rows = new Component[labels.length];
+        for (int i = 0; i < labels.length; i++) {
+            rows[i] = alignedLobbyStat(labels[i], values[i], valueRightEdge);
+        }
         boolean objectiveAlreadyKnown = lobbyStatsObjectivesKnownByClient.contains(player.getUUID());
         if (!objectiveAlreadyKnown && !objectiveCreated) {
             // A reconnecting client does not retain private objectives from its previous connection.
@@ -4166,15 +4171,16 @@ public final class Arena {
         player.connection.send(new ClientboundSetDisplayObjectivePacket(DisplaySlot.SIDEBAR, objective));
     }
 
-    private static Component alignedLobbyStat(String label, int value, int valueColumnX) {
-        int gapWidth = Math.max(0, valueColumnX - minecraftTextWidth(label));
+    private static Component alignedLobbyStat(String label, int value, int valueRightEdge) {
+        String valueText = Integer.toString(value);
+        int gapWidth = Math.max(0, valueRightEdge - minecraftTextWidth(label) - minecraftTextWidth(valueText));
         int fullSpaces = gapWidth / 4;
         int partialWidth = gapWidth % 4;
         MutableComponent gap = Component.literal(" ".repeat(fullSpaces));
         if (partialWidth > 0) gap = gap.append(Component.literal("\u200A".repeat(partialWidth)));
         return Component.literal(label).withStyle(ChatFormatting.AQUA)
                 .append(gap)
-                .append(Component.literal(Integer.toString(value)).withStyle(ChatFormatting.RED));
+                .append(Component.literal(valueText).withStyle(ChatFormatting.RED));
     }
 
     /** Pixel advances from Minecraft's default 5x8 font for these ASCII labels. */
