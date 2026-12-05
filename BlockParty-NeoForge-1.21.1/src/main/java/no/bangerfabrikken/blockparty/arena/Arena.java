@@ -224,6 +224,8 @@ public final class Arena {
     private final Map<UUID, Long> pumpkinVisionExpiryTicks = new HashMap<>();
     private final Set<UUID> panicModePlayers = new HashSet<>();
     private final Map<UUID, Integer> points = new HashMap<>();
+    /** Progression points earned during this match; unlike points, this includes milestone rewards. */
+    private final Map<UUID, Integer> matchProgressionPoints = new HashMap<>();
     private final Map<UUID, Integer> powerupsCollected = new HashMap<>();
     private final Map<UUID, Integer> matchStartPersonalBest = new HashMap<>();
     private final Set<UUID> personalBestNotified = new HashSet<>();
@@ -952,6 +954,7 @@ public final class Arena {
         pendingEliminations.clear();
         lastEliminatedPlayer = null;
         points.clear();
+        matchProgressionPoints.clear();
         powerupsCollected.clear();
         leapFallProtection.clear();
         extendedPowerupExpiryRounds.clear();
@@ -961,6 +964,7 @@ public final class Arena {
         panicModePlayers.clear();
         for (UUID uuid : players) {
             points.put(uuid, 0);
+            matchProgressionPoints.put(uuid, 0);
             powerupsCollected.put(uuid, 0);
         }
         round = 0;
@@ -4229,7 +4233,7 @@ public final class Arena {
             profilePlayer = server.getPlayerList().getPlayer(uuid);
             if (profilePlayer != null) break;
         }
-        int matchPoints = profilePlayer == null ? 0 : points.getOrDefault(profilePlayer.getUUID(), 0);
+        int matchPoints = profilePlayer == null ? 0 : matchProgressionPoints.getOrDefault(profilePlayer.getUUID(), 0);
         int personalPowerups = profilePlayer == null ? 0 : powerupsCollected.getOrDefault(profilePlayer.getUUID(), 0);
         // Show the configured round duration, not the live countdown timer.
         String roundSpeed = formatSeconds(getRoundDurationTicks(Math.max(1, round))) + "s";
@@ -5205,14 +5209,12 @@ public final class Arena {
         int permanentReward = milestoneRound ? round * pointsPerRound : pointsPerRound;
         for (UUID uuid : alive) {
             points.merge(uuid, 1, Integer::sum);
+            int actualReward = permanentReward * (PlayerStatsManager.isDoubleXpEnabled() ? 2 : 1);
+            matchProgressionPoints.merge(uuid, actualReward, Integer::sum);
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(uuid);
             if (player != null) {
-                String rewardText = "+" + permanentReward + " poeng";
-                if (milestoneRound) {
-                    rewardText += " (milepælsrunde)";
-                }
-                Component pointNotice = Component.literal("＋").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD)
-                        .append(Component.literal(rewardText).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+                String rewardText = "+" + (permanentReward * (PlayerStatsManager.isDoubleXpEnabled() ? 2 : 1)) + " poeng";
+                Component pointNotice = Component.literal(rewardText).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD);
                 player.sendSystemMessage(blockPartyPrefix().append(pointNotice));
                 PlayerStatsManager.recordRoundSurvived(level.getServer(), player, round, permanentReward);
                 AchievementManager.record(player, "rounds", 1);
