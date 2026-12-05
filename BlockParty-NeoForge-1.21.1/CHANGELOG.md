@@ -1,9 +1,16 @@
+# BlockParty 2.0.31
+
+- Reworked lobby BP Stats into two independent fixed columns: labels start at the same left position and values share one fixed right edge, independent of each other's text length.
+- Updated the default-font advance table for the labels and numeric values used by the stats display.
+- Song-voting announcements use regular-weight lime-green text; the selected song and artist are no longer bold.
+
 # BlockParty 2.0.30
 
 - Right-align lobby BP Stats values against one shared right edge calculated from the widest complete label/value row; labels remain colon-free.
 - Removed the redundant private “Du er påmeldt BlockParty!” confirmation after registration.
 - Changed the now-playing song title to normal weight (not bold).
 - Completed achievements are sorted by completion timestamp, oldest first and newest last.
+
 
 # BlockParty 2.0.29
 

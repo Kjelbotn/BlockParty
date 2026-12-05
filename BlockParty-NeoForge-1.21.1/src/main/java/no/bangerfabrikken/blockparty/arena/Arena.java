@@ -4123,13 +4123,13 @@ public final class Arena {
         ACTIVE_LOBBY_STATS_VIEWERS.add(player.getUUID());
         PlayerStatsManager.PlayerRecord record = PlayerStatsManager.getRecord(player.getUUID());
         PlayerStatsManager.Rank rank = PlayerStatsManager.getRank(record.points());
-        // Two independent fixed columns: labels always start at the left edge;
-        // values always end at the same right edge, regardless of label or value length.
+        // Two independent fixed columns: label start and numeric right edge never move per row.
+        // Fixed widths are based on the vanilla Minecraft default font advances.
         String[] labels = {"Points", "Games Played", "Placings", "Victories"};
         int[] values = {record.points(), record.gamesPlayed(), record.podiums(), record.wins()};
-        int labelColumnWidth = 64; // Fixed label column; never recalculated per row.
-        int valueColumnWidth = 30; // Fixed numeric column; four Minecraft digit advances plus room.
+        int labelColumnWidth = 76;
         int columnGap = 8;
+        int valueColumnWidth = 30;
         int valueRightEdge = labelColumnWidth + columnGap + valueColumnWidth;
         Component[] rows = new Component[labels.length];
         for (int i = 0; i < labels.length; i++) {
@@ -4186,21 +4186,22 @@ public final class Arena {
         return padding;
     }
 
-    /** Pixel advances from Minecraft's default 5x8 font for these ASCII labels. */
+    /** Pixel advances for the vanilla Minecraft default font characters used by BP Stats. */
     private static int minecraftTextWidth(String text) {
         int width = 0;
         for (int i = 0; i < text.length(); i++) {
             char ch = text.charAt(i);
             width += switch (ch) {
                 case ' ' -> 4;
-                case '!', '.', ',', ':', ';', '\'', '`', 'i', 'l', 'I', '|' -> 2;
-                case '"', '(', ')', '[', ']', '{', '}', 'f', 't', 'r' -> 4;
+                case '!', '.', ',', ':', ';', '\'', '`', 'i', 'l', '|' -> 2;
+                case 'I' -> 4;
+                case '"', '(', ')', '[', ']', '{', '}', 'f', 'r', 't' -> 4;
                 case 'j' -> 3;
+                case 's', 'z' -> 5;
                 case 'm', 'w', 'M', 'W', '@', '#', '%' -> 6;
-                case 'A','B','C','D','G','H','K','N','O','P','Q','R','S','T','U','V','X','Y','Z' -> 6;
-                case 'E','F','L' -> 5;
-                case 'a','b','c','d','e','g','h','k','n','o','p','q','s','u','v','x','y','z' -> 5;
-                case '0','1','2','3','4','5','6','7','8','9' -> 5;
+                case 'A','B','C','D','E','F','G','H','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z' -> 6;
+                case 'a','b','c','d','e','g','h','k','n','o','p','q','u','v','x','y' -> 6;
+                case '0','1','2','3','4','5','6','7','8','9' -> 6;
                 case 'å','æ','ø','Å','Æ','Ø','é','è','á','à','ö','ü','ä' -> 6;
                 default -> 5;
             };
