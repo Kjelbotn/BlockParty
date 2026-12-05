@@ -33,6 +33,9 @@ public final class BlockPartyCommands {
         return Commands.literal(name)
                 .executes(context -> quickJoin(context.getSource()))
                 .then(Commands.literal("main").executes(context -> join(context.getSource(), "main")))
+                .then(Commands.literal("2xp")
+                        .requires(source -> source.hasPermission(2))
+                        .executes(context -> toggleDoubleXp(context.getSource())))
                 .then(Commands.literal("generate")
                         .requires(source -> source.hasPermission(2))
                         .then(Commands.argument("id", StringArgumentType.word())
@@ -202,6 +205,17 @@ public final class BlockPartyCommands {
                                 .requires(source -> source.hasPermission(2))
                                 .executes(context -> reloadMusic(context.getSource()))))
                 .then(Commands.literal("help").executes(context -> help(context.getSource())));
+    }
+
+    private static int toggleDoubleXp(CommandSourceStack source) {
+        boolean enabled = PlayerStatsManager.toggleDoubleXp(source.getServer());
+        Component message = enabled
+                ? Component.literal("2XP EVENT AKTIVERT! Alle opptjente BlockParty-rundepoeng dobles.")
+                        .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD)
+                : Component.literal("2XP EVENT DEAKTIVERT. Vanlige BlockParty-poeng er tilbake.")
+                        .withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD);
+        source.getServer().getPlayerList().broadcastSystemMessage(message, false);
+        return 1;
     }
 
     private static int quickJoin(CommandSourceStack source) throws CommandSyntaxException {
@@ -885,6 +899,7 @@ public final class BlockPartyCommands {
         source.sendSuccess(() -> Component.literal("/bp generate <id> [størrelse] – bygg en ny Classic-arena | /bp xmas generate – bygg en ny Xmas-arena (admin)"), false);
         source.sendSuccess(() -> Component.literal("Eksisterende arenaer regenereres ikke, slik at egne dekorasjoner bevares. /bp demolish <id> sletter hele området permanent."), false);
         source.sendSuccess(() -> Component.literal("/bp – åpne kartvelgeren | /bp main eller /bp xmas – gå direkte til en lobby | /bp join <id> – velg arena"), false);
+        source.sendSuccess(() -> Component.literal("/bp 2xp – slå 2XP-event av/på (admin). Dobler poeng fra overlevde runder og lagres ved omstart."), false);
         source.sendSuccess(() -> Component.literal("/bp create <id> – opprett en tom, manuelt konfigurert arena"), false);
         source.sendSuccess(() -> Component.literal("/bp pos1 <id> og /bp pos2 <id> – velg gulvets motsatte hjørner"), false);
         source.sendSuccess(() -> Component.literal("/bp region1 <id> og /bp region2 <id> – avgrens hele arenaen og lobbyen"), false);
