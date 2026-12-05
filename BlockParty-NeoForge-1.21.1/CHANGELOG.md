@@ -1,3 +1,10 @@
+# BlockParty 2.0.30
+
+- Right-align lobby BP Stats values against one shared right edge calculated from the widest complete label/value row; labels remain colon-free.
+- Removed the redundant private “Du er påmeldt BlockParty!” confirmation after registration.
+- Changed the now-playing song title to normal weight (not bold).
+- Completed achievements are sorted by completion timestamp, oldest first and newest last.
+
 # BlockParty 2.0.29
 
 - Improved the lobby BP Stats sidebar: removed colons from labels and right-aligned all values to one shared pixel edge using measured Minecraft font widths.

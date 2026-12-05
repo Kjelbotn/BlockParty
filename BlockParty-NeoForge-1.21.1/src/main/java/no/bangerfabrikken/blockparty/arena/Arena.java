@@ -792,8 +792,6 @@ public final class Arena {
         player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket(0));
         player.inventoryMenu.broadcastChanges();
         refreshLobbyDisplays();
-        sendSystemMessage(player, Component.literal("Du er påmeldt BlockParty! (" + players.size() + "/" + MAX_PLAYERS + ")")
-                .withStyle(ChatFormatting.GREEN));
         sendSystemMessage(player, Component.literal("Skriv /bp leaderboard for å se topplisten.")
                 .withStyle(ChatFormatting.YELLOW));
         broadcast(Component.literal(player.getName().getString() + " meldte seg på! (" + players.size() + "/" + MAX_PLAYERS + ")")
@@ -4129,13 +4127,13 @@ public final class Arena {
         // The four-pixel gap after the longest label keeps the columns visually distinct.
         String[] labels = {"Points", "Games Played", "Placings", "Victories"};
         int[] values = {record.points(), record.gamesPlayed(), record.podiums(), record.wins()};
-        int labelWidth = 0;
-        int valueWidth = 0;
+        int valueRightEdge = 0;
+        int columnGap = 4 * minecraftTextWidth(" ");
         for (int i = 0; i < labels.length; i++) {
-            labelWidth = Math.max(labelWidth, minecraftTextWidth(labels[i]));
-            valueWidth = Math.max(valueWidth, minecraftTextWidth(Integer.toString(values[i])));
+            int rowWidth = minecraftTextWidth(labels[i]) + columnGap
+                    + minecraftTextWidth(Integer.toString(values[i]));
+            valueRightEdge = Math.max(valueRightEdge, rowWidth);
         }
-        int valueRightEdge = labelWidth + 4 * minecraftTextWidth(" ") + valueWidth;
         Component[] rows = new Component[labels.length];
         for (int i = 0; i < labels.length; i++) {
             rows[i] = alignedLobbyStat(labels[i], values[i], valueRightEdge);
@@ -5284,7 +5282,7 @@ public final class Arena {
         Component bottom = Component.literal(" ".repeat(bottomStrokes))
                 .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH);
         Component songTitle = MusicTrackManager.displayNameComponent(title)
-                .copy().withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD);
+                .copy().withStyle(style -> style.withColor(ChatFormatting.AQUA).withBold(false).withItalic(false));
         Component artistLine = Component.literal(artist).withStyle(ChatFormatting.GRAY);
 
         for (UUID uuid : players) {

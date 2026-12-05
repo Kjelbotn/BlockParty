@@ -15,6 +15,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -100,6 +101,9 @@ final class AchievementMenu extends ChestMenu {
         }
 
         List<AchievementManager.Entry> entries = AchievementManager.entries(viewer, category);
+        if (category == AchievementManager.Category.COMPLETED) {
+            entries.sort(Comparator.comparingLong(AchievementManager.Entry::completedAt));
+        }
         int[] achievementSlots = new int[PAGE_SIZE];
         int index = 0;
         for (int slot = 0; slot < DETAIL_ROWS * 9; slot++) {
