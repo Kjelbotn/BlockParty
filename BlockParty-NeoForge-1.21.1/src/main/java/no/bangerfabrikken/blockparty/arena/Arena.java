@@ -2842,7 +2842,7 @@ public final class Arena {
         // Announce the actual selection once in chat; emphasize the song title and artist.
         Component voteAnnouncement = Component.literal(player.getGameProfile().getName() + " stemte på ")
                 .withStyle(ChatFormatting.GREEN)
-                .append(Component.literal(choiceText).withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD))
+                .append(Component.literal(choiceText).withStyle(ChatFormatting.GREEN))
                 .append(Component.literal("!").withStyle(ChatFormatting.GREEN));
         broadcast(voteAnnouncement);
 
@@ -4123,20 +4123,17 @@ public final class Arena {
         ACTIVE_LOBBY_STATS_VIEWERS.add(player.getUUID());
         PlayerStatsManager.PlayerRecord record = PlayerStatsManager.getRecord(player.getUUID());
         PlayerStatsManager.Rank rank = PlayerStatsManager.getRank(record.points());
-        // Keep labels left-aligned and values right-aligned to one shared pixel edge.
-        // The four-pixel gap after the longest label keeps the columns visually distinct.
+        // Two independent fixed columns: labels always start at the left edge;
+        // values always end at the same right edge, regardless of label or value length.
         String[] labels = {"Points", "Games Played", "Placings", "Victories"};
         int[] values = {record.points(), record.gamesPlayed(), record.podiums(), record.wins()};
-        int valueRightEdge = 0;
-        int columnGap = 4 * minecraftTextWidth(" ");
-        for (int i = 0; i < labels.length; i++) {
-            int rowWidth = minecraftTextWidth(labels[i]) + columnGap
-                    + minecraftTextWidth(Integer.toString(values[i]));
-            valueRightEdge = Math.max(valueRightEdge, rowWidth);
-        }
+        int labelColumnWidth = 64; // Fixed label column; never recalculated per row.
+        int valueColumnWidth = 30; // Fixed numeric column; four Minecraft digit advances plus room.
+        int columnGap = 8;
+        int valueRightEdge = labelColumnWidth + columnGap + valueColumnWidth;
         Component[] rows = new Component[labels.length];
         for (int i = 0; i < labels.length; i++) {
-            rows[i] = alignedLobbyStat(labels[i], values[i], valueRightEdge);
+            rows[i] = alignedLobbyStat(labels[i], values[i], labelColumnWidth, valueRightEdge);
         }
         boolean objectiveAlreadyKnown = lobbyStatsObjectivesKnownByClient.contains(player.getUUID());
         if (!objectiveAlreadyKnown && !objectiveCreated) {
@@ -4169,16 +4166,24 @@ public final class Arena {
         player.connection.send(new ClientboundSetDisplayObjectivePacket(DisplaySlot.SIDEBAR, objective));
     }
 
-    private static Component alignedLobbyStat(String label, int value, int valueRightEdge) {
+    private static Component alignedLobbyStat(String label, int value, int labelColumnWidth, int valueRightEdge) {
         String valueText = Integer.toString(value);
-        int gapWidth = Math.max(0, valueRightEdge - minecraftTextWidth(label) - minecraftTextWidth(valueText));
-        int fullSpaces = gapWidth / 4;
-        int partialWidth = gapWidth % 4;
-        MutableComponent gap = Component.literal(" ".repeat(fullSpaces));
-        if (partialWidth > 0) gap = gap.append(Component.literal("\u200A".repeat(partialWidth)));
+        int labelPadding = Math.max(0, labelColumnWidth - minecraftTextWidth(label));
+        int valuePadding = Math.max(0, valueRightEdge - labelColumnWidth - 8 - minecraftTextWidth(valueText));
+        MutableComponent labelGap = pixelPadding(labelPadding);
+        MutableComponent valueGap = pixelPadding(valuePadding);
         return Component.literal(label).withStyle(ChatFormatting.AQUA)
-                .append(gap)
+                .append(labelGap)
+                .append(valueGap)
                 .append(Component.literal(valueText).withStyle(ChatFormatting.RED));
+    }
+
+    private static MutableComponent pixelPadding(int pixels) {
+        int fullSpaces = pixels / 4;
+        int partialWidth = pixels % 4;
+        MutableComponent padding = Component.literal(" ".repeat(fullSpaces));
+        if (partialWidth > 0) padding = padding.append(Component.literal("\u200A".repeat(partialWidth)));
+        return padding;
     }
 
     /** Pixel advances from Minecraft's default 5x8 font for these ASCII labels. */
