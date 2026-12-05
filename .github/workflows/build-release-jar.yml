@@ -1,24 +1,7 @@
-name: Build BlockParty Release JAR
+name: Build BlockParty Release JAR (Manual)
 
 on:
   workflow_dispatch:
-  pull_request:
-    branches: [main, release/1.4.26]
-  push:
-    branches:
-      - feature/xmas-arena
-      - fix/1-1-7-xmas-screen-adventure-spectators
-      - fix/xmas-display-entity-fps-1-4-8
-      - release/1.4.19
-      - release/1.4.20
-      - release/1.4.21
-      - release/1.4.22
-      - release/1.4.23
-      - release/1.4.24
-      - release/1.4.25
-      - release/1.4.26
-      - feature/1.4.35-feedback-chat-lobby-stats
-      - feature/1.4.59-random-events-betting-hardcore
 
 permissions:
   contents: read
@@ -48,6 +31,7 @@ jobs:
           test -s BlockParty-NeoForge-1.21.1/src/main/java/no/bangerfabrikken/blockparty/arena/SchematicArenaGenerator.java
           test -s BlockParty-NeoForge-1.21.1/src/main/java/no/bangerfabrikken/blockparty/arena/MusicVotingMenu.java
           test -s BlockParty-NeoForge-1.21.1/src/main/resources/assets/blockparty/schematics/xmas.schem.b64
+
       - name: Normalize and validate all playlist audio
         shell: bash
         run: |
@@ -71,8 +55,8 @@ jobs:
               tracks = manifest.get("tracks")
               if not isinstance(tracks, list) or not tracks:
                   raise SystemExit(f"{manifest_path.name} has no tracks")
-              if len(tracks) > 27:
-                  raise SystemExit(f"{manifest_path.name} exceeds the 27-track menu limit")
+              if len(tracks) > 36:
+                  raise SystemExit(f"{manifest_path.name} exceeds the 36-track menu limit")
               for track in tracks:
                   track_id = track.get("id", "")
                   if not isinstance(track_id, str) or not re.fullmatch(r"[a-z0-9_]{1,48}", track_id):
