@@ -25,6 +25,7 @@ public final class PlayerStatsManager {
     private static final String FILE_NAME = "blockparty-player-stats.properties";
     private static final int STATS_SCHEMA_VERSION = 3;
     private static final Map<UUID, PlayerRecord> PLAYERS = new HashMap<>();
+    private static boolean doubleXpEnabled = false;
     private static final int[] RANK_THRESHOLDS = {
             0, 100, 250, 500, 1_000, 2_000, 3_500, 5_000, 7_500,
             10_000, 15_000, 25_000, 40_000, 60_000, 80_000
@@ -48,12 +49,14 @@ public final class PlayerStatsManager {
 
     public static synchronized void load(MinecraftServer server) {
         PLAYERS.clear();
+        doubleXpEnabled = false;
         Path file = getFile(server);
         if (!Files.exists(file)) return;
         Properties properties = new Properties();
         boolean migrateLegacyRoundStreaks = false;
         try (InputStream input = Files.newInputStream(file)) {
             properties.load(input);
+            doubleXpEnabled = Boolean.parseBoolean(properties.getProperty("event.2xp.enabled", "false"));
             int schemaVersion = number(properties, "schema.version");
             migrateLegacyRoundStreaks = schemaVersion < 2;
             for (String raw : properties.getProperty("player.ids", "").split(",")) {
@@ -105,6 +108,7 @@ public final class PlayerStatsManager {
             properties.setProperty(prefix + "podiums", Integer.toString(record.podiums()));
         }
         properties.setProperty("schema.version", Integer.toString(STATS_SCHEMA_VERSION));
+        properties.setProperty("event.2xp.enabled", Boolean.toString(doubleXpEnabled));
         properties.setProperty("player.ids", ids.toString());
         Path file = getFile(server);
         try {
@@ -124,12 +128,24 @@ public final class PlayerStatsManager {
     public static synchronized int recordRoundSurvived(MinecraftServer server, ServerPlayer player,
                                                          int round, int pointsAwarded) {
         PlayerRecord old = getOrCreate(player);
-        int points = old.points() + Math.max(0, pointsAwarded);
+        int reward = Math.max(0, pointsAwarded) * (doubleXpEnabled ? 2 : 1);
+        int points = old.points() + reward;
         int personalBest = Math.max(old.personalBest(), round);
         PLAYERS.put(player.getUUID(), new PlayerRecord(player.getUUID(), player.getGameProfile().getName(),
                 points, old.currentStreak(), old.bestStreak(), personalBest, old.wins(), old.mvpAwards(), old.gamesPlayed(), old.podiums()));
         save(server);
         return points;
+    }
+
+    /** Toggles the server-wide 2XP event and persists it with the world progression data. */
+    public static synchronized boolean toggleDoubleXp(MinecraftServer server) {
+        doubleXpEnabled = !doubleXpEnabled;
+        save(server);
+        return doubleXpEnabled;
+    }
+
+    public static synchronized boolean isDoubleXpEnabled() {
+        return doubleXpEnabled;
     }
 
     /** Atomically spends progression points; returns false when the balance is insufficient. */
