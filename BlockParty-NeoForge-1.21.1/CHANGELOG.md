@@ -1,3 +1,8 @@
+# BlockParty 2.0.25
+
+- Removed the redundant private “Du stemte på en sang!” chat message.
+- Vote announcements now show the actual selected song title and artist; the song text is highlighted in green and bold. Random votes are announced as “en tilfeldig sang”.
+
 # BlockParty 2.0.24
 
 - Registered the missing `blockparty_music:music_varres_jul` SoundEvent. The Xmas playlist entry and OGG were already present, but the server skipped the track because its sound event was not registered.
