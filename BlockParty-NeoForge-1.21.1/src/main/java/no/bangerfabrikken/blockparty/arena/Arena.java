@@ -2838,9 +2838,9 @@ public final class Arena {
                 : votedTrack.name() + " av " + votedTrack.artist();
         // Announce the actual selection once in chat; emphasize the song title and artist.
         Component voteAnnouncement = Component.literal(player.getGameProfile().getName() + " stemte på ")
-                .withStyle(ChatFormatting.YELLOW)
+                .withStyle(ChatFormatting.GREEN)
                 .append(Component.literal(choiceText).withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD))
-                .append(Component.literal("!").withStyle(ChatFormatting.YELLOW));
+                .append(Component.literal("!").withStyle(ChatFormatting.GREEN));
         broadcast(voteAnnouncement);
 
         if (selectionsUsed == 3) {
