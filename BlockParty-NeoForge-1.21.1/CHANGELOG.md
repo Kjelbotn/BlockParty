@@ -1,3 +1,7 @@
+# BlockParty 2.0.27
+
+- Split the lobby welcome message into two separate chat lines: “Velkommen til BlockParty!” followed by “Trykk på Nether Star for å bli med!”
+
 # BlockParty 2.0.26
 
 - Song vote announcement now uses one consistent lime-green color for the player name, message, song title, artist and exclamation mark. The selected song and artist remain bold.
