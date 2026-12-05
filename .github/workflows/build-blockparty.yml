@@ -75,6 +75,14 @@ jobs:
             sudo apt-get install -y ffmpeg
           fi
 
+      - name: Verify README version matches project version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^mod_version=//p' BlockParty-NeoForge-1.21.1/gradle.properties | head -n 1)"
+          grep -Fxq "# BlockParty $version" README.md
+          grep -Fxq "> **Current development version:** $version  " README.md
+
       - name: Build BlockParty
         working-directory: BlockParty-NeoForge-1.21.1
         run: >-
