@@ -740,7 +740,9 @@ public final class Arena {
         if (firstLobbyEntry && "xmas".equals(id)) {
             sendMusicControl(player, XMAS_AMBIENT_SOUND, MusicControlPayload.LOOP);
         }
-        sendSystemMessage(player, Component.literal("Velkommen til BlockParty! Trykk på Nether Star for å bli med!")
+        sendSystemMessage(player, Component.literal("Velkommen til BlockParty!")
+                .withStyle(ChatFormatting.GREEN));
+        sendSystemMessage(player, Component.literal("Trykk på Nether Star for å bli med!")
                 .withStyle(ChatFormatting.GREEN));
         if (firstLobbyEntry) announceLobbyJoin(player);
     }
