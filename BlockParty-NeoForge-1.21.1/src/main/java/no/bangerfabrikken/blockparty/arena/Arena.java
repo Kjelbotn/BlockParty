@@ -5200,15 +5200,16 @@ public final class Arena {
         // a separate reward: one per round in Classic/Memory, two in Hardcore,
         // plus a milestone bonus every fifth round.
         int pointsPerRound = gameMode == GameMode.HARDCORE ? 2 : 1;
-        int milestoneBonus = round % 5 == 0 ? round * pointsPerRound : 0;
-        int permanentReward = pointsPerRound + milestoneBonus;
+        boolean milestoneRound = round % 5 == 0;
+        // A milestone replaces the ordinary round reward; it is not added on top.
+        int permanentReward = milestoneRound ? round * pointsPerRound : pointsPerRound;
         for (UUID uuid : alive) {
             points.merge(uuid, 1, Integer::sum);
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(uuid);
             if (player != null) {
                 String rewardText = "+" + permanentReward + " poeng";
-                if (milestoneBonus > 0) {
-                    rewardText += " (" + pointsPerRound + " for runden + " + milestoneBonus + " bonus)";
+                if (milestoneRound) {
+                    rewardText += " (milepælsrunde)";
                 }
                 Component pointNotice = Component.literal("＋").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD)
                         .append(Component.literal(rewardText).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
