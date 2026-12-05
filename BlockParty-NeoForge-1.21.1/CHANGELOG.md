@@ -1,8 +1,15 @@
+# BlockParty 2.0.32
+
+- Fixed the Java compilation error in the BP Stats font-width switch (duplicate case labels).
+- Corrected the fixed-column layout to include the explicit label-to-number gap and right-align every value at the same absolute edge.
+- Song-voting announcements remain regular-weight lime green.
+
 # BlockParty 2.0.31
 
 - Reworked lobby BP Stats into two independent fixed columns: labels start at the same left position and values share one fixed right edge, independent of each other's text length.
 - Updated the default-font advance table for the labels and numeric values used by the stats display.
 - Song-voting announcements use regular-weight lime-green text; the selected song and artist are no longer bold.
+
 
 # BlockParty 2.0.30
 

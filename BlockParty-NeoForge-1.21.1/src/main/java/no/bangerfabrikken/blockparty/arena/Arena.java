@@ -4169,11 +4169,15 @@ public final class Arena {
     private static Component alignedLobbyStat(String label, int value, int labelColumnWidth, int valueRightEdge) {
         String valueText = Integer.toString(value);
         int labelPadding = Math.max(0, labelColumnWidth - minecraftTextWidth(label));
-        int valuePadding = Math.max(0, valueRightEdge - labelColumnWidth - 8 - minecraftTextWidth(valueText));
+        int columnGap = 8;
+        int valueColumnWidth = valueRightEdge - labelColumnWidth - columnGap;
+        int valuePadding = Math.max(0, valueColumnWidth - minecraftTextWidth(valueText));
         MutableComponent labelGap = pixelPadding(labelPadding);
+        MutableComponent fixedColumnGap = pixelPadding(columnGap);
         MutableComponent valueGap = pixelPadding(valuePadding);
         return Component.literal(label).withStyle(ChatFormatting.AQUA)
                 .append(labelGap)
+                .append(fixedColumnGap)
                 .append(valueGap)
                 .append(Component.literal(valueText).withStyle(ChatFormatting.RED));
     }
@@ -4199,7 +4203,7 @@ public final class Arena {
                 case 'j' -> 3;
                 case 's', 'z' -> 5;
                 case 'm', 'w', 'M', 'W', '@', '#', '%' -> 6;
-                case 'A','B','C','D','E','F','G','H','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z' -> 6;
+                case 'A','B','C','D','E','F','G','H','J','K','L','N','O','P','Q','R','S','T','U','V','X','Y','Z' -> 6;
                 case 'a','b','c','d','e','g','h','k','n','o','p','q','u','v','x','y' -> 6;
                 case '0','1','2','3','4','5','6','7','8','9' -> 6;
                 case 'å','æ','ø','Å','Æ','Ø','é','è','á','à','ö','ü','ä' -> 6;

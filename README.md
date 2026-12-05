@@ -1,8 +1,8 @@
-# BlockParty 2.0.31
+# BlockParty 2.0.32
 
 A NeoForge mod for **Minecraft 1.21.1** (Java 21), inspired by the classic BlockParty minigame.
 
-> **Current development version:** 2.0.31  
+> **Current development version:** 2.0.32  
 > **Minecraft:** 1.21.1  
 > **Mod loader:** NeoForge 21.1.x  
 > **Java:** 21
