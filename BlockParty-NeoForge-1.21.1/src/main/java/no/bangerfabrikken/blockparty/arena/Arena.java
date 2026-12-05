@@ -2832,12 +2832,16 @@ public final class Arena {
         selectionsUsed++;
         musicVoteChanges.put(voterId, selectionsUsed);
 
-        String choiceText = randomVote ? "en random sang" : "en sang";
-        sendSystemMessage(player, Component.literal(previousVote == null
-                ? "Du stemte på " + choiceText + "!"
-                : "Stemmen din er endret til " + choiceText + "!").withStyle(ChatFormatting.GREEN));
-        broadcast(Component.literal(player.getGameProfile().getName() + " stemte på " + choiceText + "!")
-                .withStyle(ChatFormatting.YELLOW));
+        Track votedTrack = randomVote ? null : MusicTrackManager.get(id, vote);
+        String choiceText = randomVote || votedTrack == null
+                ? "en tilfeldig sang"
+                : votedTrack.name() + " av " + votedTrack.artist();
+        // Announce the actual selection once in chat; emphasize the song title and artist.
+        Component voteAnnouncement = Component.literal(player.getGameProfile().getName() + " stemte på ")
+                .withStyle(ChatFormatting.YELLOW)
+                .append(Component.literal(choiceText).withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD))
+                .append(Component.literal("!").withStyle(ChatFormatting.YELLOW));
+        broadcast(voteAnnouncement);
 
         if (selectionsUsed == 3) {
             sendSystemMessage(player, Component.literal("Du kan ikke stemme flere ganger.. :-)")
