@@ -101,6 +101,11 @@
       "name": "Rockin' Around The Christmas Tree",
       "artist": "Brenda Lee",
       "bpm": 142
+    },
+    {
+      "id": "varres_jul",
+      "name": "Vårres jul",
+      "artist": "Hans Rotmo"
     }
   ]
 }
