@@ -76,6 +76,7 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_XMAS_DEN_LURE_NISSEN = musicSound("music_den_lure_nissen");
     public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_XMAS_JULEKVELDSVISA = musicSound("music_julekveldsvisa");
     public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_XMAS_ROCKIN_AROUND_THE_CHRISTMAS_TREE = musicSound("music_rockin_around_the_christmas_tree");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_XMAS_VARRES_JUL = musicSound("music_varres_jul");
 
     /** Eight pre-registered extension slots. Add tracks through music_playlist.json without touching Java. */
     public static final java.util.List<DeferredHolder<SoundEvent, SoundEvent>> CUSTOM_MUSIC_SOUNDS =
