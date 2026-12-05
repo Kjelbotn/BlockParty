@@ -1,3 +1,8 @@
+# BlockParty 2.0.26
+
+- Song vote announcement now uses one consistent lime-green color for the player name, message, song title, artist and exclamation mark. The selected song and artist remain bold.
+- Preserved the multicolored BlockParty prefix.
+
 # BlockParty 2.0.25
 
 - Removed the redundant private “Du stemte på en sang!” chat message.
