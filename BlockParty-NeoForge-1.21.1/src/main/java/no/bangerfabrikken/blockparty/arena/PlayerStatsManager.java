@@ -273,7 +273,9 @@ public final class PlayerStatsManager {
                 ChatFormatting rankColor = getRankColor(rank);
                 player.sendSystemMessage(Component.literal("#" + (i + 1) + " ")
                         .withStyle(i == 0 ? ChatFormatting.GOLD : ChatFormatting.WHITE)
-                        .append(Component.literal(Integer.toString(record.points())).withStyle(ChatFormatting.WHITE))
+                        .append(Component.literal(Integer.toString(record.points()) + " poeng").withStyle(ChatFormatting.GREEN))
+                        .append(Component.literal(" | ").withStyle(ChatFormatting.GRAY))
+                        .append(Component.literal(record.wins() + (record.wins() == 1 ? " seier" : " seire")).withStyle(ChatFormatting.GOLD))
                         .append(Component.literal(" | ").withStyle(ChatFormatting.GRAY))
                         .append(Component.literal(rank.name()).withStyle(rankColor))
                         .append(Component.literal(" " + record.name()).withStyle(rankColor)));
