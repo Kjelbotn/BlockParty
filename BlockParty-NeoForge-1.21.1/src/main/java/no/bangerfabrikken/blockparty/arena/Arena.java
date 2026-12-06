@@ -1365,6 +1365,7 @@ public final class Arena {
                     daseduftCountdownElapsedTicks = 0;
                     sendMusicControl(MusicControlPayload.PLAY);
                     LiveMusicSync.play(id, delayedTrack);
+                    musicTicksRemaining = delayedTrack.durationTicks();
                     BlockPartyMod.LOGGER.info("Starting '{}' on the spoken count-in.", delayedTrack.name());
                 }
             }
