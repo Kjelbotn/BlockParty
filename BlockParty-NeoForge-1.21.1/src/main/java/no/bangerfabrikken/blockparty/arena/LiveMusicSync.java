@@ -5,12 +5,17 @@ import com.google.gson.JsonParser;
 import no.bangerfabrikken.blockparty.BlockPartyMod;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Properties;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -20,13 +25,17 @@ import java.util.concurrent.Executors;
  * Minecraft's server tick thread is never blocked by HTTP.
  */
 final class LiveMusicSync {
+    private static final Path CONFIG_FILE = Path.of("config", "blockparty-live.properties");
+    private static final Properties CONFIG = loadConfig();
     private static final String API_BASE = System.getProperty(
             "blockparty.live.api",
             System.getenv().getOrDefault("BLOCKPARTY_LIVE_API",
-                    "https://blockparty-live-api.rockthatclock.workers.dev"));
+                    CONFIG.getProperty("apiBase", "https://blockparty-live-api.rockthatclock.workers.dev")))
+            .replaceAll("/+$", "");
     private static final String CONTROL_TOKEN = System.getProperty(
             "blockparty.live.token",
-            System.getenv().getOrDefault("BLOCKPARTY_LIVE_TOKEN", ""));
+            System.getenv().getOrDefault("BLOCKPARTY_LIVE_TOKEN",
+                    CONFIG.getProperty("controlToken", ""))).trim();
     private static final HttpClient HTTP = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(3))
             .build();
@@ -40,6 +49,29 @@ final class LiveMusicSync {
     private static final java.util.concurrent.atomic.AtomicBoolean WARNED_MISSING_TOKEN = new java.util.concurrent.atomic.AtomicBoolean();
 
     private LiveMusicSync() { }
+
+    private static Properties loadConfig() {
+        Properties properties = new Properties();
+        try {
+            Files.createDirectories(CONFIG_FILE.getParent());
+            if (Files.notExists(CONFIG_FILE)) {
+                properties.setProperty("apiBase", "https://blockparty-live-api.rockthatclock.workers.dev");
+                properties.setProperty("controlToken", "");
+                try (OutputStream output = Files.newOutputStream(CONFIG_FILE)) {
+                    properties.store(output,
+                            "BlockParty Live settings. Paste the Cloudflare Worker CONTROL_TOKEN as controlToken.");
+                }
+                BlockPartyMod.LOGGER.info("Created BlockParty Live config at {}", CONFIG_FILE.toAbsolutePath());
+            } else {
+                try (InputStream input = Files.newInputStream(CONFIG_FILE)) {
+                    properties.load(input);
+                }
+            }
+        } catch (IOException exception) {
+            BlockPartyMod.LOGGER.error("Could not load BlockParty Live config at {}.", CONFIG_FILE.toAbsolutePath(), exception);
+        }
+        return properties;
+    }
 
     static void play(String arenaId, MusicTrackManager.Track track) {
         if (track == null) return;
@@ -79,7 +111,8 @@ final class LiveMusicSync {
     private static void send(JsonObject body, String action, String arenaId, String trackId) {
         if (CONTROL_TOKEN.isBlank()) {
             if (WARNED_MISSING_TOKEN.compareAndSet(false, true)) {
-                BlockPartyMod.LOGGER.warn("BlockParty Live sync is disabled: set BLOCKPARTY_LIVE_TOKEN on the server.");
+                BlockPartyMod.LOGGER.warn("BlockParty Live sync is disabled: add controlToken to {}.",
+                        CONFIG_FILE.toAbsolutePath());
             }
             return;
         }
@@ -109,5 +142,4 @@ final class LiveMusicSync {
             }
         });
     }
-
 }
