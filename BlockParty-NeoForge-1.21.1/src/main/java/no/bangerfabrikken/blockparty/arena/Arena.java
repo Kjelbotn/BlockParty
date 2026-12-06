@@ -7,6 +7,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -767,8 +768,7 @@ public final class Arena {
     private void sendLiveMusicLink(ServerPlayer player) {
         Component link = Component.literal("https://helsemidtnorge.no")
                 .withStyle(style -> style.withUnderlined(true)
-                        .withClickEvent(new net.minecraft.network.chat.ClickEvent.OpenUrl(
-                                java.net.URI.create("https://helsemidtnorge.no"))));
+                        .withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, "https://helsemidtnorge.no")));
         sendSystemMessage(player, Component.literal("Vil du høre musikken? Gå inn på ")
                 .append(link).append(Component.literal("!")));
     }
