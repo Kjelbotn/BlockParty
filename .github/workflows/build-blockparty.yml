@@ -89,7 +89,7 @@ jobs:
           gradle build --build-cache --profile
           -Pblockparty.skipAudioVerification=${{ steps.changes.outputs.audio != 'true' && github.event_name != 'workflow_dispatch' }}
 
-      - name: Verify playlist assets in the finished JAR
+      - name: Verify website-only music packaging in the finished JAR
         shell: bash
         working-directory: BlockParty-NeoForge-1.21.1
         run: |
@@ -105,21 +105,26 @@ jobs:
           grep -Fxq "assets/blockparty/music_show_profiles.json" "$RUNNER_TEMP/blockparty-jar-contents.txt"
           grep -Fxq "assets/blockparty/schematics/xmas.schem.b64" "$RUNNER_TEMP/blockparty-jar-contents.txt"
 
-          python3 - "$RUNNER_TEMP/blockparty-jar-contents.txt" <<'PY'
-          import json, pathlib, sys
-          contents = set(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8").splitlines())
-          asset_root = pathlib.Path("src/main/resources/assets/blockparty")
-          manifests = ["music_playlist.json", "xmas_music_playlist.json"]
-          total = 0
-          for manifest in manifests:
-              playlist = json.loads((asset_root / manifest).read_text(encoding="utf-8"))
-              for entry in playlist["tracks"]:
-                  asset = f"assets/blockparty/sounds/music/{entry['id']}.ogg"
-                  if asset not in contents:
-                      raise SystemExit(f"Missing {manifest} track from finished JAR: {asset}")
-                  total += 1
-          print(f"Verified all {total} tracks across both playlists in the final JAR.")
-          PY
+          if grep -E '\.ogg
+      - name: Upload Gradle build profile
+        uses: actions/upload-artifact@v4
+        with:
+          name: BlockParty-Gradle-Profile-${{ github.run_number }}
+          path: BlockParty-NeoForge-1.21.1/build/reports/profile/*.html
+          if-no-files-found: warn
+
+      - name: Upload JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: BlockParty-NeoForge-1.21.1
+          path: BlockParty-NeoForge-1.21.1/build/libs/*.jar
+          if-no-files-found: error
+ "$RUNNER_TEMP/blockparty-jar-contents.txt"; then
+            echo "Unexpected OGG audio file found in the mod JAR; music must be delivered by the website."
+            exit 1
+          fi
+
+          echo "Verified playlist metadata is packaged and no OGG audio files are included in the mod JAR."
 
       - name: Upload Gradle build profile
         uses: actions/upload-artifact@v4
