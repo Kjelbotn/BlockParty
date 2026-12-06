@@ -36,10 +36,8 @@ final class LiveMusicSync {
         return thread;
     });
 
-    private static String lastArena;
-    private static String lastTrackId;
-    private static String lastAction;
-    private static boolean warnedMissingToken;
+    private static final java.util.concurrent.atomic.AtomicLong EVENT_SEQUENCE = new java.util.concurrent.atomic.AtomicLong();
+    private static final java.util.concurrent.atomic.AtomicBoolean WARNED_MISSING_TOKEN = new java.util.concurrent.atomic.AtomicBoolean();
 
     private LiveMusicSync() { }
 
@@ -80,23 +78,14 @@ final class LiveMusicSync {
 
     private static void send(JsonObject body, String action, String arenaId, String trackId) {
         if (CONTROL_TOKEN.isBlank()) {
-            if (!warnedMissingToken) {
-                warnedMissingToken = true;
+            if (WARNED_MISSING_TOKEN.compareAndSet(false, true)) {
                 BlockPartyMod.LOGGER.warn("BlockParty Live sync is disabled: set BLOCKPARTY_LIVE_TOKEN on the server.");
             }
             return;
         }
-        synchronized (LiveMusicSync.class) {
-            if (action.equals(lastAction) && normalizeArena(arenaId).equals(lastArena)
-                    && (trackId == null || trackId.equals(lastTrackId))) {
-                return;
-            }
-            lastAction = action;
-            lastArena = normalizeArena(arenaId);
-            if (trackId != null) lastTrackId = trackId;
-        }
-
+        long sequence = EVENT_SEQUENCE.incrementAndGet();
         EXECUTOR.execute(() -> {
+            if (sequence != EVENT_SEQUENCE.get()) return;
             try {
                 HttpRequest request = HttpRequest.newBuilder()
                         .uri(URI.create(API_BASE + "/control"))
@@ -121,12 +110,4 @@ final class LiveMusicSync {
         });
     }
 
-    static synchronized void resetArena(String arenaId) {
-        String normalized = normalizeArena(arenaId);
-        if (normalized.equals(lastArena)) {
-            lastAction = null;
-            lastTrackId = null;
-            lastArena = null;
-        }
-    }
 }
