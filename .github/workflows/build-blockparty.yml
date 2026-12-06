@@ -105,7 +105,13 @@ jobs:
           grep -Fxq "assets/blockparty/music_show_profiles.json" "$RUNNER_TEMP/blockparty-jar-contents.txt"
           grep -Fxq "assets/blockparty/schematics/xmas.schem.b64" "$RUNNER_TEMP/blockparty-jar-contents.txt"
 
-          if grep -E '\.ogg
+          if grep -E '\.ogg$' "$RUNNER_TEMP/blockparty-jar-contents.txt"; then
+            echo "Unexpected OGG audio file found in the mod JAR; music must be delivered by the website."
+            exit 1
+          fi
+
+          echo "Verified playlist metadata is packaged and no OGG audio files are included in the mod JAR."
+
       - name: Upload Gradle build profile
         uses: actions/upload-artifact@v4
         with:
