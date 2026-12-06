@@ -81,4 +81,12 @@ sourceSets.main.resources {
 tasks.named('processResources') {
     dependsOn verifyPlaylistAudio
     from(verifyPlaylistAudio.flatMap { it.outputDirectory })
+    // Keep playlist metadata in the mod, but never bundle audio payloads in the JAR.
+    exclude '**/*.ogg'
+}
+
+// Defense in depth: no OGG audio should enter the distributable mod JAR,
+// including files contributed by any additional resource source.
+tasks.named('jar') {
+    exclude '**/*.ogg'
 }
