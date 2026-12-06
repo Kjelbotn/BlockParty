@@ -1364,6 +1364,7 @@ public final class Arena {
                     musicFinished = false;
                     daseduftCountdownElapsedTicks = 0;
                     sendMusicControl(MusicControlPayload.PLAY);
+                    LiveMusicSync.play(id, delayedTrack);
                     BlockPartyMod.LOGGER.info("Starting '{}' on the spoken count-in.", delayedTrack.name());
                 }
             }
@@ -1376,6 +1377,7 @@ public final class Arena {
             Track track = MusicTrackManager.get(id, selectedMusicTrackId);
             if (track == null) {
                 sendMusicControl(MusicControlPayload.STOP);
+                LiveMusicSync.stop(id);
                 activeMusicId = null;
                 musicFinished = true;
                 musicPaused = false;
@@ -1384,6 +1386,7 @@ public final class Arena {
             musicTicksRemaining = track.durationTicks();
             musicFinished = false;
             sendMusicControl(MusicControlPayload.PLAY);
+            LiveMusicSync.play(id, track);
             BlockPartyMod.LOGGER.info("Looping BlockParty track '{}' for the remaining match rounds.", track.name());
         }
     }
@@ -2228,6 +2231,7 @@ public final class Arena {
         musicTicksRemaining = track.durationTicks();
         BlockPartyMod.LOGGER.info("Starting client-controlled BlockParty track '{}' ({}) for {} player(s).",
                 track.name(), track.soundId(), players.size());
+        LiveMusicSync.play(id, track);
         sendMusicControl(MusicControlPayload.PLAY);
     }
 
@@ -2241,6 +2245,7 @@ public final class Arena {
         musicFinished = false;
         musicPaused = false;
         daseduftCountdownElapsedTicks = 0;
+        LiveMusicSync.play(id, track);
         sendMusicControl(MusicControlPayload.PLAY);
         BlockPartyMod.LOGGER.info("Starting '{}' immediately after teleport for its spoken 1-2-3 count-in.", track.name());
     }
@@ -2267,6 +2272,7 @@ public final class Arena {
     private void pauseMusic() {
         if (activeMusicId == null || musicPaused) return;
         musicPaused = true;
+        LiveMusicSync.pause(id);
         sendMusicControl(MusicControlPayload.PAUSE);
     }
 
@@ -2274,11 +2280,15 @@ public final class Arena {
     private void resumeMusic() {
         if (activeMusicId == null || !musicPaused) return;
         musicPaused = false;
+        LiveMusicSync.resume(id);
         sendMusicControl(MusicControlPayload.RESUME);
     }
 
     private void stopMusic() {
-        if (activeMusicId != null) sendMusicControl(MusicControlPayload.STOP);
+        if (activeMusicId != null) {
+            LiveMusicSync.stop(id);
+            sendMusicControl(MusicControlPayload.STOP);
+        }
         activeMusicId = null;
         musicTicksRemaining = 0;
         musicStartDelayTicks = 0;
