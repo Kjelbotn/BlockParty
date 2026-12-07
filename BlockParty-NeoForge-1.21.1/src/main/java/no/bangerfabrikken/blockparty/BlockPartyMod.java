@@ -407,9 +407,15 @@ public final class BlockPartyMod {
         if (event.getEntity() instanceof ServerPlayer player) sendPresenceEvent("login", player);
     }
 
+    private void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            no.bangerfabrikken.blockparty.arena.LiveProfileSync.playerLogin(player);
+        }
+    }
+
     private void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
-            sendPresenceEvent("logout", player);
+            no.bangerfabrikken.blockparty.arena.LiveProfileSync.playerLogout(player);
             ArenaManager.get().handleLogout(player);
         }
     }
