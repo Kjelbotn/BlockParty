@@ -11,16 +11,19 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Properties;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Publishes online players to BlockParty Live and flushes vanilla profile data.
  *
  * Configuration:
- *   -Dbp.onlineSyncToken=...     - bearer token (works with panels that expose JVM startup flags)
- *   BLOCKPARTY_ONLINE_SYNC_TOKEN - environment-variable fallback
+ *   config/blockparty-live.properties -> controlToken=...
+ *   BLOCKPARTY_ONLINE_SYNC_TOKEN - optional environment-variable fallback
  *   BLOCKPARTY_LIVE_API_URL      - optional environment-variable API URL override
  */
 public final class LiveProfileSync {
@@ -49,7 +52,7 @@ public final class LiveProfileSync {
 
     public static void shutdown(MinecraftServer server) {
         saveVanillaProfiles(server);
-        publishEmptyPlayerList();
+        publishEmptyPlayerList(server);
     }
 
     private static void saveVanillaProfiles(MinecraftServer server) {
@@ -107,19 +110,19 @@ public final class LiveProfileSync {
                     .append("\"}");
         }
         json.append("]}");
-        postOnline(json.toString());
+        postOnline(json.toString(), server);
     }
 
-    private static void publishEmptyPlayerList() {
-        postOnline("{\"players\":[]}");
+    private static void publishEmptyPlayerList(MinecraftServer server) {
+        postOnline("{\"players\":[]}", server);
     }
 
-    private static void postOnline(String body) {
-        String token = System.getProperty("bp.onlineSyncToken");
+    private static void postOnline(String body, MinecraftServer server) {
+        String token = loadConfigToken(server);
         if (token == null || token.isBlank()) token = System.getenv("BLOCKPARTY_ONLINE_SYNC_TOKEN");
         if (token == null || token.isBlank()) {
             if (WARNED_NO_TOKEN.compareAndSet(false, true)) {
-                LOGGER.debug("Online status sync is disabled: configure -Dbp.onlineSyncToken or BLOCKPARTY_ONLINE_SYNC_TOKEN.");
+                LOGGER.debug("Online status sync is disabled: add controlToken to config/blockparty-live.properties.");
             }
             return;
         }
@@ -150,6 +153,37 @@ public final class LiveProfileSync {
                     });
         } catch (Exception exception) {
             LOGGER.warn("Could not create BlockParty online sync request", exception);
+        }
+    }
+
+
+    /**
+     * Reads the API token from the server's normal config directory. If the file
+     * does not exist yet, create a template that can be edited over SFTP.
+     */
+    private static String loadConfigToken(MinecraftServer server) {
+        Path configFile = server.getServerDirectory().resolve("config").resolve("blockparty-live.properties");
+        try {
+            Files.createDirectories(configFile.getParent());
+            if (Files.notExists(configFile)) {
+                Files.writeString(configFile,
+                        "# BlockParty Live API authentication\n"
+                                + "# Paste the same secret used as ONLINE_SYNC_TOKEN in the Cloudflare Worker.\n"
+                                + "controlToken=\n",
+                        StandardCharsets.UTF_8);
+                LOGGER.info("Created config/blockparty-live.properties. Add controlToken to enable online status sync.");
+                return "";
+            }
+            Properties properties = new Properties();
+            try (var input = Files.newInputStream(configFile)) {
+                properties.load(input);
+            }
+            return properties.getProperty("controlToken", "").trim();
+        } catch (Exception exception) {
+            if (WARNED_NO_TOKEN.compareAndSet(false, true)) {
+                LOGGER.warn("Could not read config/blockparty-live.properties: {}", exception.toString());
+            }
+            return "";
         }
     }
 
