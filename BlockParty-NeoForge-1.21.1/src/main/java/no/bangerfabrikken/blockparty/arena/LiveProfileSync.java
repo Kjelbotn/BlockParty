@@ -36,6 +36,44 @@ public final class LiveProfileSync {
 
     private LiveProfileSync() {}
 
+    public static void playerLogin(ServerPlayer player) {
+        postPresenceEvent("login", player);
+    }
+
+    public static void playerLogout(ServerPlayer player) {
+        postPresenceEvent("logout", player);
+    }
+
+    private static void postPresenceEvent(String event, ServerPlayer player) {
+        String token = System.getenv("BLOCKPARTY_ONLINE_SYNC_TOKEN");
+        if (token == null || token.isBlank()) return;
+        String endpoint = DEFAULT_API + "/internal/presence-event";
+        String body = "{\"event\":\"" + event + "\",\"uuid\":\"" + player.getUUID()
+                + "\",\"name\":\"" + escapeJson(player.getGameProfile().getName()) + "\"}";
+        try {
+            HttpRequest request = HttpRequest.newBuilder(URI.create(endpoint))
+                    .timeout(Duration.ofSeconds(8))
+                    .header("Authorization", "Bearer " + token)
+                    .header("Content-Type", "application/json; charset=utf-8")
+                    .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
+                    .build();
+            HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
+                    .thenAccept(response -> {
+                        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                            LOGGER.warn("BlockParty last-seen event returned HTTP {}: {}",
+                                    response.statusCode(), response.body());
+                        }
+                    })
+                    .exceptionally(error -> {
+                        LOGGER.warn("Could not publish player {} event: {}", event, error.toString());
+                        return null;
+                    });
+        } catch (Exception exception) {
+            LOGGER.warn("Could not create player presence event request", exception);
+        }
+    }
+
+
     public static void tick(MinecraftServer server) {
         ticks++;
         if (ticks % PROFILE_SAVE_INTERVAL_TICKS == 0) {
