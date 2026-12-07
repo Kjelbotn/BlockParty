@@ -467,11 +467,15 @@ public final class BlockPartyMod {
                 .POST(HttpRequest.BodyPublishers.ofString(payload.toString())).build();
         PRESENCE_HTTP.sendAsync(request, HttpResponse.BodyHandlers.discarding())
                 .thenAccept(response -> {
-                    if (response.statusCode() < 200 || response.statusCode() >= 300)
-                        LOGGER.warn("Player presence sync returned HTTP {}", response.statusCode());
+                    if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                        // Presence is a best-effort website integration. Keep HTTP failures
+                        // available at DEBUG level without flooding the server console every
+                        // heartbeat (currently every 30 seconds).
+                        LOGGER.debug("Player presence sync returned HTTP {}", response.statusCode());
+                    }
                 })
                 .exceptionally(error -> {
-                    LOGGER.warn("Player presence sync failed: {}", error.getMessage());
+                    LOGGER.debug("Player presence sync failed: {}", error.getMessage());
                     return null;
                 });
     }
