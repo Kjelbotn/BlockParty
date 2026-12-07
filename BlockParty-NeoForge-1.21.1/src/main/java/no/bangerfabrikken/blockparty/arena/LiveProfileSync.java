@@ -18,9 +18,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * Publishes online players to BlockParty Live and flushes vanilla profile data.
  *
- * Configuration (server environment):
- *   BLOCKPARTY_ONLINE_SYNC_TOKEN - bearer token configured as ONLINE_SYNC_TOKEN in Cloudflare
- *   BLOCKPARTY_LIVE_API_URL      - optional, defaults to the production Worker URL
+ * Configuration:
+ *   -Dbp.onlineSyncToken=...     - bearer token (works with panels that expose JVM startup flags)
+ *   BLOCKPARTY_ONLINE_SYNC_TOKEN - environment-variable fallback
+ *   BLOCKPARTY_LIVE_API_URL      - optional environment-variable API URL override
  */
 public final class LiveProfileSync {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -114,10 +115,11 @@ public final class LiveProfileSync {
     }
 
     private static void postOnline(String body) {
-        String token = System.getenv("BLOCKPARTY_ONLINE_SYNC_TOKEN");
+        String token = System.getProperty("bp.onlineSyncToken");
+        if (token == null || token.isBlank()) token = System.getenv("BLOCKPARTY_ONLINE_SYNC_TOKEN");
         if (token == null || token.isBlank()) {
             if (WARNED_NO_TOKEN.compareAndSet(false, true)) {
-                LOGGER.warn("Online status sync is disabled: set BLOCKPARTY_ONLINE_SYNC_TOKEN in the Minecraft server environment.");
+                LOGGER.debug("Online status sync is disabled: configure -Dbp.onlineSyncToken or BLOCKPARTY_ONLINE_SYNC_TOKEN.");
             }
             return;
         }
