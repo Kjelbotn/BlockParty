@@ -67,6 +67,12 @@ public final class ClientMusicController {
         playbackRetries = 0;
         ticksWaitingForChannel = 0;
         playbackFailureLogged = false;
+
+        // Do not treat the PLAY packet itself as proof that audio has started.
+        // The server starts its song clock at the match boundary, while this
+        // client may need a few ticks to open the streamed OGG/OpenAL channel.
+        // This controller retries channel startup when needed; the game clock
+        // must not be used to compensate for network/audio initialization.
         startSound(minecraft);
     }
 
