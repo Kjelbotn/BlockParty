@@ -1,3 +1,7 @@
+# BlockParty 2.1.04
+
+- Reduced player-presence HTTP and network failure messages from WARN to DEBUG so a rejected heartbeat no longer spams the server console every 30 seconds. The integration remains active and can still be diagnosed with DEBUG logging.
+
 # BlockParty 2.0.33
 
 - Rebuilt the lobby BP Stats rows using exact-width invisible spacer glyphs from a dedicated mod font. Labels share one left edge and values share one right edge without expanding the sidebar with approximate whitespace.
