@@ -206,6 +206,7 @@ public final class BlockPartyMod {
 
     private void onServerTick(ServerTickEvent.Post event) {
         ArenaManager.get().tick(event.getServer());
+        no.bangerfabrikken.blockparty.arena.LiveProfileSync.tick(event.getServer());
     }
 
     private void onServerStarted(ServerStartedEvent event) {
@@ -219,6 +220,7 @@ public final class BlockPartyMod {
     }
 
     private void onServerStopping(ServerStoppingEvent event) {
+        no.bangerfabrikken.blockparty.arena.LiveProfileSync.shutdown(event.getServer());
         Podium2Manager.save(event.getServer());
         ArenaManager.get().save(event.getServer());
         ArenaManager.get().shutdown(event.getServer());
