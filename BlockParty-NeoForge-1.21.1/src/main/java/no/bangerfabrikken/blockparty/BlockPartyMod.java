@@ -60,7 +60,6 @@ public final class BlockPartyMod {
     }
     public static final String MOD_ID = "blockparty";
     public static final Logger LOGGER = LogUtils.getLogger();
-
     public BlockPartyMod(IEventBus modEventBus) {
         modEventBus.addListener(this::registerPayloads);
         modEventBus.addListener(this::onEntityAttributeCreation);
@@ -70,6 +69,7 @@ public final class BlockPartyMod {
         NeoForge.EVENT_BUS.addListener(this::onServerTick);
         NeoForge.EVENT_BUS.addListener(this::onServerStarted);
         NeoForge.EVENT_BUS.addListener(this::onServerStopping);
+        NeoForge.EVENT_BUS.addListener(this::onPlayerLogin);
         NeoForge.EVENT_BUS.addListener(this::onPlayerLogout);
         NeoForge.EVENT_BUS.addListener(this::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(this::onRightClickItem);
@@ -206,6 +206,7 @@ public final class BlockPartyMod {
 
     private void onServerTick(ServerTickEvent.Post event) {
         ArenaManager.get().tick(event.getServer());
+        no.bangerfabrikken.blockparty.arena.LiveProfileSync.tick(event.getServer());
     }
 
     private void onServerStarted(ServerStartedEvent event) {
@@ -219,6 +220,7 @@ public final class BlockPartyMod {
     }
 
     private void onServerStopping(ServerStoppingEvent event) {
+        no.bangerfabrikken.blockparty.arena.LiveProfileSync.shutdown(event.getServer());
         Podium2Manager.save(event.getServer());
         ArenaManager.get().save(event.getServer());
         ArenaManager.get().shutdown(event.getServer());
@@ -382,9 +384,18 @@ public final class BlockPartyMod {
         }
     }
 
+    private void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            no.bangerfabrikken.blockparty.arena.LiveProfileSync.playerLogin(player);
+        }
+    }
+
     private void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            no.bangerfabrikken.blockparty.arena.LiveProfileSync.playerLogout(player);
             ArenaManager.get().handleLogout(player);
         }
     }
+
+
 }

@@ -7,6 +7,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -744,6 +745,7 @@ public final class Arena {
                 .withStyle(ChatFormatting.GREEN));
         sendSystemMessage(player, Component.literal("Trykk på Nether Star for å bli med!")
                 .withStyle(ChatFormatting.GREEN));
+        sendLiveMusicLink(player);
         if (firstLobbyEntry) announceLobbyJoin(player);
     }
 
@@ -760,6 +762,15 @@ public final class Arena {
                 .append(Component.literal("/bp").withStyle(ChatFormatting.YELLOW));
         level.getServer().getPlayerList().broadcastSystemMessage(announcement, false);
         level.getServer().getPlayerList().broadcastSystemMessage(invitation, false);
+    }
+
+    /** Tell lobby visitors where they can listen to the live match soundtrack. */
+    private void sendLiveMusicLink(ServerPlayer player) {
+        Component link = Component.literal("https://helsemidtnorge.no")
+                .withStyle(style -> style.withUnderlined(true)
+                        .withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, "https://helsemidtnorge.no")));
+        sendSystemMessage(player, Component.literal("Vil du høre musikken? Gå inn på ")
+                .append(link).append(Component.literal("!")));
     }
 
     /** Explicit match registration, triggered only by the lobby Nether Star. */
@@ -1364,6 +1375,8 @@ public final class Arena {
                     musicFinished = false;
                     daseduftCountdownElapsedTicks = 0;
                     sendMusicControl(MusicControlPayload.PLAY);
+                    LiveMusicSync.play(id, delayedTrack);
+                    musicTicksRemaining = delayedTrack.durationTicks();
                     BlockPartyMod.LOGGER.info("Starting '{}' on the spoken count-in.", delayedTrack.name());
                 }
             }
@@ -1376,6 +1389,7 @@ public final class Arena {
             Track track = MusicTrackManager.get(id, selectedMusicTrackId);
             if (track == null) {
                 sendMusicControl(MusicControlPayload.STOP);
+                LiveMusicSync.stop(id);
                 activeMusicId = null;
                 musicFinished = true;
                 musicPaused = false;
@@ -1384,6 +1398,7 @@ public final class Arena {
             musicTicksRemaining = track.durationTicks();
             musicFinished = false;
             sendMusicControl(MusicControlPayload.PLAY);
+            LiveMusicSync.play(id, track);
             BlockPartyMod.LOGGER.info("Looping BlockParty track '{}' for the remaining match rounds.", track.name());
         }
     }
@@ -2228,6 +2243,7 @@ public final class Arena {
         musicTicksRemaining = track.durationTicks();
         BlockPartyMod.LOGGER.info("Starting client-controlled BlockParty track '{}' ({}) for {} player(s).",
                 track.name(), track.soundId(), players.size());
+        LiveMusicSync.play(id, track);
         sendMusicControl(MusicControlPayload.PLAY);
     }
 
@@ -2241,6 +2257,7 @@ public final class Arena {
         musicFinished = false;
         musicPaused = false;
         daseduftCountdownElapsedTicks = 0;
+        LiveMusicSync.play(id, track);
         sendMusicControl(MusicControlPayload.PLAY);
         BlockPartyMod.LOGGER.info("Starting '{}' immediately after teleport for its spoken 1-2-3 count-in.", track.name());
     }
@@ -2267,6 +2284,7 @@ public final class Arena {
     private void pauseMusic() {
         if (activeMusicId == null || musicPaused) return;
         musicPaused = true;
+        LiveMusicSync.pause(id);
         sendMusicControl(MusicControlPayload.PAUSE);
     }
 
@@ -2274,11 +2292,15 @@ public final class Arena {
     private void resumeMusic() {
         if (activeMusicId == null || !musicPaused) return;
         musicPaused = false;
+        LiveMusicSync.resume(id);
         sendMusicControl(MusicControlPayload.RESUME);
     }
 
     private void stopMusic() {
-        if (activeMusicId != null) sendMusicControl(MusicControlPayload.STOP);
+        if (activeMusicId != null) {
+            LiveMusicSync.stop(id);
+            sendMusicControl(MusicControlPayload.STOP);
+        }
         activeMusicId = null;
         musicTicksRemaining = 0;
         musicStartDelayTicks = 0;
@@ -2549,6 +2571,7 @@ public final class Arena {
         musicVotingUnlocked.add(player.getUUID());
         giveMusicVotingBook(player);
         player.inventoryMenu.broadcastChanges();
+        sendLiveMusicLink(player);
     }
 
     /** True only while the player is physically inside this arena's lobby or arena footprint. */
