@@ -41,6 +41,17 @@ import no.bangerfabrikken.blockparty.podium.Podium2Manager;
 import no.bangerfabrikken.blockparty.podium.PodiumNpcEntities;
 import no.bangerfabrikken.blockparty.command.BlockPartyCommands;
 import no.bangerfabrikken.blockparty.sound.ModSounds;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import java.io.InputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.Properties;
 import org.slf4j.Logger;
 
 @Mod(BlockPartyMod.MOD_ID)
@@ -60,6 +71,10 @@ public final class BlockPartyMod {
     }
     public static final String MOD_ID = "blockparty";
     public static final Logger LOGGER = LogUtils.getLogger();
+    private static final String PRESENCE_ENDPOINT = "https://blockparty-live-api.rockthatclock.workers.dev/internal/presence-event";
+    private static final HttpClient PRESENCE_HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    private static int presenceHeartbeatTicks;
+    private static boolean presenceConfigWarningLogged;
 
     public BlockPartyMod(IEventBus modEventBus) {
         modEventBus.addListener(this::registerPayloads);
@@ -70,6 +85,7 @@ public final class BlockPartyMod {
         NeoForge.EVENT_BUS.addListener(this::onServerTick);
         NeoForge.EVENT_BUS.addListener(this::onServerStarted);
         NeoForge.EVENT_BUS.addListener(this::onServerStopping);
+        NeoForge.EVENT_BUS.addListener(this::onPlayerLogin);
         NeoForge.EVENT_BUS.addListener(this::onPlayerLogout);
         NeoForge.EVENT_BUS.addListener(this::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(this::onRightClickItem);
@@ -207,6 +223,10 @@ public final class BlockPartyMod {
     private void onServerTick(ServerTickEvent.Post event) {
         ArenaManager.get().tick(event.getServer());
         no.bangerfabrikken.blockparty.arena.LiveProfileSync.tick(event.getServer());
+        if (++presenceHeartbeatTicks >= 20 * 30) {
+            presenceHeartbeatTicks = 0;
+            sendPresenceHeartbeat(event.getServer(), false);
+        }
     }
 
     private void onServerStarted(ServerStartedEvent event) {
@@ -221,6 +241,7 @@ public final class BlockPartyMod {
 
     private void onServerStopping(ServerStoppingEvent event) {
         no.bangerfabrikken.blockparty.arena.LiveProfileSync.shutdown(event.getServer());
+        sendPresenceHeartbeat(event.getServer(), true);
         Podium2Manager.save(event.getServer());
         ArenaManager.get().save(event.getServer());
         ArenaManager.get().shutdown(event.getServer());
@@ -384,9 +405,75 @@ public final class BlockPartyMod {
         }
     }
 
+    private void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) sendPresenceEvent("login", player);
+    }
+
     private void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            sendPresenceEvent("logout", player);
             ArenaManager.get().handleLogout(player);
         }
     }
+
+    private static void sendPresenceEvent(String type, ServerPlayer player) {
+        JsonObject payload = new JsonObject();
+        payload.addProperty("event", type);
+        payload.addProperty("uuid", player.getUUID().toString());
+        payload.addProperty("name", player.getGameProfile().getName());
+        postPresence(payload);
+    }
+
+    private static void sendPresenceHeartbeat(net.minecraft.server.MinecraftServer server, boolean stopping) {
+        JsonObject payload = new JsonObject();
+        payload.addProperty("event", "heartbeat");
+        JsonArray players = new JsonArray();
+        if (!stopping) {
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                JsonObject item = new JsonObject();
+                item.addProperty("uuid", player.getUUID().toString());
+                item.addProperty("name", player.getGameProfile().getName());
+                players.add(item);
+            }
+        }
+        payload.add("players", players);
+        postPresence(payload);
+    }
+
+    private static void postPresence(JsonObject payload) {
+        String endpoint = PRESENCE_ENDPOINT;
+        String token = System.getenv().getOrDefault("BLOCKPARTY_PRESENCE_TOKEN", "");
+        Path configFile = net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve("blockparty-presence.properties");
+        if (Files.isRegularFile(configFile)) {
+            Properties properties = new Properties();
+            try (InputStream input = Files.newInputStream(configFile)) {
+                properties.load(input);
+                endpoint = properties.getProperty("endpoint", endpoint).trim();
+                token = properties.getProperty("token", token).trim();
+            } catch (Exception error) {
+                LOGGER.warn("Could not read player presence config: {}", error.getMessage());
+            }
+        }
+        if (token.isBlank()) {
+            if (!presenceConfigWarningLogged) {
+                LOGGER.warn("Player last-seen sync is disabled. Configure config/blockparty-presence.properties.");
+                presenceConfigWarningLogged = true;
+            }
+            return;
+        }
+        HttpRequest request = HttpRequest.newBuilder(URI.create(endpoint)).timeout(Duration.ofSeconds(8))
+                .header("Authorization", "Bearer " + token)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(payload.toString())).build();
+        PRESENCE_HTTP.sendAsync(request, HttpResponse.BodyHandlers.discarding())
+                .thenAccept(response -> {
+                    if (response.statusCode() < 200 || response.statusCode() >= 300)
+                        LOGGER.warn("Player presence sync returned HTTP {}", response.statusCode());
+                })
+                .exceptionally(error -> {
+                    LOGGER.warn("Player presence sync failed: {}", error.getMessage());
+                    return null;
+                });
+    }
+
 }
