@@ -3957,6 +3957,9 @@ public final class Arena {
         updateArenaWelcomeDisplay();
         if (musicPaused) resumeMusic();
         else if (activeMusicId == null && !musicFinished) playSelectedMusic();
+        // The match-start PLAY packet is sent at the first PREPARE transition,
+        // after the five-second teleport countdown. Keep that as the single
+        // authoritative start point for normal tracks.
         broadcastTargetHud();
         playSound(ModSounds.COLOR_REVEAL, SoundSource.PLAYERS, 0.8F, 1.0F);
         playSound(ModSounds.ROUND_START, SoundSource.PLAYERS, 0.55F, 1.0F);
