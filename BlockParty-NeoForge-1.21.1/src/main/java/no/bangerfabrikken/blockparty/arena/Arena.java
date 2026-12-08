@@ -1374,8 +1374,11 @@ public final class Arena {
                     musicTicksRemaining = delayedTrack.durationTicks();
                     musicFinished = false;
                     daseduftCountdownElapsedTicks = 0;
-                    sendMusicControl(MusicControlPayload.PLAY);
-                    LiveMusicSync.play(id, delayedTrack);
+                    // Give the website time to preload the OGG, then start Minecraft and
+                    // the Cloudflare timeline against this exact shared wall-clock instant.
+                    long sharedStartAt = System.currentTimeMillis() + 6_000L;
+                    sendMusicControl(MusicControlPayload.PLAY, sharedStartAt);
+                    LiveMusicSync.play(id, delayedTrack, sharedStartAt);
                     musicTicksRemaining = delayedTrack.durationTicks();
                     BlockPartyMod.LOGGER.info("Starting '{}' on the spoken count-in.", delayedTrack.name());
                 }
@@ -2314,10 +2317,14 @@ public final class Arena {
     }
 
     private void sendMusicControl(int action) {
+        sendMusicControl(action, 0L);
+    }
+
+    private void sendMusicControl(int action, long startAtEpochMillis) {
         if (level == null) return;
         ResourceLocation id = activeMusicId != null ? activeMusicId
                 : ResourceLocation.fromNamespaceAndPath(BlockPartyMod.MOD_ID, "music_control");
-        MusicControlPayload payload = new MusicControlPayload(id, action);
+        MusicControlPayload payload = new MusicControlPayload(id, action, startAtEpochMillis);
         for (UUID uuid : players) {
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(uuid);
             if (player != null) PacketDistributor.sendToPlayer(player, payload);
