@@ -441,6 +441,12 @@ public final class Arena {
     public BlockPos getLobbyScreenCenter() { return lobbyScreenCenter; }
     public float getLobbyScreenYaw() { return lobbyScreenYaw; }
     public Phase getPhase() { return phase; }
+    public int getRound() { return round; }
+    public boolean isMusicPaused() { return musicPaused; }
+    public Track getActiveMusicTrack() {
+        return activeMusicId == null || selectedMusicTrackId == null
+                ? null : MusicTrackManager.get(id, selectedMusicTrackId);
+    }
     public int getPlayerCount() { return players.size(); }
     public boolean containsPlayer(UUID playerId) { return players.contains(playerId); }
     public boolean hasReturnLocation(UUID playerId) { return returnLocations.containsKey(playerId); }
