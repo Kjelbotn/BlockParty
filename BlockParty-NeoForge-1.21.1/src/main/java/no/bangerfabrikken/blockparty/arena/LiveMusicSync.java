@@ -73,7 +73,7 @@ final class LiveMusicSync {
         return properties;
     }
 
-    static void play(String arenaId, MusicTrackManager.Track track) {
+    static void play(String arenaId, MusicTrackManager.Track track, long startAtEpochMillis) {
         if (track == null) return;
         JsonObject body = new JsonObject();
         body.addProperty("action", "PLAY");
@@ -82,6 +82,7 @@ final class LiveMusicSync {
         body.addProperty("title", track.name());
         body.addProperty("artist", track.artist());
         body.addProperty("durationSeconds", track.durationSeconds());
+        body.addProperty("startAt", startAtEpochMillis);
         send(body, "PLAY", arenaId, track.id());
     }
 
