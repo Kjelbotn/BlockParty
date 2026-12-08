@@ -39,13 +39,14 @@ public final class ClientMusicController {
     private static int ticksWaitingForChannel;
     private static int playbackRetries;
     private static boolean playbackFailureLogged;
+    private static long scheduledStartAtEpochMillis;
 
     private ClientMusicController() { }
 
     public static void handle(MusicControlPayload payload) {
         switch (payload.action()) {
-            case MusicControlPayload.PLAY -> play(payload.soundId(), false);
-            case MusicControlPayload.LOOP -> play(payload.soundId(), true);
+            case MusicControlPayload.PLAY -> play(payload.soundId(), false, payload.startAtEpochMillis());
+            case MusicControlPayload.LOOP -> play(payload.soundId(), true, 0L);
             case MusicControlPayload.PAUSE -> pause();
             case MusicControlPayload.RESUME -> resume();
             case MusicControlPayload.STOP -> stop();
@@ -53,7 +54,7 @@ public final class ClientMusicController {
         }
     }
 
-    private static void play(ResourceLocation soundId, boolean looping) {
+    private static void play(ResourceLocation soundId, boolean looping, long startAtEpochMillis) {
         Minecraft minecraft = Minecraft.getInstance();
         stop();
         if (BuiltInRegistries.SOUND_EVENT.getOptional(soundId).isEmpty()) {
@@ -67,7 +68,13 @@ public final class ClientMusicController {
         playbackRetries = 0;
         ticksWaitingForChannel = 0;
         playbackFailureLogged = false;
-        startSound(minecraft);
+        scheduledStartAtEpochMillis = Math.max(0L, startAtEpochMillis);
+        if (scheduledStartAtEpochMillis == 0L || System.currentTimeMillis() >= scheduledStartAtEpochMillis) {
+            startSound(minecraft);
+        } else {
+            BlockPartyMod.LOGGER.info("Prepared BlockParty music event {} for synchronized start at {}.",
+                    activeSoundId, scheduledStartAtEpochMillis);
+        }
     }
 
     private static void startSound(Minecraft minecraft) {
@@ -103,6 +110,7 @@ public final class ClientMusicController {
         currentSound = null;
         activeSoundId = null;
         activeSoundLoops = false;
+        scheduledStartAtEpochMillis = 0L;
         ticksWaitingForChannel = 0;
         playbackRetries = 0;
         playbackFailureLogged = false;
@@ -112,6 +120,11 @@ public final class ClientMusicController {
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
+        if (currentSound == null && activeSoundId != null && !paused
+                && scheduledStartAtEpochMillis > 0L && System.currentTimeMillis() >= scheduledStartAtEpochMillis) {
+            scheduledStartAtEpochMillis = 0L;
+            startSound(Minecraft.getInstance());
+        }
         if (currentSound == null) return;
         if (!paused && !playbackFailureLogged) {
             // Detect starts with the public SoundManager API. Reflection is only needed
