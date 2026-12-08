@@ -1006,6 +1006,9 @@ public final class Arena {
         pendingColorRainBlocks.clear();
         stopMusic();
         selectedMusicTrackId = selectWinningSong();
+        Track selectedTrackToPreload = selectedMusicTrackId == null
+                ? null : MusicTrackManager.get(id, selectedMusicTrackId);
+        if (selectedTrackToPreload != null) LiveMusicSync.preload(id, selectedTrackToPreload);
         specialScreenTicks = 0;
         if (selectedMusicWasRandom) {
             broadcast(Component.literal("Random sang vant!").withStyle(ChatFormatting.GREEN));
@@ -2886,7 +2889,12 @@ public final class Arena {
             sendSystemMessage(player, Component.literal("Du kan ikke stemme flere ganger.. :-)")
                     .withStyle(ChatFormatting.RED));
         }
-        if (phase == Phase.COUNTDOWN) selectedMusicTrackId = selectWinningSong();
+        if (phase == Phase.COUNTDOWN) {
+            selectedMusicTrackId = selectWinningSong();
+            Track selectedTrackToPreload = selectedMusicTrackId == null
+                    ? null : MusicTrackManager.get(id, selectedMusicTrackId);
+            if (selectedTrackToPreload != null) LiveMusicSync.preload(id, selectedTrackToPreload);
+        }
         refreshOpenMusicVotingMenus();
         refreshDjScreen();
         tryStartWhenEnoughPlayersHaveVotedForSongs(player.serverLevel().getServer());
