@@ -1,3 +1,10 @@
+# BlockParty 2.1.1
+
+- Added a shared scheduled music start timestamp used by the Minecraft client and BlockParty Live Worker.
+- Minecraft clients now wait for the shared start instant instead of starting the track immediately on receiving the PLAY packet.
+- Worker state keeps playback position at 0 until the scheduled start time, allowing the website to preload the OGG before playback.
+- Website player waits for the Worker start timestamp before calling play(), preventing late media loading from skipping the opening seconds while preserving live catch-up for visitors who arrive mid-track.
+
 # BlockParty 2.1.04
 
 - Reduced player-presence HTTP and network failure messages from WARN to DEBUG so a rejected heartbeat no longer spams the server console every 30 seconds. The integration remains active and can still be diagnosed with DEBUG logging.
