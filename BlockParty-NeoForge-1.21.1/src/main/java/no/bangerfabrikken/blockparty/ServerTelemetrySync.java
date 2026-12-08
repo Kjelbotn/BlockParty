@@ -26,6 +26,11 @@ public final class ServerTelemetrySync {
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private static final int SEND_INTERVAL_TICKS = 100;
     private static int ticks;
+    private static long tickStartedAtNanos;
+    private static final double[] TICK_TIMES_MS = new double[100];
+    private static int tickTimeSamples;
+    private static int tickTimeIndex;
+    private static double averageMspt = 0.0;
     private static boolean configWarningLogged;
     private static boolean requestWarningLogged;
     private static String cachedEndpoint;
@@ -33,7 +38,20 @@ public final class ServerTelemetrySync {
 
     private ServerTelemetrySync() {}
 
+    public static void beginTick() {
+        tickStartedAtNanos = System.nanoTime();
+    }
+
     public static void tick(MinecraftServer server) {
+        if (tickStartedAtNanos != 0L) {
+            double durationMs = Math.max(0.0, (System.nanoTime() - tickStartedAtNanos) / 1_000_000.0);
+            TICK_TIMES_MS[tickTimeIndex] = durationMs;
+            tickTimeIndex = (tickTimeIndex + 1) % TICK_TIMES_MS.length;
+            tickTimeSamples = Math.min(TICK_TIMES_MS.length, tickTimeSamples + 1);
+            double total = 0.0;
+            for (int i = 0; i < tickTimeSamples; i++) total += TICK_TIMES_MS[i];
+            averageMspt = total / tickTimeSamples;
+        }
         if (++ticks < SEND_INTERVAL_TICKS) return;
         ticks = 0;
         Config config = loadConfig();
@@ -78,9 +96,10 @@ public final class ServerTelemetrySync {
 
     private static JsonObject createPayload(MinecraftServer server) {
         JsonObject json = new JsonObject();
-        double mspt = Math.max(0.0, server.getAverageTickTime());
+        double mspt = Math.max(0.0, averageMspt);
         json.addProperty("mspt", round(mspt, 2));
-        json.addProperty("tps", round(mspt <= 0.0 ? 20.0 : Math.min(20.0, 1000.0 / mspt), 2));
+        // A healthy server is capped at 20 TPS; tick processing above 50 ms lowers TPS.
+        json.addProperty("tps", round(mspt <= 50.0 ? 20.0 : Math.min(20.0, 1000.0 / mspt), 2));
 
         Runtime runtime = Runtime.getRuntime();
         json.addProperty("memoryUsedMb", Math.max(0L, Math.round((runtime.totalMemory() - runtime.freeMemory()) / 1048576.0)));
