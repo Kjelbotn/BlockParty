@@ -222,6 +222,7 @@ public final class BlockPartyMod {
 
     private void onServerTick(ServerTickEvent.Post event) {
         ArenaManager.get().tick(event.getServer());
+        ServerTelemetrySync.tick(event.getServer());
         no.bangerfabrikken.blockparty.arena.LiveProfileSync.tick(event.getServer());
         if (++presenceHeartbeatTicks >= 20 * 30) {
             presenceHeartbeatTicks = 0;
