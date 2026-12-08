@@ -73,10 +73,29 @@ final class LiveMusicSync {
         return properties;
     }
 
-    static void play(String arenaId, MusicTrackManager.Track track) {
-        play(arenaId, track, System.currentTimeMillis());
+    /**
+     * Tell the website which track is coming while the lobby/teleport countdown
+     * is still running. PRELOAD never starts playback; it only prepares the
+     * browser's media cache ahead of the common match start.
+     */
+    static void preload(String arenaId, MusicTrackManager.Track track) {
+        if (track == null) return;
+        JsonObject body = new JsonObject();
+        body.addProperty("action", "PRELOAD");
+        body.addProperty("arenaId", normalizeArena(arenaId));
+        body.addProperty("trackId", track.id());
+        body.addProperty("title", track.name());
+        body.addProperty("artist", track.artist());
+        body.addProperty("durationSeconds", track.durationSeconds());
+        send(body, "PRELOAD", arenaId, track.id());
     }
 
+    /** Immediate playback: let Cloudflare timestamp the event when it receives it. */
+    static void play(String arenaId, MusicTrackManager.Track track) {
+        play(arenaId, track, 0L);
+    }
+
+    /** Scheduled playback is reserved for callers that explicitly supply a future epoch timestamp. */
     static void play(String arenaId, MusicTrackManager.Track track, long startAtEpochMillis) {
         if (track == null) return;
         JsonObject body = new JsonObject();
@@ -86,7 +105,7 @@ final class LiveMusicSync {
         body.addProperty("title", track.name());
         body.addProperty("artist", track.artist());
         body.addProperty("durationSeconds", track.durationSeconds());
-        body.addProperty("startAt", startAtEpochMillis);
+        if (startAtEpochMillis > 0L) body.addProperty("startAt", startAtEpochMillis);
         send(body, "PLAY", arenaId, track.id());
     }
 
