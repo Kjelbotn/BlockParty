@@ -73,6 +73,10 @@ final class LiveMusicSync {
         return properties;
     }
 
+    static void play(String arenaId, MusicTrackManager.Track track) {
+        play(arenaId, track, System.currentTimeMillis());
+    }
+
     static void play(String arenaId, MusicTrackManager.Track track, long startAtEpochMillis) {
         if (track == null) return;
         JsonObject body = new JsonObject();
