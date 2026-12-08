@@ -82,6 +82,7 @@ public final class BlockPartyMod {
         NeoForge.EVENT_BUS.addListener(this::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(this::onCommand);
         NeoForge.EVENT_BUS.addListener(this::onServerChat);
+        NeoForge.EVENT_BUS.addListener(this::onServerTickPre);
         NeoForge.EVENT_BUS.addListener(this::onServerTick);
         NeoForge.EVENT_BUS.addListener(this::onServerStarted);
         NeoForge.EVENT_BUS.addListener(this::onServerStopping);
@@ -218,6 +219,10 @@ public final class BlockPartyMod {
         // format. broadcastSystemMessage does not re-fire ServerChatEvent.
         event.setCanceled(true);
         player.getServer().getPlayerList().broadcastSystemMessage(formattedMessage, false);
+    }
+
+    private void onServerTickPre(ServerTickEvent.Pre event) {
+        ServerTelemetrySync.beginTick();
     }
 
     private void onServerTick(ServerTickEvent.Post event) {
