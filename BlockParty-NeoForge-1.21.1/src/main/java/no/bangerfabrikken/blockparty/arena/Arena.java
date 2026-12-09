@@ -320,6 +320,8 @@ public final class Arena {
     private int musicTicksRemaining;
     /** One-time lead-in for Dåseduft i luften: the song's spoken count-in aligns with 3-2-1. */
     private int musicStartDelayTicks;
+    /** Absolute shared start instant for preloaded music; keeps song time at zero during preparation. */
+    private long musicScheduledStartAtEpochMillis;
     private int daseduftCountdownElapsedTicks;
     private boolean musicFinished;
     private boolean musicPaused;
@@ -1086,8 +1088,13 @@ public final class Arena {
         showScoreboard(server);
         phase = Phase.TELEPORT_COUNTDOWN;
         boolean daseduftOpening = "daseduft_i_luften".equals(selectedMusicTrackId);
-        timerTicks = daseduftOpening ? 40 : TELEPORT_COUNTDOWN_TICKS;
-        if (daseduftOpening) startDaseduftTeleportCountIn();
+        // The spoken-count-in track uses its own countdown and is scheduled separately.
+        timerTicks = daseduftOpening ? 50 : TELEPORT_COUNTDOWN_TICKS;
+        if (daseduftOpening) {
+            startDaseduftTeleportCountIn();
+        } else {
+            scheduleMusicForMatchStart();
+        }
         for (UUID uuid : alive) {
             ServerPlayer participant = server.getPlayerList().getPlayer(uuid);
             if (participant != null) PacketDistributor.sendToPlayer(participant, new BlockPartyHudPayload(true));
@@ -1372,6 +1379,12 @@ public final class Arena {
 
     private void tickMusicEffects() {
         if (level == null || musicPaused) return;
+        if (musicScheduledStartAtEpochMillis > 0L) {
+            if (System.currentTimeMillis() < musicScheduledStartAtEpochMillis) return;
+            musicScheduledStartAtEpochMillis = 0L;
+            // Start the server-side song clock on the tick after the shared start instant.
+            return;
+        }
         if (musicStartDelayTicks > 0) {
             if (--musicStartDelayTicks == 0) {
                 Track delayedTrack = selectedMusicTrackId == null ? null : MusicTrackManager.get(id, selectedMusicTrackId);
@@ -1404,11 +1417,10 @@ public final class Arena {
                 musicPaused = false;
                 return;
             }
-            musicTicksRemaining = track.durationTicks();
-            musicFinished = false;
-            sendMusicControl(MusicControlPayload.PLAY);
-            LiveMusicSync.play(id, track);
-            BlockPartyMod.LOGGER.info("Looping BlockParty track '{}' for the remaining match rounds.", track.name());
+            long sharedStartAt = System.currentTimeMillis() + 750L;
+            scheduleTrackPlayback(track, sharedStartAt);
+            BlockPartyMod.LOGGER.info("Looping BlockParty track '{}' for the remaining match rounds at {}.",
+                    track.name(), sharedStartAt);
         }
     }
 
@@ -2242,18 +2254,40 @@ public final class Arena {
         return winner;
     }
 
+    /** Preloads the selected track during the five-second teleport countdown. */
+    private void scheduleMusicForMatchStart() {
+        Track track = selectedMusicTrackId == null ? null : MusicTrackManager.get(id, selectedMusicTrackId);
+        if (track == null) return;
+        stopMusic();
+        long sharedStartAt = System.currentTimeMillis() + TELEPORT_COUNTDOWN_TICKS * 50L;
+        scheduleTrackPlayback(track, sharedStartAt);
+        BlockPartyMod.LOGGER.info("Preloading BlockParty track '{}' for shared match start at {}.",
+                track.name(), sharedStartAt);
+    }
+
+    /** Sends one exact future start instant to both the Live Worker and Minecraft clients. */
+    private void scheduleTrackPlayback(Track track, long sharedStartAt) {
+        if (track == null) return;
+        activeMusicId = track.soundId();
+        musicTicksRemaining = track.durationTicks();
+        musicFinished = false;
+        musicPaused = false;
+        musicStartDelayTicks = 0;
+        musicScheduledStartAtEpochMillis = sharedStartAt;
+        LiveMusicSync.play(id, track, sharedStartAt);
+        sendMusicControl(MusicControlPayload.PLAY, sharedStartAt);
+    }
+
     private void playSelectedMusic() {
         stopMusic();
         Track track = selectedMusicTrackId == null ? null : MusicTrackManager.get(id, selectedMusicTrackId);
         if (track == null) return;
-        musicFinished = false;
-        musicPaused = false;
-        activeMusicId = track.soundId();
-        musicTicksRemaining = track.durationTicks();
+        // Fallback starts use a short shared lead so the Worker never applies its
+        // six-second default preparation delay when the selected track starts late.
+        long sharedStartAt = System.currentTimeMillis() + 750L;
+        scheduleTrackPlayback(track, sharedStartAt);
         BlockPartyMod.LOGGER.info("Starting client-controlled BlockParty track '{}' ({}) for {} player(s).",
                 track.name(), track.soundId(), players.size());
-        LiveMusicSync.play(id, track);
-        sendMusicControl(MusicControlPayload.PLAY);
     }
 
     /** Start Dåseduft as soon as players arrive; its vocal count-in replaces the five-second timer. */
@@ -2261,18 +2295,17 @@ public final class Arena {
         Track track = MusicTrackManager.get(id, "daseduft_i_luften");
         if (track == null) return;
         stopMusic();
-        activeMusicId = track.soundId();
-        musicTicksRemaining = track.durationTicks();
-        musicFinished = false;
-        musicPaused = false;
         daseduftCountdownElapsedTicks = 0;
-        LiveMusicSync.play(id, track);
-        sendMusicControl(MusicControlPayload.PLAY);
-        BlockPartyMod.LOGGER.info("Starting '{}' immediately after teleport for its spoken 1-2-3 count-in.", track.name());
+        long sharedStartAt = System.currentTimeMillis() + 500L;
+        scheduleTrackPlayback(track, sharedStartAt);
+        BlockPartyMod.LOGGER.info("Preloading '{}' for its shared spoken 1-2-3 count-in at {}.",
+                track.name(), sharedStartAt);
     }
 
     /** Display 1, 2 and 3 at the measured spoken syllable onsets in Dåseduft. */
     private void tickDaseduftCountIn() {
+        if (musicScheduledStartAtEpochMillis > 0L
+                && System.currentTimeMillis() < musicScheduledStartAtEpochMillis) return;
         daseduftCountdownElapsedTicks++;
         int shownNumber = daseduftCountdownElapsedTicks == 4 ? 1
                 : daseduftCountdownElapsedTicks == 15 ? 2
@@ -2313,6 +2346,7 @@ public final class Arena {
         activeMusicId = null;
         musicTicksRemaining = 0;
         musicStartDelayTicks = 0;
+        musicScheduledStartAtEpochMillis = 0L;
         daseduftCountdownElapsedTicks = 0;
         musicPaused = false;
     }
@@ -3264,7 +3298,7 @@ public final class Arena {
                 }
                 timerTicks--;
                 if ("daseduft_i_luften".equals(selectedMusicTrackId)) tickDaseduftCountIn();
-                long countdownDuration = "daseduft_i_luften".equals(selectedMusicTrackId) ? 40L : TELEPORT_COUNTDOWN_TICKS;
+                long countdownDuration = "daseduft_i_luften".equals(selectedMusicTrackId) ? 50L : TELEPORT_COUNTDOWN_TICKS;
                 long sunsetProgress = countdownDuration - Math.max(0, timerTicks);
                 long sunsetTime = teleportSunsetStartTime
                         + ((teleportSunsetEndTime - teleportSunsetStartTime) * sunsetProgress)
