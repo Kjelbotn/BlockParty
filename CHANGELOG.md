@@ -1,3 +1,11 @@
+# BlockParty 2.1.3
+
+- Fixed BlockParty Live website music starting late: the selected track is now preloaded during the five-second teleport countdown and starts at the shared match-start timestamp.
+- The Worker timeline and Minecraft clients receive the same scheduled start instant; the server-side music duration clock remains at zero until that instant.
+- Preserved pause/resume at floor collapse so music continues from the exact paused position.
+- Applied the same shared-start scheduling to track loops and the special Dåseduft count-in.
+- Includes the live server telemetry integration from the 2.1.1 development branch.
+
 # BlockParty 1.6.21
 
 - Reduced special-event frequency from every 3–4 rounds to every 6–7 rounds, targeting approximately four special events in a 25-round match. Blizzard's possible second consecutive round is accounted for, keeping the total around four to five special rounds.
