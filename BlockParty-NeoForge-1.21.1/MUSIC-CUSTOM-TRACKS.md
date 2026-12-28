@@ -20,7 +20,7 @@ The game uses the track duration to manage match playback. Main-playlist BPM and
 
 1. Add the OGG file to `src/main/resources/assets/blockparty/sounds/music/`.
 2. Add or update the track entry in the appropriate playlist JSON.
-3. Add a matching `music_<id>` event to `src/main/resources/assets/blockparty_music/sounds.json`, pointing to `blockparty:music/<id>`.
+3. Add a matching `music_<id>` event to `src/main/resources/assets/blockparty/sounds.json`, pointing to `blockparty:music/<id>`.
 4. Register that event in `ModSounds.java` and add the track to `MusicTrackManager.java`.
 5. Ensure the build workflow includes the file in its normalization and verification lists.
 
