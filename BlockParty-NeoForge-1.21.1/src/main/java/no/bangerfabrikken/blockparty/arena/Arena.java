@@ -1397,7 +1397,6 @@ public final class Arena {
                     // the Cloudflare timeline against this exact shared wall-clock instant.
                     long sharedStartAt = System.currentTimeMillis() + 6_000L;
                     sendMusicControl(MusicControlPayload.PLAY, sharedStartAt);
-                    LiveMusicSync.play(id, delayedTrack, sharedStartAt);
                     musicTicksRemaining = delayedTrack.durationTicks();
                     BlockPartyMod.LOGGER.info("Starting '{}' on the spoken count-in.", delayedTrack.name());
                 }
@@ -1411,7 +1410,6 @@ public final class Arena {
             Track track = MusicTrackManager.get(id, selectedMusicTrackId);
             if (track == null) {
                 sendMusicControl(MusicControlPayload.STOP);
-                LiveMusicSync.stop(id);
                 activeMusicId = null;
                 musicFinished = true;
                 musicPaused = false;
@@ -2325,7 +2323,6 @@ public final class Arena {
     private void pauseMusic() {
         if (activeMusicId == null || musicPaused) return;
         musicPaused = true;
-        LiveMusicSync.pause(id);
         sendMusicControl(MusicControlPayload.PAUSE);
     }
 
@@ -2333,13 +2330,11 @@ public final class Arena {
     private void resumeMusic() {
         if (activeMusicId == null || !musicPaused) return;
         musicPaused = false;
-        LiveMusicSync.resume(id);
         sendMusicControl(MusicControlPayload.RESUME);
     }
 
     private void stopMusic() {
         if (activeMusicId != null) {
-            LiveMusicSync.stop(id);
             sendMusicControl(MusicControlPayload.STOP);
         }
         activeMusicId = null;
