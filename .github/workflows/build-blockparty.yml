@@ -53,6 +53,46 @@ jobs:
             fest_hos_toby:fest_hos_toby.ogg
             konfliktpartiet:konfliktpartiet.ogg
             hms_er_best:hms_er_best.ogg
+            stianorway_damer_objekter:stianorway_damer_objekter.ogg
+            stianorway_vi_maa_ikke_si_et_ord:stianorway_vi_maa_ikke_si_et_ord.ogg
+            luxus_leverpostei_plastisk_kirurgi:luxus_leverpostei_plastisk_kirurgi.ogg
+            kaptein_sabeltann_pinkys_sang:kaptein_sabeltann_pinkys_sang.ogg
+            luxus_leverpostei_195:luxus_leverpostei_195.ogg
+            luxus_leverpostei_sur_mus:luxus_leverpostei_sur_mus.ogg
+            oingo_boingo_little_girls_pedobear:oingo_boingo_little_girls_pedobear.ogg
+            inni_hodet_ditt:inni_hodet_ditt.ogg
+            odin_alkis_dubstep:odin_alkis_dubstep.ogg
+            nena_99_luftballons:nena_99_luftballons.ogg
+            det_gar_likar_no:det_gar_likar_no.ogg
+            daseduft_i_luften:daseduft_i_luften.ogg
+            pink_cloud:pink_cloud.ogg
+            jahn_teigen_optimist:jahn_teigen_optimist.ogg
+            atom_bomb_baby:atom_bomb_baby.ogg
+            uranium_fever:uranium_fever.ogg
+            bremsespor:bremsespor.ogg
+            liten_tiss:liten_tiss.ogg
+            vengaboys_boom_boom_boom_boom:vengaboys_boom_boom_boom_boom.ogg
+            vengaboys_we_like_to_party:vengaboys_we_like_to_party.ogg
+            fattern_badekaret_til_pelle:fattern_badekaret_til_pelle.ogg
+            calcutta:calcutta.ogg
+            oslo_gospelkor_en_stjerne_skinner_i_natt:oslo_gospelkor_en_stjerne_skinner_i_natt.ogg
+            travellin_strawberries_the_stovel_dance:travellin_strawberries_the_stovel_dance.ogg
+            solvguttene_deilig_er_jorden:solvguttene_deilig_er_jorden.ogg
+            andy_most_wonderful:andy_most_wonderful.ogg
+            mariah_all_i_want:mariah_all_i_want.ogg
+            prebz_nissen_skarpe:prebz_nissen_skarpe.ogg
+            prebz_la_det_sno:prebz_la_det_sno.ogg
+            wham_last_christmas:wham_last_christmas.ogg
+            bobby_jingle_bell_rock:bobby_jingle_bell_rock.ogg
+            travellin_spikk_a_bitte_little:travellin_spikk_a_bitte_little.ogg
+            per_asplin_spikke_sage_lime_banke:per_asplin_spikke_sage_lime_banke.ogg
+            odin_jul:odin_jul.ogg
+            svingensongen:svingensongen.ogg
+            mamsen_og_lillegutt:mamsen_og_lillegutt.ogg
+            den_lure_nissen:den_lure_nissen.ogg
+            julekveldsvisa:julekveldsvisa.ogg
+            rockin_around_the_christmas_tree:rockin_around_the_christmas_tree.ogg
+            varres_jul:varres_jul.ogg
           )
 
           printf "# Measured from the final, normalized OGG files by FFprobe.\n" > "$duration_file"
