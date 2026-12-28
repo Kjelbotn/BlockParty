@@ -79,10 +79,14 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_XMAS_VARRES_JUL = musicSound("music_varres_jul");
 
     /** Eight pre-registered extension slots. Add tracks through music_playlist.json without touching Java. */
-    public static final java.util.List<DeferredHolder<SoundEvent, SoundEvent>> CUSTOM_MUSIC_SOUNDS =
-            java.util.stream.IntStream.rangeClosed(1, 8)
-                    .mapToObj(index -> musicSound("music_custom_" + index))
-                    .toList();
+    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_CUSTOM_1 = musicSound("music_custom_1");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_CUSTOM_2 = musicSound("music_custom_2");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_CUSTOM_3 = musicSound("music_custom_3");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_CUSTOM_4 = musicSound("music_custom_4");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_CUSTOM_5 = musicSound("music_custom_5");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_CUSTOM_6 = musicSound("music_custom_6");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_CUSTOM_7 = musicSound("music_custom_7");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_CUSTOM_8 = musicSound("music_custom_8");
 
     private ModSounds() { }
 
