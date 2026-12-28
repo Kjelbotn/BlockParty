@@ -99,7 +99,7 @@ public final class Arena {
         LUCKY_LANDING, COLOR_RAIN, COTTON_PICKER, BLACKOUT, FAKE_COLOR, PUMPKIN_VISION, PANIC_MODE, FULL_SOM_FAEN, FREEZE, TNT
     }
 
-    private static final ResourceLocation XMAS_AMBIENT_SOUND = ResourceLocation.fromNamespaceAndPath("blockparty_music", "ambient_christmas");
+    private static final ResourceLocation XMAS_AMBIENT_SOUND = ResourceLocation.fromNamespaceAndPath(ModSounds.MUSIC_NAMESPACE, "ambient_christmas");
 
     private static final List<String> ELIMINATION_MESSAGES = List.of(
             "ELIMINERT!",
