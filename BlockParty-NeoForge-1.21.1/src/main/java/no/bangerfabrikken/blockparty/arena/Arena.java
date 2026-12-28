@@ -2254,7 +2254,7 @@ public final class Arena {
 
     /** Preloads the selected track during the five-second teleport countdown. */
     private void scheduleMusicForMatchStart() {
-        Track track = selectedMusicTrackId == null ? null : MusicTrackManager.get(id, selectedMusicTrackId);
+        Track track = selectedMusicTrackId == null ? null : MusicTrackManager.get(selectedMusicTrackId);
         if (track == null) return;
         stopMusic();
         long sharedStartAt = System.currentTimeMillis() + TELEPORT_COUNTDOWN_TICKS * 50L;
@@ -2279,17 +2279,16 @@ public final class Arena {
         stopMusic();
         Track track = selectedMusicTrackId == null ? null : MusicTrackManager.get(id, selectedMusicTrackId);
         if (track == null) return;
-        // Fallback starts use a short shared lead so the Worker never applies its
-        // six-second default preparation delay when the selected track starts late.
+        // Fallback starts use a short shared lead so audio starts in sync on all clients.
         long sharedStartAt = System.currentTimeMillis() + 750L;
         scheduleTrackPlayback(track, sharedStartAt);
-        BlockPartyMod.LOGGER.info("Starting client-controlled BlockParty track '{}' ({}) for {} player(s).",
+        BlockPartyMod.LOGGER.info("Starting built-in BlockParty track '{}' ({}) for {} player(s).",
                 track.name(), track.soundId(), players.size());
     }
 
     /** Start Dåseduft as soon as players arrive; its vocal count-in replaces the five-second timer. */
     private void startDaseduftTeleportCountIn() {
-        Track track = MusicTrackManager.get(id, "daseduft_i_luften");
+        Track track = MusicTrackManager.get("daseduft_i_luften");
         if (track == null) return;
         stopMusic();
         daseduftCountdownElapsedTicks = 0;
