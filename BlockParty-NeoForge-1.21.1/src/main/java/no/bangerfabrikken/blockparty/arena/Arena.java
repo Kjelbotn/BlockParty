@@ -2288,7 +2288,7 @@ public final class Arena {
 
     /** Start Dåseduft as soon as players arrive; its vocal count-in replaces the five-second timer. */
     private void startDaseduftTeleportCountIn() {
-        Track track = MusicTrackManager.get("daseduft_i_luften");
+        Track track = MusicTrackManager.get(id, "daseduft_i_luften");
         if (track == null) return;
         stopMusic();
         daseduftCountdownElapsedTicks = 0;
