@@ -187,25 +187,24 @@ jobs:
           grep -Fxq "assets/blockparty_music/sounds.json" "$RUNNER_TEMP/blockparty-jar-contents.txt"
           grep -Fxq "assets/blockparty/music_durations.properties" "$RUNNER_TEMP/blockparty-jar-contents.txt"
           TRACK_IDS=(
-    bangerfabrikken, odin_moon, stille_anders, hjulene_pa_bussen_olli,
-    odin_terrorist, exige_2014_launchpad_mix, hau_hau_hau, fest_hos_toby,
-    konfliktpartiet, hms_er_best, stianorway_damer_objekter,
-    stianorway_vi_maa_ikke_si_et_ord, luxus_leverpostei_plastisk_kirurgi,
-    kaptein_sabeltann_pinkys_sang, luxus_leverpostei_195,
-    luxus_leverpostei_sur_mus, oingo_boingo_little_girls_pedobear,
-    inni_hodet_ditt, odin_alkis_dubstep, nena_99_luftballons,
-    det_gar_likar_no, daseduft_i_luften, pink_cloud, jahn_teigen_optimist,
-    atom_bomb_baby, uranium_fever, bremsespor, liten_tiss,
-    vengaboys_boom_boom_boom_boom, vengaboys_we_like_to_party,
-    fattern_badekaret_til_pelle, calcutta, oslo_gospelkor_en_stjerne_skinner_i_natt,
-    travellin_strawberries_the_stovel_dance, solvguttene_deilig_er_jorden,
-    andy_most_wonderful, mariah_all_i_want, prebz_nissen_skarpe,
-    prebz_la_det_sno, wham_last_christmas, bobby_jingle_bell_rock,
-    travellin_spikk_a_bitte_little, per_asplin_spikke_sage_lime_banke,
-    odin_jul, svingensongen, mamsen_og_lillegutt, den_lure_nissen,
-    julekveldsvisa, rockin_around_the_christmas_tree, varres_jul
- )
-
+            bangerfabrikken odin_moon stille_anders hjulene_pa_bussen_olli
+            odin_terrorist exige_2014_launchpad_mix hau_hau_hau fest_hos_toby
+            konfliktpartiet hms_er_best stianorway_damer_objekter
+            stianorway_vi_maa_ikke_si_et_ord luxus_leverpostei_plastisk_kirurgi
+            kaptein_sabeltann_pinkys_sang luxus_leverpostei_195
+            luxus_leverpostei_sur_mus oingo_boingo_little_girls_pedobear
+            inni_hodet_ditt odin_alkis_dubstep nena_99_luftballons
+            det_gar_likar_no daseduft_i_luften pink_cloud jahn_teigen_optimist
+            atom_bomb_baby uranium_fever bremsespor liten_tiss
+            vengaboys_boom_boom_boom_boom vengaboys_we_like_to_party
+            fattern_badekaret_til_pelle calcutta oslo_gospelkor_en_stjerne_skinner_i_natt
+            travellin_strawberries_the_stovel_dance solvguttene_deilig_er_jorden
+            andy_most_wonderful mariah_all_i_want prebz_nissen_skarpe
+            prebz_la_det_sno wham_last_christmas bobby_jingle_bell_rock
+            travellin_spikk_a_bitte_little per_asplin_spikke_sage_lime_banke
+            odin_jul svingensongen mamsen_og_lillegutt den_lure_nissen
+            julekveldsvisa rockin_around_the_christmas_tree varres_jul
+          )
           for track in "${TRACK_IDS[@]}" custom_1 custom_2 custom_3 custom_4 custom_5 custom_6 custom_7 custom_8; do
             grep -Fxq "assets/blockparty/sounds/music/$track.ogg" "$RUNNER_TEMP/blockparty-jar-contents.txt"
           done
