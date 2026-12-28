@@ -156,11 +156,6 @@ public final class MusicTrackManager {
     }
 
 
-        ResourceLocation soundId = ResourceLocation.fromNamespaceAndPath(ModSounds.MUSIC_NAMESPACE, "music_" + id);
-        TRACKS.put(id, new Track(id, "Custom Track " + slot, "Bangerfabrikken", 0.0, 0,
-                duration(durations, id, 180.0), ModSounds.CUSTOM_MUSIC_SOUNDS.get(slot - 1), soundId));
-    }
-
     private static void addXmas(String id, String name, String artist, double durationSeconds, Holder<SoundEvent> sound) {
         ResourceLocation soundId = ResourceLocation.fromNamespaceAndPath(ModSounds.MUSIC_NAMESPACE, "music_" + id);
         XMAS_TRACKS.put(id, new Track(id, name, artist, 0.0, 0, durationSeconds, sound, soundId));
