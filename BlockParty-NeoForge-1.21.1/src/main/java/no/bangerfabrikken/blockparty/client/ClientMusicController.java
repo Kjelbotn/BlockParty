@@ -45,7 +45,7 @@ public final class ClientMusicController {
 
     public static void handle(MusicControlPayload payload) {
         switch (payload.action()) {
-            case MusicControlPayload.PLAY -> play(payload.soundId(), false, payload.startAtEpochMillis());
+            case MusicControlPayload.PLAY -> play(payload.soundId(), false, payload.startDelayMillis());
             case MusicControlPayload.LOOP -> play(payload.soundId(), true, 0L);
             case MusicControlPayload.PAUSE -> pause();
             case MusicControlPayload.RESUME -> resume();
@@ -54,7 +54,7 @@ public final class ClientMusicController {
         }
     }
 
-    private static void play(ResourceLocation soundId, boolean looping, long startAtEpochMillis) {
+    private static void play(ResourceLocation soundId, boolean looping, long startDelayMillis) {
         Minecraft minecraft = Minecraft.getInstance();
         stop();
         if (BuiltInRegistries.SOUND_EVENT.getOptional(soundId).isEmpty()) {
@@ -68,12 +68,12 @@ public final class ClientMusicController {
         playbackRetries = 0;
         ticksWaitingForChannel = 0;
         playbackFailureLogged = false;
-        scheduledStartAtEpochMillis = Math.max(0L, startAtEpochMillis);
+        scheduledStartAtEpochMillis = startDelayMillis <= 0L ? 0L : System.currentTimeMillis() + startDelayMillis;
         if (scheduledStartAtEpochMillis == 0L || System.currentTimeMillis() >= scheduledStartAtEpochMillis) {
             startSound(minecraft);
         } else {
-            BlockPartyMod.LOGGER.info("Prepared BlockParty music event {} for synchronized start at {}.",
-                    activeSoundId, scheduledStartAtEpochMillis);
+            BlockPartyMod.LOGGER.info("Prepared BlockParty music event {} to start in {} ms (client-local deadline {}).",
+                    activeSoundId, startDelayMillis, scheduledStartAtEpochMillis);
         }
     }
 
