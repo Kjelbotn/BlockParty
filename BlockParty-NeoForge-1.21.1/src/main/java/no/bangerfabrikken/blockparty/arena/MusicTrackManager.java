@@ -1,120 +1,68 @@
 package no.bangerfabrikken.blockparty.arena;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.sounds.SoundEvent;
 import no.bangerfabrikken.blockparty.BlockPartyMod;
 import no.bangerfabrikken.blockparty.sound.ModSounds;
 
 import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
+import java.util.Properties;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Properties;
 
-/** Loads independent main and Xmas playlists from bundled JSON manifests. */
+/** The official, built-in BlockParty playlist. */
 public final class MusicTrackManager {
-    private static final Map<String, Map<String, Track>> PLAYLISTS = new LinkedHashMap<>();
+    private static final Map<String, Track> TRACKS = new LinkedHashMap<>();
 
     private MusicTrackManager() { }
 
-    public record Track(String id, String name, String artist, double bpm, int beatOffsetMs, double durationSeconds,
-                        ResourceLocation soundId) {
+    public record Track(String id, String name, String artist, int bpm, double durationSeconds,
+                        Holder<SoundEvent> sound, ResourceLocation soundId) {
+        /** Audio playback is advanced in server ticks, each representing 1/20 second. */
         public int durationTicks() {
             return Math.max(1, (int) Math.round(durationSeconds * 20.0));
         }
     }
 
+    /** Kept as a server lifecycle hook; the official playlist is intentionally fixed. */
     public static synchronized void load(MinecraftServer server) {
-        PLAYLISTS.clear();
+        TRACKS.clear();
         Properties durations = loadBundledDurations();
-        loadPlaylist("main", "/assets/blockparty/music_playlist.json", durations);
-        loadPlaylist("xmas", "/assets/blockparty/xmas_music_playlist.json", durations);
-        BlockPartyMod.LOGGER.info("Loaded {} main and {} Xmas BlockParty music tracks.",
-                getTracks("main").size(), getTracks("xmas").size());
-    }
-
-    private static void loadPlaylist(String playlistId, String resource, Properties durations) {
-        Map<String, Track> tracks = new LinkedHashMap<>();
-        PLAYLISTS.put(playlistId, tracks);
-        try (InputStream input = MusicTrackManager.class.getResourceAsStream(resource)) {
-            if (input == null) {
-                BlockPartyMod.LOGGER.error("BlockParty {} playlist is missing: {}", playlistId, resource);
-                return;
-            }
-            JsonObject root = JsonParser.parseReader(new InputStreamReader(input, StandardCharsets.UTF_8))
-                    .getAsJsonObject();
-            JsonArray entries = root.getAsJsonArray("tracks");
-            if (entries == null) {
-                BlockPartyMod.LOGGER.error("BlockParty {} playlist has no 'tracks' array.", playlistId);
-                return;
-            }
-            for (JsonElement element : entries) {
-                if (!element.isJsonObject()) continue;
-                JsonObject entry = element.getAsJsonObject();
-                String id = readString(entry, "id");
-                String name = readString(entry, "name");
-                String artist = readString(entry, "artist");
-                if (!id.matches("[a-z0-9_]{1,48}") || name.isBlank() || artist.isBlank()) {
-                    BlockPartyMod.LOGGER.warn("Skipping invalid {} music entry '{}'.", playlistId, id);
-                    continue;
-                }
-                if (tracks.containsKey(id)) {
-                    BlockPartyMod.LOGGER.warn("Skipping duplicate {} music track '{}'.", playlistId, id);
-                    continue;
-                }
-                // Audio is delivered by BlockParty Live; the mod JAR intentionally contains metadata only.
-                ResourceLocation soundId = ResourceLocation.fromNamespaceAndPath(
-                        ModSounds.MUSIC_NAMESPACE, "music_" + id);
-                if (BuiltInRegistries.SOUND_EVENT.getOptional(soundId).isEmpty()) {
-                    BlockPartyMod.LOGGER.warn("Skipping {} track '{}' because sound '{}' is not registered.",
-                            playlistId, id, soundId);
-                    continue;
-                }
-                double bpm = readDouble(entry, "bpm", 0.0);
-                if (!Double.isFinite(bpm) || bpm < 60.0 || bpm > 220.0) bpm = 0.0;
-                int beatOffsetMs = readInt(entry, "beatOffsetMs", 0);
-                if (beatOffsetMs < 0 || beatOffsetMs > 10_000) beatOffsetMs = 0;
-                tracks.put(id, new Track(id, name, artist, bpm, beatOffsetMs,
-                        duration(durations, id, 180.0), soundId));
-            }
-        } catch (Exception exception) {
-            BlockPartyMod.LOGGER.error("Could not load BlockParty {} playlist.", playlistId, exception);
-        }
-    }
-
-    private static String readString(JsonObject entry, String key) {
-        JsonElement value = entry.get(key);
-        return value == null || value.isJsonNull() ? "" : value.getAsString().trim();
-    }
-
-    private static double readDouble(JsonObject entry, String key, double fallback) {
-        try {
-            JsonElement value = entry.get(key);
-            return value == null || value.isJsonNull() ? fallback : value.getAsDouble();
-        } catch (RuntimeException ignored) { return fallback; }
-    }
-
-    private static int readInt(JsonObject entry, String key, int fallback) {
-        try {
-            JsonElement value = entry.get(key);
-            return value == null || value.isJsonNull() ? fallback : value.getAsInt();
-        } catch (RuntimeException ignored) { return fallback; }
+        add("bangerfabrikken", "BlockParty", "Bangerfabrikken", 128, duration(durations, "bangerfabrikken", 216.240),
+                ModSounds.MUSIC_BANGERFABRIKKEN, "music_bangerfabrikken");
+        add("odin_moon", "Odin er en alkis - Moon Edition", "Bangerfabrikken", 128, duration(durations, "odin_moon", 120.000),
+                ModSounds.MUSIC_ODIN_MOON, "music_odin_moon");
+        add("stille_anders", "Stille Anders [Indiepop]", "Bangerfabrikken", 0, duration(durations, "stille_anders", 211.960),
+                ModSounds.MUSIC_STILLE_ANDERS, "music_stille_anders");
+        add("hjulene_pa_bussen_olli", "Hjulene på bussen (til Olli)", "Bangerfabrikken", 0, duration(durations, "hjulene_pa_bussen_olli", 74.560),
+                ModSounds.MUSIC_HJULENE_OLLI, "music_hjulene_pa_bussen_olli");
+        add("odin_terrorist", "Odin er en terrorist", "Bangerfabrikken", 0, duration(durations, "odin_terrorist", 176.800),
+                ModSounds.MUSIC_ODIN_TERRORIST, "music_odin_terrorist");
+        add("exige_2014_launchpad_mix", "2014 Launchpad Mix", "Exige", 0, duration(durations, "exige_2014_launchpad_mix", 364.042449),
+                ModSounds.MUSIC_EXIGE_2014_LAUNCHPAD_MIX, "music_exige_2014_launchpad_mix");
+        add("hau_hau_hau", "Hau Hau Hau", "Bangerfabrikken", 0, duration(durations, "hau_hau_hau", 110.999979),
+                ModSounds.MUSIC_HAU_HAU_HAU, "music_hau_hau_hau");
+        add("fest_hos_toby", "Fest hos Toby", "Bangerfabrikken", 0, duration(durations, "fest_hos_toby", 145.840167),
+                ModSounds.MUSIC_FEST_HOS_TOBY, "music_fest_hos_toby");
+        add("konfliktpartiet", "Konfliktpartiet", "Bangerfabrikken", 0, duration(durations, "konfliktpartiet", 53.400),
+                ModSounds.MUSIC_KONFLIKTPARTIET, "music_konfliktpartiet");
+        add("hms_er_best", "HMS er best!", "Bangerfabrikken", 0, duration(durations, "hms_er_best", 119.797551),
+                ModSounds.MUSIC_HMS_ER_BEST, "music_hms_er_best");
+        BlockPartyMod.LOGGER.info("Loaded {} official BlockParty music track(s).", TRACKS.size());
     }
 
     private static Properties loadBundledDurations() {
         Properties durations = new Properties();
         try (InputStream input = MusicTrackManager.class.getResourceAsStream(
                 "/assets/blockparty/music_durations.properties")) {
-            if (input != null) durations.load(input);
+            if (input == null) {
+                BlockPartyMod.LOGGER.warn("Bundled music duration manifest is missing; using fallback durations.");
+                return durations;
+            }
+            durations.load(input);
         } catch (Exception exception) {
             BlockPartyMod.LOGGER.error("Could not read bundled music durations; using fallback values.", exception);
         }
@@ -123,32 +71,24 @@ public final class MusicTrackManager {
 
     private static double duration(Properties durations, String id, double fallback) {
         String raw = durations.getProperty(id);
-        if (raw == null) return fallback;
+        if (raw == null) {
+            BlockPartyMod.LOGGER.warn("No measured duration for BlockParty track '{}'; using fallback {}s.", id, fallback);
+            return fallback;
+        }
         try {
             double measured = Double.parseDouble(raw.trim());
             if (Double.isFinite(measured) && measured > 0.0 && measured <= 3600.0) return measured;
         } catch (NumberFormatException ignored) { }
+        BlockPartyMod.LOGGER.warn("Invalid measured duration for BlockParty track '{}': {}; using fallback {}s.", id, raw, fallback);
         return fallback;
     }
 
-    public static MutableComponent displayNameComponent(String name) {
-        return Component.literal(name.replace("§", "§​"));
+    private static void add(String id, String name, String artist, int bpm, double durationSeconds,
+                            Holder<SoundEvent> sound, String eventPath) {
+        ResourceLocation soundId = ResourceLocation.fromNamespaceAndPath(ModSounds.MUSIC_NAMESPACE, eventPath);
+        TRACKS.put(id, new Track(id, name, artist, bpm, durationSeconds, sound, soundId));
     }
 
-    /** Xmas arenas use their own catalogue; every other arena uses the main catalogue. */
-    private static String playlistKey(String arenaId) {
-        return "xmas".equalsIgnoreCase(arenaId) ? "xmas" : "main";
-    }
-
-    public static synchronized List<Track> getTracks(String arenaId) {
-        return List.copyOf(PLAYLISTS.getOrDefault(playlistKey(arenaId), Map.of()).values());
-    }
-
-    public static synchronized Track get(String arenaId, String id) {
-        return PLAYLISTS.getOrDefault(playlistKey(arenaId), Map.of()).get(id);
-    }
-
-    /** Compatibility accessors for integrations that explicitly need the main playlist. */
-    public static synchronized List<Track> getTracks() { return getTracks("main"); }
-    public static synchronized Track get(String id) { return get("main", id); }
+    public static synchronized List<Track> getTracks() { return List.copyOf(TRACKS.values()); }
+    public static synchronized Track get(String id) { return TRACKS.get(id); }
 }
