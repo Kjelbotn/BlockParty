@@ -34,7 +34,7 @@ jobs:
           set -euo pipefail
           assets_dir="BlockParty-NeoForge-1.21.1/src/main/resources/assets"
           music_dir="$assets_dir/blockparty/sounds/music"
-          music_events="$assets_dir/blockparty_music/sounds.json"
+          music_events="$assets_dir/blockparty/sounds.json"
           duration_file="$assets_dir/blockparty/music_durations.properties"
           python3 - "$music_events" "$music_dir" "$duration_file" <<'PY'
           import json, pathlib, sys
