@@ -13,10 +13,8 @@ public final class ModSounds {
     public static final DeferredRegister<SoundEvent> SOUND_EVENTS =
             DeferredRegister.create(BuiltInRegistries.SOUND_EVENT, BlockPartyMod.MOD_ID);
 
-    /** Separate built-in event namespace; audio files remain packaged in this mod JAR. */
-    public static final String MUSIC_NAMESPACE = "blockparty_music";
-    public static final DeferredRegister<SoundEvent> MUSIC_SOUND_EVENTS =
-            DeferredRegister.create(BuiltInRegistries.SOUND_EVENT, MUSIC_NAMESPACE);
+    /** Music events use BlockParty's normal mod namespace and sound registry. */
+    public static final String MUSIC_NAMESPACE = BlockPartyMod.MOD_ID;
 
     public static final DeferredHolder<SoundEvent, SoundEvent> ROUND_START = sound("round_start");
     public static final DeferredHolder<SoundEvent, SoundEvent> ROUND_END = sound("round_end");
@@ -92,7 +90,7 @@ public final class ModSounds {
 
     private static DeferredHolder<SoundEvent, SoundEvent> musicSound(String name) {
         ResourceLocation id = ResourceLocation.fromNamespaceAndPath(MUSIC_NAMESPACE, name);
-        return MUSIC_SOUND_EVENTS.register(name, () -> SoundEvent.createVariableRangeEvent(id));
+        return SOUND_EVENTS.register(name, () -> SoundEvent.createVariableRangeEvent(id));
     }
 
     private static DeferredHolder<SoundEvent, SoundEvent> sound(String name) {
@@ -102,6 +100,5 @@ public final class ModSounds {
 
     public static void register(IEventBus modEventBus) {
         SOUND_EVENTS.register(modEventBus);
-        MUSIC_SOUND_EVENTS.register(modEventBus);
     }
 }
