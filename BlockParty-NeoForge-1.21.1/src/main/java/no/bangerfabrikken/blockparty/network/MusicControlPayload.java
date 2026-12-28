@@ -7,7 +7,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
 /** Server-authoritative commands for the local BlockParty music player. */
-public record MusicControlPayload(ResourceLocation soundId, int action, long startAtEpochMillis) implements CustomPacketPayload {
+public record MusicControlPayload(ResourceLocation soundId, int action, long startDelayMillis) implements CustomPacketPayload {
     public MusicControlPayload(ResourceLocation soundId, int action) {
         this(soundId, action, 0L);
     }
@@ -24,7 +24,7 @@ public record MusicControlPayload(ResourceLocation soundId, int action, long sta
             StreamCodec.composite(
                     ResourceLocation.STREAM_CODEC, MusicControlPayload::soundId,
                     ByteBufCodecs.VAR_INT, MusicControlPayload::action,
-                    ByteBufCodecs.VAR_LONG, MusicControlPayload::startAtEpochMillis,
+                    ByteBufCodecs.VAR_LONG, MusicControlPayload::startDelayMillis,
                     MusicControlPayload::new
             );
 
