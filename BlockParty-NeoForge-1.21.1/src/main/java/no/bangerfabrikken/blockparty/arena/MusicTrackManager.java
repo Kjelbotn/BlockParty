@@ -93,6 +93,8 @@ public final class MusicTrackManager {
         addXmas("julekveldsvisa", "Julekveldsvisa", "D.D.E.", duration(durations, "julekveldsvisa", 180.0), ModSounds.MUSIC_XMAS_JULEKVELDSVISA);
         addXmas("rockin_around_the_christmas_tree", "Rockin' Around The Christmas Tree", "Brenda Lee", duration(durations, "rockin_around_the_christmas_tree", 180.0), ModSounds.MUSIC_XMAS_ROCKIN_AROUND_THE_CHRISTMAS_TREE);
         addXmas("varres_jul", "Vårres jul", "Hans Rotmo", duration(durations, "varres_jul", 180.0), ModSounds.MUSIC_XMAS_VARRES_JUL);
+        addXmas("odin_alkis_dubstep", "Odin er en alkis [Dubstep]", "Bangerfabrikken", duration(durations, "odin_alkis_dubstep", 99.960), ModSounds.MUSIC_ODIN_ALKIS_DUBSTEP);
+        addXmas("daseduft_i_luften", "Dåseduft i luften", "Kjell \"Kjellen\" Bigset", duration(durations, "daseduft_i_luften", 169.454), ModSounds.MUSIC_DASEDUFT_I_LUFTEN);
         BlockPartyMod.LOGGER.info("Loaded {} main and {} Xmas BlockParty music track(s).", TRACKS.size(), XMAS_TRACKS.size());
     }
 
