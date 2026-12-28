@@ -76,7 +76,6 @@ public final class MusicTrackManager {
         add("fattern_badekaret_til_pelle", "Badekaret til Pelle", "Fattern", 123.05, 859, duration(durations, "fattern_badekaret_til_pelle", 148.894), ModSounds.MUSIC_FATTERN_BADEKARET_TIL_PELLE, "music_fattern_badekaret_til_pelle");
         add("calcutta", "Calcutta", "Dr. Bombay", 139.67, 441, duration(durations, "calcutta", 180.0), ModSounds.MUSIC_CALCUTTA, "music_calcutta");
         for (int slot = 1; slot <= 8; slot++) {
-            addCustom("custom_" + slot, slot, durations);
         }
         addXmas("oslo_gospelkor_en_stjerne_skinner_i_natt", "En stjerne skinner i natt", "Oslo Gospelkor", duration(durations, "oslo_gospelkor_en_stjerne_skinner_i_natt", 180.0), ModSounds.MUSIC_XMAS_OSLO_GOSPELKOR_EN_STJERNE);
         addXmas("travellin_strawberries_the_stovel_dance", "The Støvel Dance", "Travellin' Strawberries", duration(durations, "travellin_strawberries_the_stovel_dance", 180.0), ModSounds.MUSIC_XMAS_TRAVELLIN_STRAWBERRIES_STOVEL_DANCE);
@@ -135,7 +134,6 @@ public final class MusicTrackManager {
     }
 
 
-    private static void addCustom(String id, int slot, Properties durations) {
         ResourceLocation soundId = ResourceLocation.fromNamespaceAndPath(ModSounds.MUSIC_NAMESPACE, "music_" + id);
         TRACKS.put(id, new Track(id, "Custom Track " + slot, "Bangerfabrikken", 0.0, 0,
                 duration(durations, id, 180.0), ModSounds.CUSTOM_MUSIC_SOUNDS.get(slot - 1), soundId));
