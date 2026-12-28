@@ -75,6 +75,30 @@ public final class MusicTrackManager {
         add("vengaboys_we_like_to_party", "We Like to Party!", "Vengaboys", 136.00, 210, duration(durations, "vengaboys_we_like_to_party", 222.459), ModSounds.MUSIC_VENGABOYS_WE_LIKE_TO_PARTY, "music_vengaboys_we_like_to_party");
         add("fattern_badekaret_til_pelle", "Badekaret til Pelle", "Fattern", 123.05, 859, duration(durations, "fattern_badekaret_til_pelle", 148.894), ModSounds.MUSIC_FATTERN_BADEKARET_TIL_PELLE, "music_fattern_badekaret_til_pelle");
         add("calcutta", "Calcutta", "Dr. Bombay", 139.67, 441, duration(durations, "calcutta", 180.0), ModSounds.MUSIC_CALCUTTA, "music_calcutta");
+        TRACKS.put("custom_1", new Track("custom_1", "Custom Track 1", "Bangerfabrikken", 0.0, 0,
+                duration(durations, "custom_1", 180.0), ModSounds.MUSIC_CUSTOM_1,
+                ResourceLocation.fromNamespaceAndPath(ModSounds.MUSIC_NAMESPACE, "music_custom_1")));
+        TRACKS.put("custom_2", new Track("custom_2", "Custom Track 2", "Bangerfabrikken", 0.0, 0,
+                duration(durations, "custom_2", 180.0), ModSounds.MUSIC_CUSTOM_2,
+                ResourceLocation.fromNamespaceAndPath(ModSounds.MUSIC_NAMESPACE, "music_custom_2")));
+        TRACKS.put("custom_3", new Track("custom_3", "Custom Track 3", "Bangerfabrikken", 0.0, 0,
+                duration(durations, "custom_3", 180.0), ModSounds.MUSIC_CUSTOM_3,
+                ResourceLocation.fromNamespaceAndPath(ModSounds.MUSIC_NAMESPACE, "music_custom_3")));
+        TRACKS.put("custom_4", new Track("custom_4", "Custom Track 4", "Bangerfabrikken", 0.0, 0,
+                duration(durations, "custom_4", 180.0), ModSounds.MUSIC_CUSTOM_4,
+                ResourceLocation.fromNamespaceAndPath(ModSounds.MUSIC_NAMESPACE, "music_custom_4")));
+        TRACKS.put("custom_5", new Track("custom_5", "Custom Track 5", "Bangerfabrikken", 0.0, 0,
+                duration(durations, "custom_5", 180.0), ModSounds.MUSIC_CUSTOM_5,
+                ResourceLocation.fromNamespaceAndPath(ModSounds.MUSIC_NAMESPACE, "music_custom_5")));
+        TRACKS.put("custom_6", new Track("custom_6", "Custom Track 6", "Bangerfabrikken", 0.0, 0,
+                duration(durations, "custom_6", 180.0), ModSounds.MUSIC_CUSTOM_6,
+                ResourceLocation.fromNamespaceAndPath(ModSounds.MUSIC_NAMESPACE, "music_custom_6")));
+        TRACKS.put("custom_7", new Track("custom_7", "Custom Track 7", "Bangerfabrikken", 0.0, 0,
+                duration(durations, "custom_7", 180.0), ModSounds.MUSIC_CUSTOM_7,
+                ResourceLocation.fromNamespaceAndPath(ModSounds.MUSIC_NAMESPACE, "music_custom_7")));
+        TRACKS.put("custom_8", new Track("custom_8", "Custom Track 8", "Bangerfabrikken", 0.0, 0,
+                duration(durations, "custom_8", 180.0), ModSounds.MUSIC_CUSTOM_8,
+                ResourceLocation.fromNamespaceAndPath(ModSounds.MUSIC_NAMESPACE, "music_custom_8")));
         addXmas("oslo_gospelkor_en_stjerne_skinner_i_natt", "En stjerne skinner i natt", "Oslo Gospelkor", duration(durations, "oslo_gospelkor_en_stjerne_skinner_i_natt", 180.0), ModSounds.MUSIC_XMAS_OSLO_GOSPELKOR_EN_STJERNE);
         addXmas("travellin_strawberries_the_stovel_dance", "The Støvel Dance", "Travellin' Strawberries", duration(durations, "travellin_strawberries_the_stovel_dance", 180.0), ModSounds.MUSIC_XMAS_TRAVELLIN_STRAWBERRIES_STOVEL_DANCE);
         addXmas("solvguttene_deilig_er_jorden", "Deilig er jorden", "Sølvguttene", duration(durations, "solvguttene_deilig_er_jorden", 180.0), ModSounds.MUSIC_XMAS_SOLVGUTTENE_DEILIG_ER_JORDEN);
