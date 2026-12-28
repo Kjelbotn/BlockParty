@@ -122,6 +122,14 @@ public final class MusicTrackManager {
         return "xmas".equalsIgnoreCase(arenaId) ? XMAS_TRACKS.get(id) : get(id);
     }
 
+    public static synchronized List<Track> getTracks(String arenaId) {
+        return "xmas".equalsIgnoreCase(arenaId) ? List.copyOf(XMAS_TRACKS.values()) : getTracks();
+    }
+
+    public static synchronized Track get(String arenaId, String id) {
+        return "xmas".equalsIgnoreCase(arenaId) ? XMAS_TRACKS.get(id) : get(id);
+    }
+
     public static synchronized List<Track> getTracks() { return List.copyOf(TRACKS.values()); }
     public static synchronized Track get(String id) { return TRACKS.get(id); }
 }
