@@ -75,19 +75,8 @@ public final class MusicTrackManager {
         add("vengaboys_we_like_to_party", "We Like to Party!", "Vengaboys", 136, duration(durations, "vengaboys_we_like_to_party", 222.459), ModSounds.MUSIC_VENGABOYS_WE_LIKE_TO_PARTY, "music_vengaboys_we_like_to_party");
         add("fattern_badekaret_til_pelle", "Badekaret til Pelle", "Fattern", 123, duration(durations, "fattern_badekaret_til_pelle", 148.894), ModSounds.MUSIC_FATTERN_BADEKARET_TIL_PELLE, "music_fattern_badekaret_til_pelle");
         add("calcutta", "Calcutta", "Dr. Bombay", 140, duration(durations, "calcutta", 180.0), ModSounds.MUSIC_CALCUTTA, "music_calcutta");
-        addCustom("custom_1", 1, durations);
-        addCustom("custom_2", 2, durations);
-        addCustom("custom_3", 3, durations);
-        addCustom("custom_4", 4, durations);
-        addCustom("custom_5", 5, durations);
-        addCustom("custom_6", 6, durations);
-        addCustom("custom_7", 7, durations);
-        addCustom("custom_8", 8, durations);
         for (int slot = 1; slot <= 8; slot++) {
-            String customId = "custom_" + slot;
-            ResourceLocation customSoundId = ResourceLocation.fromNamespaceAndPath(ModSounds.MUSIC_NAMESPACE, "music_" + customId);
-            TRACKS.put(customId, new Track(customId, "Custom Track " + slot, "Bangerfabrikken", 0,
-                    duration(durations, customId, 180.0), ModSounds.CUSTOM_MUSIC_SOUNDS.get(slot - 1), customSoundId));
+            addCustom("custom_" + slot, slot, durations);
         }
         addXmas("oslo_gospelkor_en_stjerne_skinner_i_natt", "En stjerne skinner i natt", "Oslo Gospelkor", duration(durations, "oslo_gospelkor_en_stjerne_skinner_i_natt", 180.0), ModSounds.MUSIC_XMAS_OSLO_GOSPELKOR_EN_STJERNE);
         addXmas("travellin_strawberries_the_stovel_dance", "The Støvel Dance", "Travellin' Strawberries", duration(durations, "travellin_strawberries_the_stovel_dance", 180.0), ModSounds.MUSIC_XMAS_TRAVELLIN_STRAWBERRIES_STOVEL_DANCE);
@@ -107,8 +96,6 @@ public final class MusicTrackManager {
         addXmas("julekveldsvisa", "Julekveldsvisa", "D.D.E.", duration(durations, "julekveldsvisa", 180.0), ModSounds.MUSIC_XMAS_JULEKVELDSVISA);
         addXmas("rockin_around_the_christmas_tree", "Rockin' Around The Christmas Tree", "Brenda Lee", duration(durations, "rockin_around_the_christmas_tree", 180.0), ModSounds.MUSIC_XMAS_ROCKIN_AROUND_THE_CHRISTMAS_TREE);
         addXmas("varres_jul", "Vårres jul", "Hans Rotmo", duration(durations, "varres_jul", 180.0), ModSounds.MUSIC_XMAS_VARRES_JUL);
-        addXmas("odin_alkis_dubstep", "Odin er en alkis [Dubstep]", "Bangerfabrikken", duration(durations, "odin_alkis_dubstep", 99.960), ModSounds.MUSIC_ODIN_ALKIS_DUBSTEP);
-        addXmas("daseduft_i_luften", "Dåseduft i luften", "Kjell \"Kjellen\" Bigset", duration(durations, "daseduft_i_luften", 169.454), ModSounds.MUSIC_DASEDUFT_I_LUFTEN);
         BlockPartyMod.LOGGER.info("Loaded {} main and {} Xmas BlockParty music track(s).", TRACKS.size(), XMAS_TRACKS.size());
     }
 
