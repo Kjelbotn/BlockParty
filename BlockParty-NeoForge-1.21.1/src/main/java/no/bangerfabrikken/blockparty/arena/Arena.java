@@ -2274,7 +2274,6 @@ public final class Arena {
         musicPaused = false;
         musicStartDelayTicks = 0;
         musicScheduledStartAtEpochMillis = sharedStartAt;
-        LiveMusicSync.play(id, track, sharedStartAt);
         sendMusicControl(MusicControlPayload.PLAY, sharedStartAt);
     }
 
