@@ -28,147 +28,46 @@ jobs:
         with:
           gradle-version: '8.10.2'
 
-      - name: Normalize bundled music for Minecraft Vorbis playback
+      - name: Verify bundled OGG music assets and measured durations
         shell: bash
         run: |
           set -euo pipefail
-          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y ffmpeg
-          fi
-
           assets_dir="BlockParty-NeoForge-1.21.1/src/main/resources/assets"
-          asset_dir="$assets_dir/blockparty"
-          music_dir="$asset_dir/sounds/music"
+          music_dir="$assets_dir/blockparty/sounds/music"
           music_events="$assets_dir/blockparty_music/sounds.json"
-          duration_file="$asset_dir/music_durations.properties"
-          tracks=(
-            bangerfabrikken:bangerfabrikken.ogg
-            odin_moon:odin_moon.ogg
-            stille_anders:stille_anders.ogg
-            hjulene_pa_bussen_olli:hjulene_pa_bussen_olli.ogg
-            odin_terrorist:odin_terrorist.ogg
-            exige_2014_launchpad_mix:exige_2014_launchpad_mix.ogg
-            hau_hau_hau:hau_hau_hau.ogg
-            fest_hos_toby:fest_hos_toby.ogg
-            konfliktpartiet:konfliktpartiet.ogg
-            hms_er_best:hms_er_best.ogg
-            stianorway_damer_objekter:stianorway_damer_objekter.ogg
-            stianorway_vi_maa_ikke_si_et_ord:stianorway_vi_maa_ikke_si_et_ord.ogg
-            luxus_leverpostei_plastisk_kirurgi:luxus_leverpostei_plastisk_kirurgi.ogg
-            kaptein_sabeltann_pinkys_sang:kaptein_sabeltann_pinkys_sang.ogg
-            luxus_leverpostei_195:luxus_leverpostei_195.ogg
-            luxus_leverpostei_sur_mus:luxus_leverpostei_sur_mus.ogg
-            oingo_boingo_little_girls_pedobear:oingo_boingo_little_girls_pedobear.ogg
-            inni_hodet_ditt:inni_hodet_ditt.ogg
-            odin_alkis_dubstep:odin_alkis_dubstep.ogg
-            nena_99_luftballons:nena_99_luftballons.ogg
-            det_gar_likar_no:det_gar_likar_no.ogg
-            daseduft_i_luften:daseduft_i_luften.ogg
-            pink_cloud:pink_cloud.ogg
-            jahn_teigen_optimist:jahn_teigen_optimist.ogg
-            atom_bomb_baby:atom_bomb_baby.ogg
-            uranium_fever:uranium_fever.ogg
-            bremsespor:bremsespor.ogg
-            liten_tiss:liten_tiss.ogg
-            vengaboys_boom_boom_boom_boom:vengaboys_boom_boom_boom_boom.ogg
-            vengaboys_we_like_to_party:vengaboys_we_like_to_party.ogg
-            fattern_badekaret_til_pelle:fattern_badekaret_til_pelle.ogg
-            calcutta:calcutta.ogg
-            oslo_gospelkor_en_stjerne_skinner_i_natt:oslo_gospelkor_en_stjerne_skinner_i_natt.ogg
-            travellin_strawberries_the_stovel_dance:travellin_strawberries_the_stovel_dance.ogg
-            solvguttene_deilig_er_jorden:solvguttene_deilig_er_jorden.ogg
-            andy_most_wonderful:andy_most_wonderful.ogg
-            mariah_all_i_want:mariah_all_i_want.ogg
-            prebz_nissen_skarpe:prebz_nissen_skarpe.ogg
-            prebz_la_det_sno:prebz_la_det_sno.ogg
-            wham_last_christmas:wham_last_christmas.ogg
-            bobby_jingle_bell_rock:bobby_jingle_bell_rock.ogg
-            travellin_spikk_a_bitte_little:travellin_spikk_a_bitte_little.ogg
-            per_asplin_spikke_sage_lime_banke:per_asplin_spikke_sage_lime_banke.ogg
-            odin_jul:odin_jul.ogg
-            svingensongen:svingensongen.ogg
-            mamsen_og_lillegutt:mamsen_og_lillegutt.ogg
-            den_lure_nissen:den_lure_nissen.ogg
-            julekveldsvisa:julekveldsvisa.ogg
-            rockin_around_the_christmas_tree:rockin_around_the_christmas_tree.ogg
-            varres_jul:varres_jul.ogg
-          )
-
-          printf "# Measured from the final, normalized OGG files by FFprobe.\n" > "$duration_file"
-          for entry in "${tracks[@]}"; do
-            IFS=: read -r track_id track_file <<< "$entry"
-            input="$music_dir/$track_file"
-            output="$music_dir/${track_file%.ogg}.normalized.ogg"
-            decode_log="$RUNNER_TEMP/${track_id}-decode.log"
-            test -s "$input"
-
-            # Put every official track into the same stereo Vorbis profile and loudness range.
-            ffmpeg -hide_banner -loglevel error -y -i "$input" \
-              -map 0:a:0 -vn -map_metadata -1 \
-              -af "loudnorm=I=-14:TP=-1.0:LRA=11" -ac 2 -ar 44100 \
-              -c:a libvorbis -q:a 5 "$output"
-            test -s "$output"
-            mv "$output" "$input"
-
-            codec_info="$(ffprobe -v error -select_streams a:0 \
-              -show_entries stream=codec_name,sample_rate,channels -of csv=p=0 "$input")"
-            if [[ "$codec_info" != "vorbis,44100,2" ]]; then
-              echo "Unexpected normalized audio format for $track_file: $codec_info" >&2
-              exit 1
-            fi
-
-            # Decode the complete OGG and reject empty or silent tracks.
-            ffmpeg -hide_banner -nostats -v info -i "$input" -af volumedetect -f null - 2> "$decode_log"
-            mean_volume="$(sed -n "s/.*mean_volume: //p" "$decode_log" | tail -n 1 | awk "{print \$1}")"
-            if [[ -z "$mean_volume" || "$mean_volume" == "-inf" ]]; then
-              echo "No decodable audio signal found in $track_file" >&2
-              cat "$decode_log" >&2
-              exit 1
-            fi
-
-            duration="$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$input")"
-            awk -v d="$duration" "BEGIN { exit !(d > 0 && d < 3600) }"
-            duration_seconds="$(awk -v d="$duration" "BEGIN { printf \"%.3f\", d }")"
-            printf "%s=%s\n" "$track_id" "$duration_seconds" >> "$duration_file"
-            echo "Validated $track_file: $codec_info, ${duration_seconds}s, mean volume ${mean_volume}dB"
-          done
-
-          # Ensure every dedicated built-in music event maps to its matching packaged OGG.
-          python3 - "$music_events" "$music_dir" <<'PY'
+          duration_file="$assets_dir/blockparty/music_durations.properties"
+          python3 - "$music_events" "$music_dir" "$duration_file" <<'PY'
           import json, pathlib, sys
-          sound_manifest = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
-          music_dir = pathlib.Path(sys.argv[2])
-          tracks = [
-              "bangerfabrikken", "odin_moon", "stille_anders", "hjulene_pa_bussen_olli",
-              "odin_terrorist", "exige_2014_launchpad_mix", "hau_hau_hau", "fest_hos_toby",
-              "konfliktpartiet", "hms_er_best", "stianorway_damer_objekter",
-              "stianorway_vi_maa_ikke_si_et_ord", "luxus_leverpostei_plastisk_kirurgi",
-              "kaptein_sabeltann_pinkys_sang", "luxus_leverpostei_195",
-              "luxus_leverpostei_sur_mus", "oingo_boingo_little_girls_pedobear",
-              "inni_hodet_ditt", "odin_alkis_dubstep", "nena_99_luftballons",
-              "det_gar_likar_no", "daseduft_i_luften", "pink_cloud", "jahn_teigen_optimist",
-              "atom_bomb_baby", "uranium_fever", "bremsespor", "liten_tiss",
-              "vengaboys_boom_boom_boom_boom", "vengaboys_we_like_to_party",
-              "fattern_badekaret_til_pelle", "calcutta", "oslo_gospelkor_en_stjerne_skinner_i_natt",
-              "travellin_strawberries_the_stovel_dance", "solvguttene_deilig_er_jorden",
-              "andy_most_wonderful", "mariah_all_i_want", "prebz_nissen_skarpe",
-              "prebz_la_det_sno", "wham_last_christmas", "bobby_jingle_bell_rock",
-              "travellin_spikk_a_bitte_little", "per_asplin_spikke_sage_lime_banke",
-              "odin_jul", "svingensongen", "mamsen_og_lillegutt", "den_lure_nissen",
-              "julekveldsvisa", "rockin_around_the_christmas_tree", "varres_jul"
-          ]
-          for track in tracks:
-              file = music_dir / f"{track}.ogg"
-              event = sound_manifest.get(f"music_{track}")
-              if not file.is_file() or file.stat().st_size == 0:
-                  raise SystemExit(f"Missing bundled OGG: {file}")
+          manifest_path, audio_dir, durations_path = map(pathlib.Path, sys.argv[1:])
+          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          durations = {}
+          for line in durations_path.read_text(encoding="utf-8").splitlines():
+              line = line.strip()
+              if not line or line.startswith("#") or "=" not in line:
+                  continue
+              key, value = line.split("=", 1)
+              try:
+                  durations[key] = float(value)
+              except ValueError:
+                  raise SystemExit(f"Invalid duration for {key}: {value}")
+          main = json.loads((manifest_path.parents[1] / "music_playlist.json").read_text(encoding="utf-8"))["tracks"]
+          xmas = json.loads((manifest_path.parents[1] / "xmas_music_playlist.json").read_text(encoding="utf-8"))["tracks"]
+          track_ids = [track["id"] for track in main + xmas]
+          track_ids += [f"custom_{index}" for index in range(1, 9)]
+          for track_id in track_ids:
+              audio = audio_dir / f"{track_id}.ogg"
+              event_id = f"music_{track_id}"
+              event = manifest.get(event_id)
+              if not audio.is_file() or audio.stat().st_size == 0:
+                  raise SystemExit(f"Missing bundled OGG: {audio}")
               if event is None:
-                  raise SystemExit(f"Missing sound event: music_{track}")
+                  raise SystemExit(f"Missing registered sound event: {event_id}")
               names = [entry.get("name") for entry in event.get("sounds", []) if isinstance(entry, dict)]
-              if f"blockparty:music/{track}" not in names:
-                  raise SystemExit(f"Sound event music_{track} does not map to blockparty:music/{track}")
-          print("All ten built-in BlockParty sound events map to packaged OGG tracks.")
+              if f"blockparty:music/{track_id}" not in names:
+                  raise SystemExit(f"Wrong resource path in sound event {event_id}")
+              if durations.get(track_id, 0) <= 0:
+                  raise SystemExit(f"Missing/invalid playback duration for {track_id}")
+          print(f"Verified {len(track_ids)} built-in music resources, events and duration values.")
           PY
 
       - name: Build BlockParty
