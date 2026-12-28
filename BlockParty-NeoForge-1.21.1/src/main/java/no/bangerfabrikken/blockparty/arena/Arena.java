@@ -2254,7 +2254,7 @@ public final class Arena {
 
     /** Preloads the selected track during the five-second teleport countdown. */
     private void scheduleMusicForMatchStart() {
-        Track track = selectedMusicTrackId == null ? null : MusicTrackManager.get(selectedMusicTrackId);
+        Track track = selectedMusicTrackId == null ? null : MusicTrackManager.get(id, selectedMusicTrackId);
         if (track == null) return;
         stopMusic();
         long sharedStartAt = System.currentTimeMillis() + TELEPORT_COUNTDOWN_TICKS * 50L;
