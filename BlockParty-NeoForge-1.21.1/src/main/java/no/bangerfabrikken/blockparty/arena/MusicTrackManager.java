@@ -75,6 +75,14 @@ public final class MusicTrackManager {
         add("vengaboys_we_like_to_party", "We Like to Party!", "Vengaboys", 136, duration(durations, "vengaboys_we_like_to_party", 222.459), ModSounds.MUSIC_VENGABOYS_WE_LIKE_TO_PARTY, "music_vengaboys_we_like_to_party");
         add("fattern_badekaret_til_pelle", "Badekaret til Pelle", "Fattern", 123, duration(durations, "fattern_badekaret_til_pelle", 148.894), ModSounds.MUSIC_FATTERN_BADEKARET_TIL_PELLE, "music_fattern_badekaret_til_pelle");
         add("calcutta", "Calcutta", "Dr. Bombay", 140, duration(durations, "calcutta", 180.0), ModSounds.MUSIC_CALCUTTA, "music_calcutta");
+        addCustom("custom_1", 1, durations);
+        addCustom("custom_2", 2, durations);
+        addCustom("custom_3", 3, durations);
+        addCustom("custom_4", 4, durations);
+        addCustom("custom_5", 5, durations);
+        addCustom("custom_6", 6, durations);
+        addCustom("custom_7", 7, durations);
+        addCustom("custom_8", 8, durations);
         for (int slot = 1; slot <= 8; slot++) {
             String customId = "custom_" + slot;
             ResourceLocation customSoundId = ResourceLocation.fromNamespaceAndPath(ModSounds.MUSIC_NAMESPACE, "music_" + customId);
@@ -137,6 +145,13 @@ public final class MusicTrackManager {
                             Holder<SoundEvent> sound, String eventPath) {
         ResourceLocation soundId = ResourceLocation.fromNamespaceAndPath(ModSounds.MUSIC_NAMESPACE, eventPath);
         TRACKS.put(id, new Track(id, name, artist, bpm, durationSeconds, sound, soundId));
+    }
+
+
+    private static void addCustom(String id, int slot, Properties durations) {
+        ResourceLocation soundId = ResourceLocation.fromNamespaceAndPath(ModSounds.MUSIC_NAMESPACE, "music_" + id);
+        TRACKS.put(id, new Track(id, "Custom Track " + slot, "Bangerfabrikken", 0,
+                duration(durations, id, 180.0), ModSounds.CUSTOM_MUSIC_SOUNDS.get(slot - 1), soundId));
     }
 
     private static void addXmas(String id, String name, String artist, double durationSeconds, Holder<SoundEvent> sound) {
