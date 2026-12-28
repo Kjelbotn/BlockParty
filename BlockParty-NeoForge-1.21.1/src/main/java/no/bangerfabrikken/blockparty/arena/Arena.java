@@ -2357,7 +2357,9 @@ public final class Arena {
         if (level == null) return;
         ResourceLocation id = activeMusicId != null ? activeMusicId
                 : ResourceLocation.fromNamespaceAndPath(BlockPartyMod.MOD_ID, "music_control");
-        MusicControlPayload payload = new MusicControlPayload(id, action, startAtEpochMillis);
+        long startDelayMillis = startAtEpochMillis <= 0L ? 0L
+                : Math.max(0L, startAtEpochMillis - System.currentTimeMillis());
+        MusicControlPayload payload = new MusicControlPayload(id, action, startDelayMillis);
         for (UUID uuid : players) {
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(uuid);
             if (player != null) PacketDistributor.sendToPlayer(player, payload);
