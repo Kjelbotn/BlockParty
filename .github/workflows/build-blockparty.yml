@@ -50,8 +50,8 @@ jobs:
                   durations[key] = float(value)
               except ValueError:
                   raise SystemExit(f"Invalid duration for {key}: {value}")
-          main = json.loads((manifest_path.parent / "music_playlist.json").read_text(encoding="utf-8"))["tracks"]
-          xmas = json.loads((manifest_path.parent / "xmas_music_playlist.json").read_text(encoding="utf-8"))["tracks"]
+          main = json.loads((manifest_path.parent.parent / "blockparty" / "music_playlist.json").read_text(encoding="utf-8"))["tracks"]
+          xmas = json.loads((manifest_path.parent.parent / "blockparty" / "xmas_music_playlist.json").read_text(encoding="utf-8"))["tracks"]
           track_ids = [track["id"] for track in main + xmas]
           track_ids += [f"custom_{index}" for index in range(1, 9)]
           for track_id in track_ids:
