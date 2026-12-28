@@ -75,6 +75,12 @@ public final class MusicTrackManager {
         add("vengaboys_we_like_to_party", "We Like to Party!", "Vengaboys", 136, duration(durations, "vengaboys_we_like_to_party", 222.459), ModSounds.MUSIC_VENGABOYS_WE_LIKE_TO_PARTY, "music_vengaboys_we_like_to_party");
         add("fattern_badekaret_til_pelle", "Badekaret til Pelle", "Fattern", 123, duration(durations, "fattern_badekaret_til_pelle", 148.894), ModSounds.MUSIC_FATTERN_BADEKARET_TIL_PELLE, "music_fattern_badekaret_til_pelle");
         add("calcutta", "Calcutta", "Dr. Bombay", 140, duration(durations, "calcutta", 180.0), ModSounds.MUSIC_CALCUTTA, "music_calcutta");
+        for (int slot = 1; slot <= 8; slot++) {
+            String customId = "custom_" + slot;
+            ResourceLocation customSoundId = ResourceLocation.fromNamespaceAndPath(ModSounds.MUSIC_NAMESPACE, "music_" + customId);
+            TRACKS.put(customId, new Track(customId, "Custom Track " + slot, "Bangerfabrikken", 0,
+                    duration(durations, customId, 180.0), ModSounds.CUSTOM_MUSIC_SOUNDS.get(slot - 1), customSoundId));
+        }
         addXmas("oslo_gospelkor_en_stjerne_skinner_i_natt", "En stjerne skinner i natt", "Oslo Gospelkor", duration(durations, "oslo_gospelkor_en_stjerne_skinner_i_natt", 180.0), ModSounds.MUSIC_XMAS_OSLO_GOSPELKOR_EN_STJERNE);
         addXmas("travellin_strawberries_the_stovel_dance", "The Støvel Dance", "Travellin' Strawberries", duration(durations, "travellin_strawberries_the_stovel_dance", 180.0), ModSounds.MUSIC_XMAS_TRAVELLIN_STRAWBERRIES_STOVEL_DANCE);
         addXmas("solvguttene_deilig_er_jorden", "Deilig er jorden", "Sølvguttene", duration(durations, "solvguttene_deilig_er_jorden", 180.0), ModSounds.MUSIC_XMAS_SOLVGUTTENE_DEILIG_ER_JORDEN);
