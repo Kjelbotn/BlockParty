@@ -161,6 +161,10 @@ public final class MusicTrackManager {
         XMAS_TRACKS.put(id, new Track(id, name, artist, 0.0, 0, durationSeconds, sound, soundId));
     }
 
+    public static net.minecraft.network.chat.MutableComponent displayNameComponent(String name) {
+        return net.minecraft.network.chat.Component.literal(name);
+    }
+
     public static synchronized List<Track> getTracks(String arenaId) {
         return "xmas".equalsIgnoreCase(arenaId) ? List.copyOf(XMAS_TRACKS.values()) : getTracks();
     }
