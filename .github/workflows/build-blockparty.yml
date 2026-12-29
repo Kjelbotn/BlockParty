@@ -28,6 +28,73 @@ jobs:
         with:
           gradle-version: '8.10.2'
 
+      - name: Normalize music files to Minecraft-compatible Ogg Vorbis
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y ffmpeg
+          fi
+          python3 - <<'PY'
+          import concurrent.futures
+          import json
+          import os
+          import pathlib
+          import subprocess
+
+          root = pathlib.Path("BlockParty-NeoForge-1.21.1/src/main/resources/assets/blockparty")
+          music_dir = root / "sounds" / "music"
+          playlists = [
+              json.loads((root / "music_playlist.json").read_text(encoding="utf-8"))["tracks"],
+              json.loads((root / "xmas_music_playlist.json").read_text(encoding="utf-8"))["tracks"],
+          ]
+          track_ids = [track["id"] for playlist in playlists for track in playlist]
+          track_ids += [f"custom_{index}" for index in range(1, 9)]
+
+          def codec(path):
+              result = subprocess.run(
+                  ["ffprobe", "-v", "error", "-select_streams", "a:0",
+                   "-show_entries", "stream=codec_name",
+                   "-of", "default=noprint_wrappers=1:nokey=1", str(path)],
+                  check=True, capture_output=True, text=True
+              )
+              values = [line.strip() for line in result.stdout.splitlines() if line.strip()]
+              if not values:
+                  raise RuntimeError(f"No decodable audio stream in {path}")
+              return values[0]
+
+          def normalize(track_id):
+              audio = music_dir / f"{track_id}.ogg"
+              if not audio.is_file() or audio.stat().st_size == 0:
+                  raise RuntimeError(f"Missing or empty music file: {audio}")
+              original_codec = codec(audio)
+              if original_codec == "vorbis":
+                  return None
+              temporary = audio.with_name(audio.stem + ".vorbis.tmp.ogg")
+              try:
+                  subprocess.run(
+                      ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+                       "-i", str(audio), "-map", "0:a:0", "-vn", "-ar", "44100",
+                       "-c:a", "libvorbis", "-q:a", "4", str(temporary)],
+                      check=True
+                  )
+                  normalized_codec = codec(temporary)
+                  if normalized_codec != "vorbis":
+                      raise RuntimeError(f"{track_id}: expected Vorbis after conversion, got {normalized_codec}")
+                  os.replace(temporary, audio)
+                  return f"{track_id}: {original_codec} -> vorbis"
+              finally:
+                  if temporary.exists():
+                      temporary.unlink()
+
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+              changed = [item for item in pool.map(normalize, track_ids) if item]
+          print(f"Checked {len(track_ids)} playable tracks; converted {len(changed)} non-Vorbis file(s).")
+          for item in changed:
+              print("  " + item)
+          PY
+
       - name: Verify bundled OGG music assets and measured durations
         shell: bash
         run: |
@@ -37,7 +104,7 @@ jobs:
           music_events="$assets_dir/blockparty/sounds.json"
           duration_file="$assets_dir/blockparty/music_durations.properties"
           python3 - "$music_events" "$music_dir" "$duration_file" <<'PY'
-          import json, pathlib, sys
+          import json, pathlib, subprocess, sys
           manifest_path, audio_dir, durations_path = map(pathlib.Path, sys.argv[1:])
           manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
           durations = {}
@@ -60,6 +127,15 @@ jobs:
               event = manifest.get(event_id)
               if not audio.is_file() or audio.stat().st_size == 0:
                   raise SystemExit(f"Missing bundled OGG: {audio}")
+              probe = subprocess.run(
+                  ["ffprobe", "-v", "error", "-select_streams", "a:0",
+                   "-show_entries", "stream=codec_name",
+                   "-of", "default=noprint_wrappers=1:nokey=1", str(audio)],
+                  check=True, capture_output=True, text=True
+              )
+              codec = probe.stdout.strip().splitlines()[0] if probe.stdout.strip() else ""
+              if codec != "vorbis":
+                  raise SystemExit(f"Unsupported Minecraft music codec for {track_id}: {codec or 'no audio stream'}")
               if event is None:
                   raise SystemExit(f"Missing registered sound event: {event_id}")
               names = [entry.get("name") for entry in event.get("sounds", []) if isinstance(entry, dict)]
@@ -107,8 +183,46 @@ jobs:
           for track in "${TRACK_IDS[@]}" custom_1 custom_2 custom_3 custom_4 custom_5 custom_6 custom_7 custom_8; do
             grep -Fxq "assets/blockparty/sounds/music/$track.ogg" "$RUNNER_TEMP/blockparty-jar-contents.txt"
           done
+          python3 - "$jar_file" <<'PY'
+          import json
+          import pathlib
+          import subprocess
+          import sys
+          import tempfile
+          import zipfile
+
+          jar_path = pathlib.Path(sys.argv[1])
+          with zipfile.ZipFile(jar_path) as archive:
+              names = set(archive.namelist())
+              main_path = "assets/blockparty/music_playlist.json"
+              xmas_path = "assets/blockparty/xmas_music_playlist.json"
+              for required_path in (main_path, xmas_path):
+                  if required_path not in names:
+                      raise SystemExit(f"Missing playlist in JAR: {required_path}")
+              main = json.loads(archive.read(main_path))["tracks"]
+              xmas = json.loads(archive.read(xmas_path))["tracks"]
+              track_ids = [track["id"] for track in main + xmas]
+              track_ids += [f"custom_{index}" for index in range(1, 9)]
+              with tempfile.TemporaryDirectory() as temporary:
+                  for track_id in track_ids:
+                      entry = f"assets/blockparty/sounds/music/{track_id}.ogg"
+                      if entry not in names:
+                          raise SystemExit(f"Music file missing from JAR: {entry}")
+                      file_path = pathlib.Path(temporary) / f"{track_id}.ogg"
+                      file_path.write_bytes(archive.read(entry))
+                      probe = subprocess.run(
+                          ["ffprobe", "-v", "error", "-select_streams", "a:0",
+                           "-show_entries", "stream=codec_name",
+                           "-of", "default=noprint_wrappers=1:nokey=1", str(file_path)],
+                          check=True, capture_output=True, text=True
+                      )
+                      codec = probe.stdout.strip().splitlines()[0] if probe.stdout.strip() else ""
+                      if codec != "vorbis":
+                          raise SystemExit(f"JAR contains unsupported codec for {track_id}: {codec or 'no audio stream'}")
+          print(f"Verified all {len(track_ids)} packaged music tracks decode as Ogg Vorbis.")
+          PY
           echo "All built-in BlockParty main/Xmas/custom tracks and durations are packaged."
-          echo "All 58 BlockParty audio files and the measured-duration manifest are packaged."
+          echo "All 58 BlockParty audio files are packaged as Minecraft-compatible Ogg Vorbis."
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4
