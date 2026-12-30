@@ -56,6 +56,8 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_VENGABOYS_WE_LIKE_TO_PARTY = musicSound("music_vengaboys_we_like_to_party");
     public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_FATTERN_BADEKARET_TIL_PELLE = musicSound("music_fattern_badekaret_til_pelle");
     public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_CALCUTTA = musicSound("music_calcutta");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_KONFLIKTPARTIET_ORIGINAL_REMASTER = musicSound("music_konfliktpartiet_original_remaster");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_ODIN_ER_EN_ALKIS_ORIGINAL_REMASTER = musicSound("music_odin_er_en_alkis_original_remaster");
     public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_XMAS_OSLO_GOSPELKOR_EN_STJERNE = musicSound("music_oslo_gospelkor_en_stjerne_skinner_i_natt");
     public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_XMAS_TRAVELLIN_STRAWBERRIES_STOVEL_DANCE = musicSound("music_travellin_strawberries_the_stovel_dance");
     public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_XMAS_SOLVGUTTENE_DEILIG_ER_JORDEN = musicSound("music_solvguttene_deilig_er_jorden");
