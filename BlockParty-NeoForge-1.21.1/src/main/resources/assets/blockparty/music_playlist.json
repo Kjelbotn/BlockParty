@@ -223,6 +223,20 @@
       "artist": "Dr. Bombay",
       "bpm": 139.67,
       "beatOffsetMs": 441
+    },
+    {
+      "id": "odin_er_en_alkis_original_remaster",
+      "name": "Odin er en alkis [Original Remaster]",
+      "artist": "Bangerfabrikken",
+      "bpm": 139.92,
+      "beatOffsetMs": 150
+    },
+    {
+      "id": "konfliktpartiet_original_remaster",
+      "name": "Konfliktpartiet [Original Remaster]",
+      "artist": "Bangerfabrikken",
+      "bpm": 141.8,
+      "beatOffsetMs": 150
     }
   ]
 }
