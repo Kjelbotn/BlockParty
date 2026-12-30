@@ -650,5 +650,25 @@
         "volume": 1
       }
     ]
+  },
+  "music_odin_er_en_alkis_original_remaster": {
+    "subtitle": "subtitles.blockparty.music_odin_er_en_alkis_original_remaster",
+    "sounds": [
+      {
+        "name": "blockparty:music/odin_er_en_alkis_original_remaster",
+        "stream": true,
+        "volume": 1
+      }
+    ]
+  },
+  "music_konfliktpartiet_original_remaster": {
+    "subtitle": "subtitles.blockparty.music_konfliktpartiet_original_remaster",
+    "sounds": [
+      {
+        "name": "blockparty:music/konfliktpartiet_original_remaster",
+        "stream": true,
+        "volume": 1
+      }
+    ]
   }
 }
