@@ -75,6 +75,8 @@ public final class MusicTrackManager {
         add("vengaboys_we_like_to_party", "We Like to Party!", "Vengaboys", 136.00, 210, duration(durations, "vengaboys_we_like_to_party", 222.459), ModSounds.MUSIC_VENGABOYS_WE_LIKE_TO_PARTY, "music_vengaboys_we_like_to_party");
         add("fattern_badekaret_til_pelle", "Badekaret til Pelle", "Fattern", 123.05, 859, duration(durations, "fattern_badekaret_til_pelle", 148.894), ModSounds.MUSIC_FATTERN_BADEKARET_TIL_PELLE, "music_fattern_badekaret_til_pelle");
         add("calcutta", "Calcutta", "Dr. Bombay", 139.67, 441, duration(durations, "calcutta", 180.0), ModSounds.MUSIC_CALCUTTA, "music_calcutta");
+        add("konfliktpartiet_original_remaster", "Konfliktpartiet [Original Remaster]", "Bangerfabrikken", 141.80, 150, duration(durations, "konfliktpartiet_original_remaster", 57.520), ModSounds.MUSIC_KONFLIKTPARTIET_ORIGINAL_REMASTER, "music_konfliktpartiet_original_remaster");
+        add("odin_er_en_alkis_original_remaster", "Odin er en alkis [Original Remaster]", "Bangerfabrikken", 139.92, 150, duration(durations, "odin_er_en_alkis_original_remaster", 62.400), ModSounds.MUSIC_ODIN_ER_EN_ALKIS_ORIGINAL_REMASTER, "music_odin_er_en_alkis_original_remaster");
         TRACKS.put("custom_1", new Track("custom_1", "Custom Track 1", "Bangerfabrikken", 0.0, 0,
                 duration(durations, "custom_1", 180.0), ModSounds.MUSIC_CUSTOM_1,
                 ResourceLocation.fromNamespaceAndPath(ModSounds.MUSIC_NAMESPACE, "music_custom_1")));
