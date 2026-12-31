@@ -74,7 +74,8 @@ public final class MatchToastController {
         GuiGraphics gui = event.getGuiGraphics();
         Font font = minecraft.font;
         int left = (minecraft.getWindow().getGuiScaledWidth() - PANEL_WIDTH) / 2;
-        int top = 20;
+        // Stack toasts just above the special-round card, both above the hotbar HUD.
+        int top = Math.max(18, minecraft.getWindow().getGuiScaledHeight() - 178);
         gui.fill(left, top, left + PANEL_WIDTH, top + PANEL_HEIGHT, background);
         gui.fill(left, top, left + 3, top + PANEL_HEIGHT, accent);
         gui.drawString(font, active.heading, left + 11, top + 5, accent, false);

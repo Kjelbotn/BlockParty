@@ -22,6 +22,7 @@ import no.bangerfabrikken.blockparty.network.MatchTransitionPayload;
 public final class MatchTransitionController {
     private static final long FADE_IN_DURATION_NANOS = 3_000_000_000L;
     private static final long FADE_OUT_DURATION_NANOS = 2_000_000_000L;
+    private static final long POST_TELEPORT_BLACK_HOLD_NANOS = 240_000_000L;
     private static final int MAX_TEXT_WIDTH_MARGIN = 48;
     private static final float LOGO_SCALE = 1.80F;
     private static final float TRACK_SCALE = 1.50F;
@@ -34,6 +35,7 @@ public final class MatchTransitionController {
     private static float targetAlpha;
     private static String trackTitle = "";
     private static String artist = "";
+    private static long introHoldUntilNanos;
 
     private MatchTransitionController() { }
 
@@ -46,15 +48,19 @@ public final class MatchTransitionController {
             fadeDurationNanos = FADE_IN_DURATION_NANOS;
             trackTitle = safeText(payload.trackTitle());
             artist = safeText(payload.artist());
+            introHoldUntilNanos = Long.MAX_VALUE;
+            fadeStartedAtNanos = now;
         } else {
-            // This packet is sent only after the server has issued the floor teleport.
-            // Keep the intro text visible while the black screen fades out.
+            // The server sends this only after teleporting to the dancefloor.
+            // Hold full black briefly so the logo/track metadata can be read, then hide
+            // it completely before the first frame of the two-second fade-out appears.
             startAlpha = 1.0F;
             targetAlpha = 0.0F;
             fadeDurationNanos = FADE_OUT_DURATION_NANOS;
+            introHoldUntilNanos = now + POST_TELEPORT_BLACK_HOLD_NANOS;
+            fadeStartedAtNanos = introHoldUntilNanos;
         }
 
-        fadeStartedAtNanos = now;
         active = true;
     }
 
@@ -102,7 +108,10 @@ public final class MatchTransitionController {
                     minecraft.getWindow().getGuiScaledHeight(),
                     blackWithAlpha
             );
-            renderIntroText(guiGraphics, minecraft, alphaChannel);
+            if (alphaChannel == 255
+                    && (targetAlpha == 1.0F || now < introHoldUntilNanos)) {
+                renderIntroText(guiGraphics, minecraft, alphaChannel);
+            }
         }
 
         if (targetAlpha == 0.0F && now - fadeStartedAtNanos >= fadeDurationNanos) {
@@ -111,6 +120,7 @@ public final class MatchTransitionController {
             targetAlpha = 0.0F;
             trackTitle = "";
             artist = "";
+            introHoldUntilNanos = 0L;
         }
     }
 
@@ -190,5 +200,6 @@ public final class MatchTransitionController {
         targetAlpha = 0.0F;
         trackTitle = "";
         artist = "";
+        introHoldUntilNanos = 0L;
     }
 }

@@ -74,7 +74,8 @@ public final class RoundEventIntroController {
         panelWidth = Math.min(panelWidth, Math.max(140, screenWidth - 24));
         int panelHeight = 48;
         int left = (screenWidth - panelWidth) / 2;
-        int top = Math.max(18, screenHeight / 2 - 82);
+        // Keep the special-round card in the lower HUD stack, above target color/countdown.
+        int top = Math.max(18, screenHeight - 136);
 
         int background = withAlpha(0x0B1018, alphaByte);
         int accent = withAlpha(accentColor, alphaByte);

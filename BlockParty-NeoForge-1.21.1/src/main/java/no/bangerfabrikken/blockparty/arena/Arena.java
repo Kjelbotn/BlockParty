@@ -4956,7 +4956,8 @@ public final class Arena {
         lastPodium.clear();
         lastPodiumPlayers.clear();
         UUID winnerUuid = winner == null ? null : winner.getUUID();
-        List<UUID> podiumOrder = winner == null ? new ArrayList<>() : new ArrayList<>(players);
+        boolean soloElimination = soloMode && winner == null;
+        List<UUID> podiumOrder = soloElimination ? new ArrayList<>() : new ArrayList<>(players);
         podiumOrder.sort((first, second) -> {
             if (winnerUuid != null) {
                 if (first.equals(winnerUuid)) return -1;
@@ -5038,8 +5039,8 @@ public final class Arena {
             if (participant == null) continue;
             boolean isWinner = winner != null && uuid.equals(winner.getUUID());
             int placement = lastPodiumPlayers.indexOf(uuid) + 1;
-            String placeText = winner == null
-                    ? (alive.isEmpty() ? "Eliminert" : "Fullført")
+            String placeText = soloElimination
+                    ? "Eliminert"
                     : (placement > 0 ? placement + ". plass" : "Fullført");
             // Match-finished card: compact green heading and a centered result block.
             final int headingStrokesPerSide = 13;
@@ -5071,7 +5072,7 @@ public final class Arena {
                     Component.literal("Power-Ups samlet: ").withStyle(ChatFormatting.GRAY)
                             .append(Component.literal(Integer.toString(powerupsCollected.getOrDefault(uuid, 0))).withStyle(ChatFormatting.GREEN)),
                     powerUpsText, headingWidth));
-            ChatFormatting placementColor = winner == null ? ChatFormatting.RED
+            ChatFormatting placementColor = soloElimination ? ChatFormatting.RED
                     : placement == 1 ? ChatFormatting.GOLD : ChatFormatting.YELLOW;
             participant.sendSystemMessage(centerWithinDivider(
                     Component.literal("Plassering: ").withStyle(ChatFormatting.GRAY)
