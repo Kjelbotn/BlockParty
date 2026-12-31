@@ -4926,8 +4926,8 @@ public final class Arena {
 
     private void declareWinner() {
         if (phase == Phase.FINISHING) return;
+        hideMatchBossbar();
         if (debugMode) {
-            hideMatchBossbar();
             stopMusic();
             colorRainCharges = 0;
             pendingColorRainBlocks.clear();
