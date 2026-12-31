@@ -21,6 +21,7 @@ public final class RoundEventIntroController {
     private static String title = "";
     private static String subtitle = "";
     private static int accentColor = 0x55FFFF;
+    private static boolean lowerPlacement;
     private static long startedAtNanos;
     private static long durationNanos;
 
@@ -29,6 +30,7 @@ public final class RoundEventIntroController {
     public static void handle(RoundEventIntroPayload payload) {
         title = safeText(payload.title(), 80);
         subtitle = safeText(payload.subtitle(), 180);
+        lowerPlacement = "COLOR INFECTION".equalsIgnoreCase(title);
         accentColor = payload.accentColor() & 0xFFFFFF;
         durationNanos = Math.max(20, Math.min(100, payload.durationTicks())) * 50_000_000L;
         startedAtNanos = System.nanoTime();
@@ -51,6 +53,7 @@ public final class RoundEventIntroController {
             active = false;
             title = "";
             subtitle = "";
+            lowerPlacement = false;
             return;
         }
 
@@ -68,9 +71,9 @@ public final class RoundEventIntroController {
         float titleScale = Math.min(1.0F, maxTextWidth / (float) Math.max(1, titleWidth));
         float subtitleScale = Math.min(0.9F, maxTextWidth / (float) Math.max(1, subtitleWidth));
 
-        // Minimal text-only intro under the vanilla bossbar. No opaque card or stripe
-        // covers the dancefloor; short fades keep the special-round cue unobtrusive.
-        int top = 38;
+        // Most special-round intros stay below the bossbar. COLOR INFECTION is
+        // intentionally moved down to the former pickup-toast area, just above the hotbar.
+        int top = lowerPlacement ? Math.max(48, minecraft.getWindow().getGuiScaledHeight() - 126) : 38;
         gui.pose().pushPose();
         gui.pose().translate(screenWidth / 2.0F, top, 0.0F);
         gui.pose().scale(titleScale, titleScale, 1.0F);
@@ -96,6 +99,7 @@ public final class RoundEventIntroController {
         active = false;
         title = "";
         subtitle = "";
+        lowerPlacement = false;
         startedAtNanos = 0L;
         durationNanos = 0L;
     }

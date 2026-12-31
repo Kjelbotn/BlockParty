@@ -1769,14 +1769,14 @@ public final class Arena {
             AchievementManager.record(player, "powerups", 1);
             AchievementManager.record(player, "powerup:" + powerUp.name(), 1);
             DailyChallengeManager.recordPowerup(level.getServer(), player);
-            boolean penalty = switch (powerUp) {
-                case SLOWNESS, COTTON_PICKER, BLACKOUT, FAKE_COLOR, PUMPKIN_VISION, PANIC_MODE, FULL_SOM_FAEN, FREEZE -> true;
-                default -> false;
-            };
-            // Use a compact, fading HUD toast instead of another persistent chat line.
-            broadcastMatchToast("POWER-UP COLLECTED",
-                    player.getName().getString() + " · " + label,
-                    penalty ? 0xFF7777 : 0x55FFFF, 46);
+            // Pickup announcements belong in chat; keep the lower HUD area clear
+            // for gameplay cues such as COLOR INFECTION and the target-color tooltip.
+            Component pickupMessage = Component.literal(player.getName().getString())
+                    .withStyle(ChatFormatting.AQUA)
+                    .append(Component.literal(" plukket opp ").withStyle(ChatFormatting.GRAY))
+                    .append(Component.literal(label).withStyle(ChatFormatting.YELLOW))
+                    .append(Component.literal("!").withStyle(ChatFormatting.GRAY));
+            broadcast(pickupMessage);
         }
         if (activated) {
             level.sendParticles(player, ParticleTypes.HAPPY_VILLAGER, false,
@@ -3897,7 +3897,9 @@ public final class Arena {
         title.append(Component.literal(formatSeconds(Math.max(0, timerTicks)) + "s")
                 .withStyle(ChatFormatting.WHITE));
 
-        float progress = Math.max(0.0F, Math.min(1.0F, timerTicks / 200.0F));
+        int roundDurationTicks = Math.max(1, getRoundDurationTicks(round));
+        float progress = Math.max(0.0F, Math.min(1.0F,
+                timerTicks / (float) roundDurationTicks));
         BossBarColor barColor = hiddenTarget ? BossBarColor.YELLOW : getVanillaBossBarColor(targetColor);
         sendMatchBossbar(level.getServer(), alive, true, title, barColor, progress);
     }
