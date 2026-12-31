@@ -20,7 +20,7 @@ import no.bangerfabrikken.blockparty.network.MusicControlPayload;
 import no.bangerfabrikken.blockparty.network.PowerUpVisualPayload;
 import no.bangerfabrikken.blockparty.network.BlockPartyHudPayload;
 import no.bangerfabrikken.blockparty.network.MatchTransitionPayload;
-import no.bangerfabrikken.blockparty.network.CountdownHudPayload;
+import no.bangerfabrikken.blockparty.network.MatchBossbarPayload;
 import no.bangerfabrikken.blockparty.network.MatchToastPayload;
 import no.bangerfabrikken.blockparty.network.RoundEventIntroPayload;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
@@ -1008,7 +1008,7 @@ public final class Arena {
         phase = Phase.COUNTDOWN;
         timerTicks = START_COUNTDOWN_TICKS;
         hideLobbyLeaderboard();
-        sendCountdownHud(server, players, true, 10, 10);
+        sendCountdownHud(server, players, true, START_COUNTDOWN_TICKS, START_COUNTDOWN_TICKS);
         playSound(ModSounds.ROUND_START, SoundSource.PLAYERS, 0.7F, 1.0F);
     }
 
@@ -1065,8 +1065,7 @@ public final class Arena {
         boolean daseduftOpening = "daseduft_i_luften".equals(selectedMusicTrackId);
         // The spoken-count-in track uses its own countdown and is scheduled separately.
         timerTicks = daseduftOpening ? 50 : TELEPORT_COUNTDOWN_TICKS;
-        int countdownSegments = (timerTicks + 19) / 20;
-        sendCountdownHud(server, alive, true, countdownSegments, countdownSegments);
+        sendCountdownHud(server, alive, true, timerTicks, timerTicks);
         if (daseduftOpening) {
             startDaseduftTeleportCountIn();
         } else {
@@ -2014,7 +2013,7 @@ public final class Arena {
     private void clearPlayerRoundPowerUps(ServerPlayer player) {
         UUID uuid = player.getUUID();
         PacketDistributor.sendToPlayer(player, new BlockPartyHudPayload(false));
-        PacketDistributor.sendToPlayer(player, new CountdownHudPayload(false, 0, 0));
+        PacketDistributor.sendToPlayer(player, new MatchBossbarPayload(false, "", "", 0xFFFFFF, 0));
         restoreCottonPickerView(player);
 
         Set<Holder<MobEffect>> effects = roundPowerupEffects.remove(uuid);
@@ -3057,8 +3056,8 @@ public final class Arena {
                         }
                     }
                 }
-                if (timerTicks > 0 && timerTicks % 20 == 0) {
-                    sendCountdownHud(server, players, true, 10, timerTicks / 20);
+                if (timerTicks > 0 && timerTicks % 2 == 0) {
+                    sendCountdownHud(server, players, true, START_COUNTDOWN_TICKS, timerTicks);
                 }
                 if (timerTicks <= 0) beginMatch(server);
             }
@@ -3084,10 +3083,8 @@ public final class Arena {
                     ServerPlayer viewer = server.getPlayerList().getPlayer(uuid);
                     if (viewer != null) viewer.connection.send(timePacket);
                 }
-                if (timerTicks > 0 && timerTicks % 20 == 0) {
-                    int totalSegments = (int) ((countdownDuration + 19L) / 20L);
-                    int segmentsRemaining = (timerTicks + 19) / 20;
-                    sendCountdownHud(server, alive, true, totalSegments, segmentsRemaining);
+                if (timerTicks > 0 && timerTicks % 2 == 0) {
+                    sendCountdownHud(server, alive, true, (int) countdownDuration, timerTicks);
                 }
                 if (timerTicks <= 0) {
                     sendCountdownHud(server, alive, false, 0, 0);
@@ -3107,6 +3104,7 @@ public final class Arena {
                     playSound(SoundEvents.NOTE_BLOCK_HARP, SoundSource.PLAYERS, 0.9F, pitch);
                 }
                 if (timerTicks <= 0) {
+                    sendMatchBossbar(server, players, false, "", "", 0xFFFFFF, 0);
                     rememberTargetContacts(server);
                     resolveRound();
                 }
@@ -3884,22 +3882,25 @@ public final class Arena {
     }
 
     private void broadcastTargetHud() {
-        if (targetColor == null || level == null) return;
-        ChatFormatting color = getTargetChatFormatting(targetColor);
-        int remainingSeconds = Math.max(1, Math.min(10, (timerTicks + 19) / 20));
-        String filled = "■".repeat(remainingSeconds);
-        String empty = "■".repeat(10 - remainingSeconds);
-        MutableComponent hud = Component.literal("      ");
-        if (gameMode != GameMode.HARDCORE) {
-            hud.append(getTargetDisplayComponent()).append(Component.literal("  "));
+        if (targetColor == null || level == null) {
+            if (level != null) {
+                sendMatchBossbar(level.getServer(), players, false, "", "", 0xFFFFFF, 0);
+            }
+            return;
         }
-        hud.append(Component.literal(formatSeconds(Math.max(0, timerTicks)) + "s  ").withStyle(ChatFormatting.WHITE))
-                .append(Component.literal(filled).withStyle(color))
-                .append(Component.literal(empty).withStyle(ChatFormatting.DARK_GRAY));
-        for (UUID uuid : players) {
-            ServerPlayer player = level.getServer().getPlayerList().getPlayer(uuid);
-            if (player != null) player.displayClientMessage(hud, true);
-        }
+
+        // Keep the same gameplay information, but move it into the unified bossbar.
+        // HARDCORE and the hidden COLOR HUNT clue must not reveal the target colour.
+        boolean hiddenTarget = gameMode == GameMode.HARDCORE
+                || (activeRoundEvent == RoundEvent.COLOR_HUNT && colorHuntClueHidden);
+        String label = gameMode == GameMode.HARDCORE
+                ? ""
+                : getTargetDisplayComponent().getString();
+        int accentColor = hiddenTarget ? 0xFFE45A : targetColor.getFireworkColor();
+        int progressUnits = Math.max(0, Math.min(1000, Math.round(timerTicks * 5.0F)));
+
+        sendMatchBossbar(level.getServer(), players, true, label,
+                formatSeconds(Math.max(0, timerTicks)) + "s", accentColor, progressUnits);
     }
 
     private void refreshActiveLobbyStatsSidebars(MinecraftServer server) {
@@ -4721,6 +4722,9 @@ public final class Arena {
 
     private void resolveRound() {
         pendingEliminations.clear();
+        if (level != null) {
+            sendMatchBossbar(level.getServer(), players, false, "", "", 0xFFFFFF, 0);
+        }
         // A rehearsal has no physical dancers to eliminate. Keep its virtual survivor
         // alive so the normal FALL/round-transition pipeline can run to completion.
         if (debugMode) {
@@ -5543,13 +5547,28 @@ public final class Arena {
     }
 
     private void sendCountdownHud(MinecraftServer server, Iterable<UUID> recipients,
-                                   boolean visible, int totalSegments, int activeSegments) {
+                                   boolean visible, int totalTicks, int remainingTicks) {
+        if (!visible) {
+            sendMatchBossbar(server, recipients, false, "", "", 0xFFFFFF, 0);
+            return;
+        }
+
+        int safeTotal = Math.max(1, totalTicks);
+        int safeRemaining = Math.max(0, Math.min(safeTotal, remainingTicks));
+        int progressUnits = Math.max(0, Math.min(1000,
+                Math.round(safeRemaining * 1000.0F / safeTotal)));
+        sendMatchBossbar(server, recipients, true, "MATCH STARTER",
+                formatSeconds(safeRemaining) + "s", 0xFFE45A, progressUnits);
+    }
+
+    private void sendMatchBossbar(MinecraftServer server, Iterable<UUID> recipients,
+                                  boolean visible, String label, String timeText,
+                                  int accentColor, int progressUnits) {
+        MatchBossbarPayload payload = new MatchBossbarPayload(
+                visible, label, timeText, accentColor, progressUnits);
         for (UUID uuid : recipients) {
             ServerPlayer player = server.getPlayerList().getPlayer(uuid);
-            if (player != null) {
-                PacketDistributor.sendToPlayer(player,
-                        new CountdownHudPayload(visible, totalSegments, activeSegments));
-            }
+            if (player != null) PacketDistributor.sendToPlayer(player, payload);
         }
     }
 

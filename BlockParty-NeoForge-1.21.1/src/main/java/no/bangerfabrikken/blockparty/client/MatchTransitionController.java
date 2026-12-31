@@ -22,7 +22,7 @@ import no.bangerfabrikken.blockparty.network.MatchTransitionPayload;
 public final class MatchTransitionController {
     private static final long FADE_IN_DURATION_NANOS = 3_000_000_000L;
     private static final long FADE_OUT_DURATION_NANOS = 2_000_000_000L;
-    private static final long POST_TELEPORT_BLACK_HOLD_NANOS = 240_000_000L;
+    private static final long POST_TELEPORT_BLACK_HOLD_NANOS = 1_500_000_000L;
     private static final int MAX_TEXT_WIDTH_MARGIN = 48;
     private static final float LOGO_SCALE = 1.80F;
     private static final float TRACK_SCALE = 1.50F;
@@ -52,7 +52,7 @@ public final class MatchTransitionController {
             fadeStartedAtNanos = now;
         } else {
             // The server sends this only after teleporting to the dancefloor.
-            // Hold full black briefly so the logo/track metadata can be read, then hide
+            // Hold full black for 1.5 seconds so the logo/track metadata can be read, then hide
             // it completely before the first frame of the two-second fade-out appears.
             startAlpha = 1.0F;
             targetAlpha = 0.0F;

@@ -19,8 +19,6 @@ import java.util.Deque;
 public final class MatchToastController {
     private static final long FADE_IN_NANOS = 260_000_000L;
     private static final long FADE_OUT_NANOS = 440_000_000L;
-    private static final int PANEL_WIDTH = 250;
-    private static final int PANEL_HEIGHT = 34;
 
     private static final Deque<Toast> QUEUE = new ArrayDeque<>();
     private static Toast active;
@@ -66,26 +64,41 @@ public final class MatchToastController {
         float fadeIn = Math.min(1.0F, elapsed / (float) FADE_IN_NANOS);
         float fadeOut = Math.min(1.0F, Math.max(0L, active.durationNanos - elapsed) / (float) FADE_OUT_NANOS);
         float alpha = Math.min(fadeIn, fadeOut);
-        int alphaByte = Math.max(0, Math.min(255, Math.round(alpha * 224.0F)));
+        int alphaByte = Math.max(0, Math.min(255, Math.round(alpha * 255.0F)));
         int accent = withAlpha(active.accentColor, alphaByte);
-        int background = withAlpha(0x10141D, alphaByte);
         int foreground = withAlpha(0xF2F4F8, alphaByte);
 
         GuiGraphics gui = event.getGuiGraphics();
         Font font = minecraft.font;
-        int left = (minecraft.getWindow().getGuiScaledWidth() - PANEL_WIDTH) / 2;
-        // Stack toasts just above the special-round card, both above the hotbar HUD.
-        int top = Math.max(18, minecraft.getWindow().getGuiScaledHeight() - 178);
-        gui.fill(left, top, left + PANEL_WIDTH, top + PANEL_HEIGHT, background);
-        gui.fill(left, top, left + 3, top + PANEL_HEIGHT, accent);
-        gui.drawString(font, active.heading, left + 11, top + 5, accent, false);
+        int screenWidth = minecraft.getWindow().getGuiScaledWidth();
+        int maxLineWidth = Math.max(80, screenWidth - 24);
+        String heading = fitText(font, active.heading, maxLineWidth / 2);
+        String separator = "  ·  ";
+        int headingWidth = font.width(heading);
+        int separatorWidth = font.width(separator);
+        int messageMaxWidth = Math.max(24, maxLineWidth - headingWidth - separatorWidth);
+        String message = fitText(font, active.message, messageMaxWidth);
+        int totalWidth = headingWidth + separatorWidth + font.width(message);
+        int left = Math.max(4, (screenWidth - totalWidth) / 2);
+        int top = Math.max(12, minecraft.getWindow().getGuiScaledHeight() - 70);
 
-        String message = active.message;
-        int maxTextWidth = PANEL_WIDTH - 22;
-        while (font.width(message) > maxTextWidth && message.length() > 4) {
-            message = message.substring(0, message.length() - 2) + "…";
+        // No panel or border: one centered status line at the old action-bar position.
+        gui.drawString(font, heading, left, top, accent, true);
+        int cursor = left + headingWidth;
+        gui.drawString(font, separator, cursor, top, foreground, true);
+        cursor += separatorWidth;
+        gui.drawString(font, message, cursor, top, foreground, true);
+    }
+
+    private static String fitText(Font font, String text, int maxWidth) {
+        if (text == null || text.isEmpty() || maxWidth <= 0) return "";
+        if (font.width(text) <= maxWidth) return text;
+        String ellipsis = "…";
+        String clipped = text;
+        while (!clipped.isEmpty() && font.width(clipped + ellipsis) > maxWidth) {
+            clipped = clipped.substring(0, clipped.length() - 1);
         }
-        gui.drawString(font, message, left + 11, top + 18, foreground, false);
+        return clipped.isEmpty() ? ellipsis : clipped + ellipsis;
     }
 
     private static int withAlpha(int rgb, int alpha) {

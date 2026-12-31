@@ -8,7 +8,7 @@ import no.bangerfabrikken.blockparty.network.MusicControlPayload;
 import no.bangerfabrikken.blockparty.network.PowerUpVisualPayload;
 import no.bangerfabrikken.blockparty.network.BlockPartyHudPayload;
 import no.bangerfabrikken.blockparty.network.MatchTransitionPayload;
-import no.bangerfabrikken.blockparty.network.CountdownHudPayload;
+import no.bangerfabrikken.blockparty.network.MatchBossbarPayload;
 import no.bangerfabrikken.blockparty.network.MatchToastPayload;
 import no.bangerfabrikken.blockparty.network.RoundEventIntroPayload;
 import net.neoforged.neoforge.common.NeoForge;
@@ -129,9 +129,9 @@ public final class BlockPartyMod {
         event.registrar("1").playToClient(MatchTransitionPayload.TYPE, MatchTransitionPayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() ->
                         no.bangerfabrikken.blockparty.client.MatchTransitionController.handle(payload)));
-        event.registrar("1").playToClient(CountdownHudPayload.TYPE, CountdownHudPayload.STREAM_CODEC,
+        event.registrar("1").playToClient(MatchBossbarPayload.TYPE, MatchBossbarPayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() ->
-                        no.bangerfabrikken.blockparty.client.CountdownHudController.handle(payload)));
+                        no.bangerfabrikken.blockparty.client.MatchBossbarController.handle(payload)));
         event.registrar("1").playToClient(MatchToastPayload.TYPE, MatchToastPayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() ->
                         no.bangerfabrikken.blockparty.client.MatchToastController.handle(payload)));
