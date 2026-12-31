@@ -55,7 +55,7 @@ public final class MusicTrackManager {
         add("stianorway_vi_maa_ikke_si_et_ord", "Vi må ikke si et ord", "StianNorway", 118.99, 170, duration(durations, "stianorway_vi_maa_ikke_si_et_ord", 193.980), ModSounds.MUSIC_STIANORWAY_VI_MAA_IKKE_SI_ET_ORD, "music_stianorway_vi_maa_ikke_si_et_ord");
         add("luxus_leverpostei_plastisk_kirurgi", "Plastisk Kirurgi", "Luxus Leverpostei", 136.52, 150, duration(durations, "luxus_leverpostei_plastisk_kirurgi", 241.429), ModSounds.MUSIC_LUXUS_PLASTISK_KIRURGI, "music_luxus_leverpostei_plastisk_kirurgi");
         add("kaptein_sabeltann_pinkys_sang", "Pinkys Sang", "Kaptein Sabeltann", 116.01, 150, duration(durations, "kaptein_sabeltann_pinkys_sang", 158.699), ModSounds.MUSIC_KAPTEIN_SABELTANN_PINKYS_SANG, "music_kaptein_sabeltann_pinkys_sang");
-        add("luxus_leverpostei_195", "§198", "Luxus Leverpostei", 140.22, 40, duration(durations, "luxus_leverpostei_195", 196.011), ModSounds.MUSIC_LUXUS_195, "music_luxus_leverpostei_195");
+        add("luxus_leverpostei_195", "§195", "Luxus Leverpostei", 140.22, 40, duration(durations, "luxus_leverpostei_195", 196.011), ModSounds.MUSIC_LUXUS_195, "music_luxus_leverpostei_195");
         add("luxus_leverpostei_sur_mus", "Sur Mus", "Luxus Leverpostei", 79.01, 150, duration(durations, "luxus_leverpostei_sur_mus", 210.049), ModSounds.MUSIC_LUXUS_SUR_MUS, "music_luxus_leverpostei_sur_mus");
         add("oingo_boingo_little_girls_pedobear", "Little Girls [PedoBear]", "Oingo Boingo", 172.60, 220, duration(durations, "oingo_boingo_little_girls_pedobear", 136.928), ModSounds.MUSIC_OINGO_BOINGO_LITTLE_GIRLS_PEDOBEAR, "music_oingo_boingo_little_girls_pedobear");
         add("inni_hodet_ditt", "Inni Hodet Ditt", "BareTruls", 109.01, 80, duration(durations, "inni_hodet_ditt", 220.891), ModSounds.MUSIC_INNI_HODET_DITT, "music_inni_hodet_ditt");
@@ -125,7 +125,9 @@ public final class MusicTrackManager {
             if (i > segmentStart) {
                 result.append(net.minecraft.network.chat.Component.literal(name.substring(segmentStart, i)));
             }
-            result.append(net.minecraft.network.chat.Component.literal("\u00A7"));
+            // U+200B is invisible and invalid as a legacy formatting code, so
+            // Minecraft renders the literal section sign instead of consuming §1.
+            result.append(net.minecraft.network.chat.Component.literal("\u00A7\u200B"));
             segmentStart = i + 1;
         }
         if (segmentStart < name.length()) {

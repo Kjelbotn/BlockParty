@@ -5086,7 +5086,6 @@ public final class Arena {
             // Match-finished card: compact green heading and a centered result block.
             final int headingStrokesPerSide = 13;
             final int headingWidth = headingStrokesPerSide * 8 + 8 + minecraftTextWidth("MATCH FERDIG");
-            final int bottomStrokes = 48;
             Component resultHeading = Component.literal(" ".repeat(headingStrokesPerSide))
                     .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH)
                     .append(Component.literal(" ").withStyle(ChatFormatting.GREEN))
@@ -5124,10 +5123,6 @@ public final class Arena {
             participant.sendSystemMessage(centerWithinDivider(
                     Component.literal(winnerText).withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD),
                     winnerText, headingWidth));
-            participant.sendSystemMessage(Component.empty());
-            participant.sendSystemMessage(Component.literal(" ".repeat(bottomStrokes))
-                    .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH));
-            participant.sendSystemMessage(Component.empty());
         }
         Podium2Manager.publishResults(level.getServer(), lastPodiumPlayers);
         phase = Phase.FINISHING;
