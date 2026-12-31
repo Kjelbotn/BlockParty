@@ -10,7 +10,6 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
-import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.fml.common.EventBusSubscriber;
 import no.bangerfabrikken.blockparty.BlockPartyMod;
 import no.bangerfabrikken.blockparty.network.MatchTransitionPayload;
@@ -64,19 +63,13 @@ public final class MatchTransitionController {
     }
 
     /**
-     * True only while the transition is visually at full black. Vanilla chat and
-     * scoreboard layers are suppressed during this interval, then restored during fade-out.
+     * Suppress the normal HUD for the entire cinematic transition, not just the instant
+     * of full blackout. The overall RenderGuiEvent is left active so BlockParty's own
+     * intro text and segmented countdown can still render above the world.
      */
-    public static boolean isFullyBlack() {
-        return active && currentAlpha(System.nanoTime()) >= 0.999F;
-    }
-
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onRenderGuiLayer(RenderGuiLayerEvent.Pre event) {
-        if (!isFullyBlack()) return;
-
-        if (VanillaGuiLayers.CHAT.equals(event.getName())
-                || VanillaGuiLayers.SCOREBOARD_SIDEBAR.equals(event.getName())) {
+        if (active) {
             event.setCanceled(true);
         }
     }

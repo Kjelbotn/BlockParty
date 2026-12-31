@@ -1017,6 +1017,8 @@ public final class Arena {
         matchStartPersonalBest.clear();
         personalBestNotified.clear();
         for (UUID uuid : players) matchStartPersonalBest.put(uuid, PlayerStatsManager.getRecord(uuid).personalBest());
+        // Keep initial spawns away from the outer wall and spread players across distinct tiles.
+        Set<BlockPos> reservedStartTiles = new HashSet<>();
         // The lobby countdown has ended; players are teleported before the final countdown.
         for (UUID uuid : new ArrayList<>(alive)) {
             if (debugMode && uuid.equals(debugBotId)) continue;
@@ -1030,7 +1032,7 @@ public final class Arena {
             removeLobbyItemsFromInventory(player);
             player.getInventory().clearContent();
             player.setGameMode(GameType.ADVENTURE);
-            teleportToRandomFloorTile(player);
+            teleportToRandomFloorTile(player, reservedStartTiles);
             // Reveal the client only after the server has issued the floor teleport.
             PacketDistributor.sendToPlayer(player, new MatchTransitionPayload(false));
         }
@@ -5451,7 +5453,7 @@ public final class Arena {
         if (level != null && lobbySet) player.teleportTo(level, lobbyX, lobbyY, lobbyZ, lobbyYaw, lobbyPitch);
     }
 
-    private void teleportToRandomFloorTile(ServerPlayer player) {
+    private void teleportToRandomFloorTile(ServerPlayer player, Set<BlockPos> reservedSpawnTiles) {
         if (level == null || pos1 == null || pos2 == null) {
             sendSystemMessage(player, Component.literal("Kunne ikke starte matchen: arenaen mangler gyldige gulvposisjoner.")
                     .withStyle(ChatFormatting.RED));
@@ -5462,18 +5464,43 @@ public final class Arena {
         int minZ = Math.min(pos1.getZ(), pos2.getZ());
         int maxZ = Math.max(pos1.getZ(), pos2.getZ());
         int floorY = pos1.getY();
+        int floorWidth = maxX - minX + 1;
+        int floorDepth = maxZ - minZ + 1;
+
+        // Spawn inside the dancefloor rather than directly beside the outer wall.
+        // Keep a small safety margin on normal-sized arenas; tiny floors retain their full area.
+        int insetX = floorWidth >= 8 ? Math.max(1, floorWidth / 8) : 0;
+        int insetZ = floorDepth >= 8 ? Math.max(1, floorDepth / 8) : 0;
+        int innerMinX = minX + insetX;
+        int innerMaxX = maxX - insetX;
+        int innerMinZ = minZ + insetZ;
+        int innerMaxZ = maxZ - insetZ;
 
         // Light blocks and other non-colliding utility blocks above the dancefloor
         // must not make a valid spawn tile appear occupied.
         List<BlockPos> safeTiles = floorSnapshot.keySet().stream()
                 .filter(pos -> pos.getY() == floorY
-                        && pos.getX() >= minX && pos.getX() <= maxX
-                        && pos.getZ() >= minZ && pos.getZ() <= maxZ
+                        && pos.getX() >= innerMinX && pos.getX() <= innerMaxX
+                        && pos.getZ() >= innerMinZ && pos.getZ() <= innerMaxZ
                         && level.getBlockState(pos).isSolid()
                         && BlockPartyColors.isConcrete(level.getBlockState(pos))
                         && level.getBlockState(pos.above()).getCollisionShape(level, pos.above()).isEmpty()
                         && level.getBlockState(pos.above(2)).getCollisionShape(level, pos.above(2)).isEmpty())
                 .toList();
+
+        // If the configured dancefloor is too small or its inner area has no clear tile,
+        // fall back to the complete floor while retaining the normal collision checks.
+        if (safeTiles.isEmpty()) {
+            safeTiles = floorSnapshot.keySet().stream()
+                    .filter(pos -> pos.getY() == floorY
+                            && pos.getX() >= minX && pos.getX() <= maxX
+                            && pos.getZ() >= minZ && pos.getZ() <= maxZ
+                            && level.getBlockState(pos).isSolid()
+                            && BlockPartyColors.isConcrete(level.getBlockState(pos))
+                            && level.getBlockState(pos.above()).getCollisionShape(level, pos.above()).isEmpty()
+                            && level.getBlockState(pos.above(2)).getCollisionShape(level, pos.above(2)).isEmpty())
+                    .toList();
+        }
 
         // Last-resort fallback: choose any concrete tile with clear player space.
         // Never throw from match startup; a bad arena configuration must not crash the server.
@@ -5493,14 +5520,43 @@ public final class Arena {
             return;
         }
 
+        // Keep players from appearing on the same block or directly beside one another.
+        List<BlockPos> unusedTiles = safeTiles.stream()
+                .filter(tile -> !reservedSpawnTiles.contains(tile))
+                .toList();
+        if (!unusedTiles.isEmpty()) safeTiles = unusedTiles;
+
+        List<BlockPos> separatedTiles = safeTiles.stream()
+                .filter(tile -> reservedSpawnTiles.stream().allMatch(used -> {
+                    int dx = tile.getX() - used.getX();
+                    int dz = tile.getZ() - used.getZ();
+                    return dx * dx + dz * dz >= 9;
+                }))
+                .toList();
+        if (!separatedTiles.isEmpty()) safeTiles = separatedTiles;
+
         BlockPos tile = safeTiles.get(random.nextInt(safeTiles.size()));
+        reservedSpawnTiles.add(tile.immutable());
+
         double x = tile.getX() + 0.5;
         double y = tile.getY() + 1.01;
         double z = tile.getZ() + 0.5;
+
+        // Face the central arena display instead of preserving the lobby's old camera yaw.
+        double lookX = displayCenter != null
+                ? displayCenter.getX() + 0.5D
+                : (minX + maxX + 1.0D) / 2.0D;
+        double lookZ = displayCenter != null
+                ? displayCenter.getZ() + 0.5D
+                : (minZ + maxZ + 1.0D) / 2.0D;
+        double lookDeltaX = lookX - x;
+        double lookDeltaZ = lookZ - z;
+        float spawnYaw = (float) (Math.toDegrees(Math.atan2(lookDeltaZ, lookDeltaX)) - 90.0D);
+
         player.stopRiding();
         player.setDeltaMovement(0.0, 0.0, 0.0);
         player.fallDistance = 0.0F;
-        player.teleportTo(level, x, y, z, player.getYRot(), 0.0F);
+        player.teleportTo(level, x, y, z, spawnYaw, 0.0F);
         player.setDeltaMovement(0.0, 0.0, 0.0);
         player.fallDistance = 0.0F;
         player.setOnGround(true);
