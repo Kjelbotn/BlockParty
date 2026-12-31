@@ -19,6 +19,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import no.bangerfabrikken.blockparty.network.MusicControlPayload;
 import no.bangerfabrikken.blockparty.network.PowerUpVisualPayload;
 import no.bangerfabrikken.blockparty.network.BlockPartyHudPayload;
+import no.bangerfabrikken.blockparty.network.MatchTransitionPayload;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
 import net.minecraft.network.protocol.game.ClientboundSetDisplayObjectivePacket;
@@ -1030,6 +1031,8 @@ public final class Arena {
             player.getInventory().clearContent();
             player.setGameMode(GameType.ADVENTURE);
             teleportToRandomFloorTile(player);
+            // Reveal the client only after the server has issued the floor teleport.
+            PacketDistributor.sendToPlayer(player, new MatchTransitionPayload(false));
         }
         if (alive.isEmpty()) {
             declareWinner();
@@ -3043,6 +3046,15 @@ public final class Arena {
                     break;
                 }
                 timerTicks--;
+                // Begin a two-second fade exactly two seconds before beginMatch teleports players.
+                if (timerTicks == 40) {
+                    for (UUID uuid : alive) {
+                        ServerPlayer countdownPlayer = server.getPlayerList().getPlayer(uuid);
+                        if (countdownPlayer != null) {
+                            PacketDistributor.sendToPlayer(countdownPlayer, new MatchTransitionPayload(true));
+                        }
+                    }
+                }
                 if (timerTicks > 0 && timerTicks % 20 == 0) {
                     int secondsLeft = timerTicks / 20;
                     broadcastActionBar(Component.literal("SPILLET STARTER OM  " + secondsLeft + "  SEKUNDER")

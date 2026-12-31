@@ -7,6 +7,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import no.bangerfabrikken.blockparty.network.MusicControlPayload;
 import no.bangerfabrikken.blockparty.network.PowerUpVisualPayload;
 import no.bangerfabrikken.blockparty.network.BlockPartyHudPayload;
+import no.bangerfabrikken.blockparty.network.MatchTransitionPayload;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.CommandEvent;
@@ -122,6 +123,9 @@ public final class BlockPartyMod {
         event.registrar("1").playToClient(BlockPartyHudPayload.TYPE, BlockPartyHudPayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() ->
                         no.bangerfabrikken.blockparty.client.BlockPartyHudController.handle(payload)));
+        event.registrar("1").playToClient(MatchTransitionPayload.TYPE, MatchTransitionPayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() ->
+                        no.bangerfabrikken.blockparty.client.MatchTransitionController.handle(payload)));
     }
 
     private void onEntityJoinLevel(EntityJoinLevelEvent event) {
