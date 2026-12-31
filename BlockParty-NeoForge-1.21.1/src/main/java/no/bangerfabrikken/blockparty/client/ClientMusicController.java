@@ -78,6 +78,7 @@ public final class ClientMusicController {
     }
 
     private static void startSound(Minecraft minecraft) {
+        if (paused || activeSoundId == null) return;
         currentSound = new SimpleSoundInstance(
                 activeSoundId, SoundSource.RECORDS, 1.0F, 1.0F, RandomSource.create(),
                 activeSoundLoops, 0, SoundInstance.Attenuation.NONE, 0.0D, 0.0D, 0.0D, true
@@ -90,18 +91,27 @@ public final class ClientMusicController {
     }
 
     private static void pause() {
-        if (currentSound == null) return;
+        // The server can pause during the shared start delay, before a SoundInstance exists.
+        if (activeSoundId == null && currentSound == null) return;
         paused = true;
         pauseStateApplied = false;
-        BlockPartyMod.LOGGER.info("Pausing BlockParty music channel at floor collapse.");
+        BlockPartyMod.LOGGER.info("Locking BlockParty music paused until the next round is ready.");
         applyPauseState();
     }
 
     private static void resume() {
-        if (currentSound == null) return;
+        if (activeSoundId == null && currentSound == null) return;
         paused = false;
         pauseStateApplied = false;
         BlockPartyMod.LOGGER.info("Resuming BlockParty music channel for next round.");
+        if (currentSound == null) {
+            // If playback was still waiting for the shared start deadline, the client tick
+            // will start it now that the authoritative pause has been lifted.
+            if (scheduledStartAtEpochMillis <= 0L) {
+                startSound(Minecraft.getInstance());
+            }
+            return;
+        }
         applyPauseState();
     }
 
@@ -126,7 +136,14 @@ public final class ClientMusicController {
             startSound(Minecraft.getInstance());
         }
         if (currentSound == null) return;
-        if (!paused && !playbackFailureLogged) {
+        if (paused) {
+            // A GUI/focus transition can disturb a channel's pause state. Re-assert it
+            // every client tick until the server explicitly sends RESUME.
+            pauseStateApplied = false;
+            applyPauseState();
+            return;
+        }
+        if (!playbackFailureLogged) {
             // Detect starts with the public SoundManager API. Reflection is only needed
             // to pause/resume the individual OpenAL channel without pausing other sounds.
             boolean active = Minecraft.getInstance().getSoundManager().isActive(currentSound);

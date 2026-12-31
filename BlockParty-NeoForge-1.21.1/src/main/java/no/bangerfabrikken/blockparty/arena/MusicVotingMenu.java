@@ -31,10 +31,9 @@ public final class MusicVotingMenu extends AbstractContainerMenu {
     private static final int FIRST_TRACK_ROW = 1;
     private static final int MAX_VISIBLE_TRACKS = 36;
     private static final int RANDOM_VOTE_SLOT = 4;
-    private static final int MODE_COMPASS_SLOT = 56;
-    private static final int BLOCKPARTY_MODE_SLOT = 57;
-    private static final int MEMORY_MODE_SLOT = 58;
-    private static final int HARDCORE_MODE_SLOT = 59;
+    private static final int MEMORY_MODE_SLOT = 56;
+    private static final int BLOCKPARTY_MODE_SLOT = 58;
+    private static final int HARDCORE_MODE_SLOT = 60;
 
     private final Arena arena;
     private final SimpleContainer songContainer;
@@ -147,7 +146,7 @@ public final class MusicVotingMenu extends AbstractContainerMenu {
         ItemStack randomSong = new ItemStack(Items.ENDER_PEARL);
         boolean randomSelected = Arena.RANDOM_MUSIC_VOTE.equals(selectedTrack);
         randomSong.set(DataComponents.CUSTOM_NAME,
-                Component.literal((randomSelected ? "✓ " : "") + "RANDOM SANG")
+                Component.literal((randomSelected ? "✓ " : "") + "Random sang")
                         .withStyle(randomSelected ? ChatFormatting.GREEN : ChatFormatting.LIGHT_PURPLE));
         randomSong.set(DataComponents.LORE, new ItemLore(List.of(
                 Component.literal("Stemmer: " + arena.getRandomMusicVoteCount()).withStyle(ChatFormatting.YELLOW),
@@ -157,21 +156,13 @@ public final class MusicVotingMenu extends AbstractContainerMenu {
         )));
         songContainer.setItem(RANDOM_VOTE_SLOT, randomSong);
 
-        ItemStack modeCompass = new ItemStack(Items.COMPASS);
-        modeCompass.set(DataComponents.CUSTOM_NAME,
-                Component.literal("SPILLMODUS").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
-        modeCompass.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Velg spillmodus for neste match").withStyle(ChatFormatting.GRAY)
-        )));
-        songContainer.setItem(MODE_COMPASS_SLOT, modeCompass);
-
         Arena.GameMode selectedMode = arena.getPreferredGameMode(viewerId);
         boolean hasModeVote = arena.hasGameModeVote(viewerId);
-        addModeVote(BLOCKPARTY_MODE_SLOT, Items.NETHER_STAR, "BLOCKPARTY",
-                Arena.GameMode.BLOCKPARTY, selectedMode, hasModeVote);
-        addModeVote(MEMORY_MODE_SLOT, Items.BOOK, "MEMORY MODE",
+        addModeVote(MEMORY_MODE_SLOT, Items.BOOK, "Memory",
                 Arena.GameMode.MEMORY, selectedMode, hasModeVote);
-        addModeVote(HARDCORE_MODE_SLOT, Items.IRON_SWORD, "HARDCORE MODE",
+        addModeVote(BLOCKPARTY_MODE_SLOT, Items.NETHER_STAR, "Standard",
+                Arena.GameMode.BLOCKPARTY, selectedMode, hasModeVote);
+        addModeVote(HARDCORE_MODE_SLOT, Items.IRON_SWORD, "Hardcore",
                 Arena.GameMode.HARDCORE, selectedMode, hasModeVote);
     }
 

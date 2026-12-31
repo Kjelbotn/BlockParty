@@ -2592,9 +2592,9 @@ public final class Arena {
 
     private static String getGameModeName(GameMode mode) {
         return switch (mode) {
-            case MEMORY -> "Memory Mode";
-            case HARDCORE -> "Hardcore Mode";
-            default -> "BlockParty";
+            case MEMORY -> "Memory";
+            case HARDCORE -> "Hardcore";
+            default -> "Standard";
         };
     }
 
@@ -2647,7 +2647,7 @@ public final class Arena {
         }
         player.openMenu(new SimpleMenuProvider(
                 (containerId, inventory, menuPlayer) -> new MusicVotingMenu(containerId, inventory, this, (ServerPlayer) menuPlayer),
-                Component.literal("BlockParty – Sangvalg")));
+                Component.literal("Stem på en sang!")));
     }
 
     long getTrackVoteCount(String trackId) {
@@ -2731,13 +2731,17 @@ public final class Arena {
         musicVoteChanges.put(voterId, selectionsUsed);
 
         Track votedTrack = randomVote ? null : MusicTrackManager.get(id, vote);
-        String choiceText = randomVote || votedTrack == null
-                ? "en tilfeldig sang"
-                : votedTrack.name() + " av " + votedTrack.artist();
-        // Announce the actual selection once in chat; emphasize the song title and artist.
+        Component selectedSong;
+        if (randomVote || votedTrack == null) {
+            selectedSong = Component.literal("Random sang");
+        } else {
+            selectedSong = MusicTrackManager.displayNameComponent(votedTrack.name())
+                    .append(Component.literal(" av " + votedTrack.artist()));
+        }
+        // Announce the selected song once; use displayNameComponent so § in titles stays literal.
         Component voteAnnouncement = Component.literal(player.getGameProfile().getName() + " stemte på ")
                 .withStyle(ChatFormatting.GREEN)
-                .append(Component.literal(choiceText).withStyle(ChatFormatting.GREEN))
+                .append(selectedSong.copy().withStyle(ChatFormatting.GREEN))
                 .append(Component.literal("!").withStyle(ChatFormatting.GREEN));
         broadcast(voteAnnouncement);
 
