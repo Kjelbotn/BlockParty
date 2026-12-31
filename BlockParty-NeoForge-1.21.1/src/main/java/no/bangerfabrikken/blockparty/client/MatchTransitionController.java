@@ -8,20 +8,25 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.fml.common.EventBusSubscriber;
 import no.bangerfabrikken.blockparty.BlockPartyMod;
 import no.bangerfabrikken.blockparty.network.MatchTransitionPayload;
 
 /**
- * Renders a pitch-black, full-screen transition and a compact BlockParty music intro.
+ * Renders a pitch-black, full-screen transition and a centered BlockParty music intro.
  * The fade is driven by monotonic wall-clock time so it remains smooth independently of FPS.
  */
 @EventBusSubscriber(modid = BlockPartyMod.MOD_ID, value = Dist.CLIENT)
 public final class MatchTransitionController {
     private static final long FADE_IN_DURATION_NANOS = 3_000_000_000L;
     private static final long FADE_OUT_DURATION_NANOS = 2_000_000_000L;
-    private static final int MAX_TEXT_WIDTH_MARGIN = 32;
+    private static final int MAX_TEXT_WIDTH_MARGIN = 48;
+    private static final float LOGO_SCALE = 1.80F;
+    private static final float TRACK_SCALE = 1.50F;
+    private static final float ARTIST_SCALE = 1.25F;
 
     private static boolean active;
     private static long fadeStartedAtNanos;
@@ -58,6 +63,24 @@ public final class MatchTransitionController {
         return value == null ? "" : value;
     }
 
+    /**
+     * True only while the transition is visually at full black. Vanilla chat and
+     * scoreboard layers are suppressed during this interval, then restored during fade-out.
+     */
+    public static boolean isFullyBlack() {
+        return active && currentAlpha(System.nanoTime()) >= 0.999F;
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onRenderGuiLayer(RenderGuiLayerEvent.Pre event) {
+        if (!isFullyBlack()) return;
+
+        if (VanillaGuiLayers.CHAT.equals(event.getName())
+                || VanillaGuiLayers.SCOREBOARD_SIDEBAR.equals(event.getName())) {
+            event.setCanceled(true);
+        }
+    }
+
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onRenderHud(RenderGuiEvent.Post event) {
         if (Minecraft.getInstance().screen != null) return;
@@ -86,10 +109,6 @@ public final class MatchTransitionController {
                     minecraft.getWindow().getGuiScaledHeight(),
                     blackWithAlpha
             );
-        }
-
-        // The logo and track details fade with the black layer and remain visible at full black.
-        if (alphaChannel > 0) {
             renderIntroText(guiGraphics, minecraft, alphaChannel);
         }
 
@@ -105,27 +124,31 @@ public final class MatchTransitionController {
     private static void renderIntroText(GuiGraphics guiGraphics, Minecraft minecraft, int alpha) {
         Font font = minecraft.font;
         int centerX = minecraft.getWindow().getGuiScaledWidth() / 2;
-        int topY = minecraft.getWindow().getGuiScaledHeight() - 86;
+        int centerY = minecraft.getWindow().getGuiScaledHeight() / 2;
         int maxWidth = Math.max(1, minecraft.getWindow().getGuiScaledWidth() - MAX_TEXT_WIDTH_MARGIN);
 
-        drawBrand(guiGraphics, font, centerX, topY, maxWidth, alpha);
+        // The entire three-line group is centered on the actual screen midpoint,
+        // with extra breathing room between the BlockParty logo and track metadata.
+        drawBrand(guiGraphics, font, centerX, centerY - 29, maxWidth, alpha);
         if (!trackTitle.isBlank()) {
-            drawCenteredFit(guiGraphics, font, trackTitle, centerX, topY + 13,
-                    withAlpha(0x55FFFF, alpha), maxWidth);
+            drawCenteredFit(guiGraphics, font, trackTitle, centerX, centerY - 3,
+                    withAlpha(0x55FFFF, alpha), maxWidth, TRACK_SCALE);
         }
         if (!artist.isBlank()) {
-            drawCenteredFit(guiGraphics, font, artist, centerX, topY + 25,
-                    withAlpha(0xD3D3D3, alpha), maxWidth);
+            drawCenteredFit(guiGraphics, font, artist, centerX, centerY + 19,
+                    withAlpha(0xD3D3D3, alpha), maxWidth, ARTIST_SCALE);
         }
     }
 
     private static void drawBrand(GuiGraphics guiGraphics, Font font, int centerX, int y,
                                   int maxWidth, int alpha) {
         String[] pieces = {"B", "l", "o", "c", "k", "Party"};
+        // Match the in-game logo exactly: AQUA B, green l, yellow o, gold c,
+        // red k, and DARK_AQUA Party.
         int[] colors = {0x55FFFF, 0x55FF55, 0xFFFF55, 0xFFAA00, 0xFF5555, 0x00AAAA};
         int textWidth = 0;
         for (String piece : pieces) textWidth += font.width(piece);
-        float scale = Math.min(1.15F, maxWidth / (float) Math.max(1, textWidth));
+        float scale = Math.min(LOGO_SCALE, maxWidth / (float) Math.max(1, textWidth));
 
         guiGraphics.pose().pushPose();
         guiGraphics.pose().translate(centerX, y, 0.0F);
@@ -139,10 +162,10 @@ public final class MatchTransitionController {
     }
 
     private static void drawCenteredFit(GuiGraphics guiGraphics, Font font, String text,
-                                        int centerX, int y, int color, int maxWidth) {
+                                        int centerX, int y, int color, int maxWidth, float preferredScale) {
         int textWidth = font.width(text);
         if (textWidth <= 0) return;
-        float scale = Math.min(1.0F, maxWidth / (float) textWidth);
+        float scale = Math.min(preferredScale, maxWidth / (float) textWidth);
 
         guiGraphics.pose().pushPose();
         guiGraphics.pose().translate(centerX, y, 0.0F);
@@ -160,6 +183,7 @@ public final class MatchTransitionController {
 
         float progress = Math.max(0.0F, Math.min(1.0F,
                 (float) (now - fadeStartedAtNanos) / (float) fadeDurationNanos));
+        // Smoothstep easing keeps both directions soft without changing their duration.
         float eased = progress * progress * (3.0F - 2.0F * progress);
         return startAlpha + (targetAlpha - startAlpha) * eased;
     }
