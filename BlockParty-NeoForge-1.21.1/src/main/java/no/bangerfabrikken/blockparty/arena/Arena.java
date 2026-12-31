@@ -2005,7 +2005,8 @@ public final class Arena {
         scannerTicks.clear();
         leapFallProtection.clear();
         // Freeze runs on its own timer and is not cancelled by unrelated pickups.
-        // Lucky Landing is intentionally retained until the FALL phase resolves.
+        // Lucky Landing is not round-scoped: keep it until it actually rescues the
+        // player, or the player's session is explicitly cleaned up.
         // LEAP BOOST feathers intentionally remain in inventory for a later round.
     }
 
@@ -4874,9 +4875,8 @@ public final class Arena {
             }
         }
         clearActivePowerUps(level.getServer());
-        // Lucky Landing must survive the FALL phase so it can rescue a player who drops
-        // below the arena. Any unused rescue expires once that fall window has resolved.
-        luckyLanding.clear();
+        // Lucky Landing remains banked across round transitions. It is consumed only
+        // by rescueWithLuckyLanding(), never merely because a round has finished.
         removeActiveBeacon();
 
         // Restore the next floor right away, then show WAITING FOR COLOR for one second.
