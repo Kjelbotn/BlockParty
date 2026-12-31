@@ -52,6 +52,9 @@ public final class ArenaManager {
 
     public Arena create(String id, ServerPlayer creator) {
         String normalized = normalize(id);
+        if (normalized.equals("xmas")) {
+            throw new IllegalArgumentException("Denne arena-ID-en er ikke lenger tilgjengelig.");
+        }
         if (!normalized.matches("[a-z0-9_-]{1,32}")) {
             throw new IllegalArgumentException("Arena-ID må inneholde 1–32 tegn: a-z, 0-9, _ eller -.");
         }
@@ -271,8 +274,13 @@ public final class ArenaManager {
         for (String rawId : ids.split(",")) {
             String id = normalize(rawId.trim());
             if (id.isBlank()) continue;
+            // Keep legacy world configuration safe while retiring the seasonal map.
+            if (id.equals("xmas")) {
+                BlockPartyMod.LOGGER.info("Ignoring a retired seasonal arena registration.");
+                continue;
+            }
             // Festival was an experimental second layout and is no longer supported.
-            // Skip its saved registration; the Classic arena remains untouched.
+            // Skip its saved registration; the configured BlockParty arena remains untouched.
             if (id.equals("festival")) {
                 BlockPartyMod.LOGGER.info("Skipping retired Festival arena registration.");
                 continue;

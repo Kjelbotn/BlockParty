@@ -16,7 +16,6 @@ import java.util.Map;
 /** The official, built-in BlockParty playlist. */
 public final class MusicTrackManager {
     private static final Map<String, Track> TRACKS = new LinkedHashMap<>();
-    private static final Map<String, Track> XMAS_TRACKS = new LinkedHashMap<>();
 
     private MusicTrackManager() { }
 
@@ -31,7 +30,6 @@ public final class MusicTrackManager {
     /** Kept as a server lifecycle hook; the official playlist is intentionally fixed. */
     public static synchronized void load(MinecraftServer server) {
         TRACKS.clear();
-        XMAS_TRACKS.clear();
         Properties durations = loadBundledDurations();
         add("bangerfabrikken", "BlockParty", "Bangerfabrikken", 131.92, 380, duration(durations, "bangerfabrikken", 216.240),
                 ModSounds.MUSIC_BANGERFABRIKKEN, "music_bangerfabrikken");
@@ -101,25 +99,7 @@ public final class MusicTrackManager {
         TRACKS.put("custom_8", new Track("custom_8", "Custom Track 8", "Bangerfabrikken", 0.0, 0,
                 duration(durations, "custom_8", 180.0), ModSounds.MUSIC_CUSTOM_8,
                 ResourceLocation.fromNamespaceAndPath(ModSounds.MUSIC_NAMESPACE, "music_custom_8")));
-        addXmas("oslo_gospelkor_en_stjerne_skinner_i_natt", "En stjerne skinner i natt", "Oslo Gospelkor", duration(durations, "oslo_gospelkor_en_stjerne_skinner_i_natt", 180.0), ModSounds.MUSIC_XMAS_OSLO_GOSPELKOR_EN_STJERNE);
-        addXmas("travellin_strawberries_the_stovel_dance", "The Støvel Dance", "Travellin' Strawberries", duration(durations, "travellin_strawberries_the_stovel_dance", 180.0), ModSounds.MUSIC_XMAS_TRAVELLIN_STRAWBERRIES_STOVEL_DANCE);
-        addXmas("solvguttene_deilig_er_jorden", "Deilig er jorden", "Sølvguttene", duration(durations, "solvguttene_deilig_er_jorden", 180.0), ModSounds.MUSIC_XMAS_SOLVGUTTENE_DEILIG_ER_JORDEN);
-        addXmas("andy_most_wonderful", "It's the Most Wonderful Time of the Year", "Andy Williams", duration(durations, "andy_most_wonderful", 180.0), ModSounds.MUSIC_XMAS_ANDY_MOST_WONDERFUL);
-        addXmas("mariah_all_i_want", "All I Want For Christmas Is You", "Mariah Carey", duration(durations, "mariah_all_i_want", 180.0), ModSounds.MUSIC_XMAS_MARIAH_ALL_I_WANT);
-        addXmas("prebz_nissen_skarpe", "Nissen Må Skjerpe Seg", "PrebzOgDennis ft. Vidar Villa", duration(durations, "prebz_nissen_skarpe", 180.0), ModSounds.MUSIC_XMAS_PREBZ_NISSEN);
-        addXmas("prebz_la_det_sno", "La Det Snø", "PrebzOgDennis", duration(durations, "prebz_la_det_sno", 180.0), ModSounds.MUSIC_XMAS_PREBZ_LA_DET_SNO);
-        addXmas("wham_last_christmas", "Last Christmas", "Wham!", duration(durations, "wham_last_christmas", 180.0), ModSounds.MUSIC_XMAS_WHAM_LAST_CHRISTMAS);
-        addXmas("bobby_jingle_bell_rock", "Jingle Bell Rock", "Bobby Helms", duration(durations, "bobby_jingle_bell_rock", 180.0), ModSounds.MUSIC_XMAS_BOBBY_JINGLE_BELL);
-        addXmas("travellin_spikk_a_bitte_little", "Spikk a Bitte Little", "Travellin' Strawberries", duration(durations, "travellin_spikk_a_bitte_little", 180.0), ModSounds.MUSIC_XMAS_TRAVELLIN_SPIKK);
-        addXmas("per_asplin_spikke_sage_lime_banke", "Spikke Sage Lime Banke", "Per Asplin", duration(durations, "per_asplin_spikke_sage_lime_banke", 180.0), ModSounds.MUSIC_XMAS_PER_ASPLIN_SPIKKE);
-        addXmas("odin_jul", "Odin er en alkis (jul)", "Bangerfabrikken", duration(durations, "odin_jul", 180.0), ModSounds.MUSIC_XMAS_ODIN_JUL);
-        addXmas("svingensongen", "Svingensongen", "Jul i Svingen", duration(durations, "svingensongen", 180.0), ModSounds.MUSIC_XMAS_SVINGENSONGEN);
-        addXmas("mamsen_og_lillegutt", "Mamsen og Lillegutt", "Jul i Blåfjell", duration(durations, "mamsen_og_lillegutt", 180.0), ModSounds.MUSIC_XMAS_MAMSEN_OG_LILLEGUTT);
-        addXmas("den_lure_nissen", "Den lure nissen", "Jul i Svingen", duration(durations, "den_lure_nissen", 180.0), ModSounds.MUSIC_XMAS_DEN_LURE_NISSEN);
-        addXmas("julekveldsvisa", "Julekveldsvisa", "D.D.E.", duration(durations, "julekveldsvisa", 180.0), ModSounds.MUSIC_XMAS_JULEKVELDSVISA);
-        addXmas("rockin_around_the_christmas_tree", "Rockin' Around The Christmas Tree", "Brenda Lee", duration(durations, "rockin_around_the_christmas_tree", 180.0), ModSounds.MUSIC_XMAS_ROCKIN_AROUND_THE_CHRISTMAS_TREE);
-        addXmas("varres_jul", "Vårres jul", "Hans Rotmo", duration(durations, "varres_jul", 180.0), ModSounds.MUSIC_XMAS_VARRES_JUL);
-        BlockPartyMod.LOGGER.info("Loaded {} main and {} Xmas BlockParty music track(s).", TRACKS.size(), XMAS_TRACKS.size());
+        BlockPartyMod.LOGGER.info("Loaded {} BlockParty music track(s).", TRACKS.size());
     }
 
     private static Properties loadBundledDurations() {
@@ -158,21 +138,16 @@ public final class MusicTrackManager {
     }
 
 
-    private static void addXmas(String id, String name, String artist, double durationSeconds, Holder<SoundEvent> sound) {
-        ResourceLocation soundId = ResourceLocation.fromNamespaceAndPath(ModSounds.MUSIC_NAMESPACE, "music_" + id);
-        XMAS_TRACKS.put(id, new Track(id, name, artist, 0.0, 0, durationSeconds, sound, soundId));
-    }
-
     public static net.minecraft.network.chat.MutableComponent displayNameComponent(String name) {
         return net.minecraft.network.chat.Component.literal(name);
     }
 
     public static synchronized List<Track> getTracks(String arenaId) {
-        return "xmas".equalsIgnoreCase(arenaId) ? List.copyOf(XMAS_TRACKS.values()) : getTracks();
+        return getTracks();
     }
 
     public static synchronized Track get(String arenaId, String id) {
-        return "xmas".equalsIgnoreCase(arenaId) ? XMAS_TRACKS.get(id) : get(id);
+        return get(id);
     }
 
     public static synchronized List<Track> getTracks() { return List.copyOf(TRACKS.values()); }
