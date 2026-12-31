@@ -104,8 +104,9 @@ jobs:
                   subprocess.run(
                       ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
                        "-i", str(audio), "-map", "0:a:0", "-vn", "-map_metadata", "-1",
-                       "-af", loudnorm_filter, "-c:a", "libvorbis", "-q:a", "3.5",
-                       str(temporary)],
+                       "-af", loudnorm_filter,
+                       "-ar", original_rate, "-ac", original_channels,
+                       "-c:a", "libvorbis", "-q:a", "3.5", str(temporary)],
                       check=True
                   )
                   normalized_codec, normalized_rate, normalized_channels = audio_info(temporary)
@@ -116,12 +117,23 @@ jobs:
                           f"{track_id}: audio format changed from {original_rate} Hz/{original_channels} ch "
                           f"to {normalized_rate} Hz/{normalized_channels} ch"
                       )
+                  normalized_measurement = loudness_measurement(temporary)
+                  normalized_lufs = float(normalized_measurement["input_i"])
+                  normalized_peak = float(normalized_measurement["input_tp"])
+                  if abs(normalized_lufs - TARGET_I) > 1.0:
+                      raise RuntimeError(
+                          f"{track_id}: final loudness is {normalized_lufs:.2f} LUFS, "
+                          f"expected {TARGET_I} +/-1 LU"
+                      )
+                  if normalized_peak > -0.2:
+                      raise RuntimeError(
+                          f"{track_id}: final true peak is too high: {normalized_peak:.2f} dBTP"
+                      )
                   output_size = temporary.stat().st_size
                   os.replace(temporary, audio)
                   return (
-                      f"{track_id}: {float(measured['input_i']):.1f} -> {TARGET_I:.1f} LUFS, "
-                      f"TP target {TARGET_TP:.1f} dBTP, Vorbis q3.5, "
-                      f"{original_rate} Hz/{original_channels} ch, "
+                      f"{track_id}: {normalized_lufs:.1f} LUFS, {normalized_peak:.1f} dBTP, "
+                      f"Vorbis q3.5, {original_rate} Hz/{original_channels} ch, "
                       f"{original_size / 1048576:.2f} -> {output_size / 1048576:.2f} MiB"
                   )
               finally:

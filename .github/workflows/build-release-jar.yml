@@ -132,7 +132,8 @@ jobs:
                   run([
                       "ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(audio),
                       "-map", "0:a:0", "-vn", "-map_metadata", "-1",
-                      "-af", filter_value, "-c:a", "libvorbis", "-q:a", "3.5", str(temporary)
+                      "-af", filter_value, "-ar", original_rate, "-ac", original_channels,
+                      "-c:a", "libvorbis", "-q:a", "3.5", str(temporary)
                   ])
                   codec, rate, channels = audio_info(temporary)
                   if codec != "vorbis" or (rate, channels) != (original_rate, original_channels):
@@ -140,6 +141,13 @@ jobs:
                           f"Audio format changed for {track_id}: "
                           f"{original_rate} Hz/{original_channels} ch -> {codec}, {rate} Hz/{channels} ch"
                       )
+                  final_measurement = measure(temporary)
+                  final_lufs = float(final_measurement["input_i"])
+                  final_peak = float(final_measurement["input_tp"])
+                  if abs(final_lufs - target_i) > 1.0:
+                      raise RuntimeError(f"{track_id} final level is {final_lufs:.2f} LUFS")
+                  if final_peak > -0.2:
+                      raise RuntimeError(f"{track_id} final true peak is too high: {final_peak:.2f} dBTP")
                   temporary.replace(audio)
               finally:
                   if temporary.exists():
