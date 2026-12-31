@@ -47,47 +47,53 @@ jobs:
           music_dir = root / "sounds" / "music"
           tracks = json.loads((root / "music_playlist.json").read_text(encoding="utf-8"))["tracks"]
           track_ids = [track["id"] for track in tracks]
-          track_ids += [f"custom_{index}" for index in range(1, 9)]
 
-          def codec(path):
+          def audio_info(path):
               result = subprocess.run(
                   ["ffprobe", "-v", "error", "-select_streams", "a:0",
-                   "-show_entries", "stream=codec_name",
-                   "-of", "default=noprint_wrappers=1:nokey=1", str(path)],
+                   "-show_entries", "stream=codec_name,sample_rate,channels",
+                   "-of", "csv=p=0", str(path)],
                   check=True, capture_output=True, text=True
               )
               values = [line.strip() for line in result.stdout.splitlines() if line.strip()]
               if not values:
                   raise RuntimeError(f"No decodable audio stream in {path}")
-              return values[0]
+              parts = values[0].split(",")
+              if len(parts) != 3:
+                  raise RuntimeError(f"Unexpected audio format report for {path}: {values[0]}")
+              return parts[0], parts[1], parts[2]
 
           def normalize(track_id):
               audio = music_dir / f"{track_id}.ogg"
               if not audio.is_file() or audio.stat().st_size == 0:
                   raise RuntimeError(f"Missing or empty music file: {audio}")
-              original_codec = codec(audio)
-              if original_codec == "vorbis":
-                  return None
+              original_codec, original_rate, original_channels = audio_info(audio)
               temporary = audio.with_name(audio.stem + ".vorbis.tmp.ogg")
               try:
                   subprocess.run(
                       ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-                       "-i", str(audio), "-map", "0:a:0", "-vn", "-ar", "44100",
-                       "-c:a", "libvorbis", "-q:a", "4", str(temporary)],
+                       "-i", str(audio), "-map", "0:a:0", "-vn", "-map_metadata", "-1",
+                       "-c:a", "libvorbis", "-q:a", "3.5", str(temporary)],
                       check=True
                   )
-                  normalized_codec = codec(temporary)
+                  normalized_codec, normalized_rate, normalized_channels = audio_info(temporary)
                   if normalized_codec != "vorbis":
-                      raise RuntimeError(f"{track_id}: expected Vorbis after conversion, got {normalized_codec}")
+                      raise RuntimeError(f"{track_id}: expected Vorbis after compression, got {normalized_codec}")
+                  if (normalized_rate, normalized_channels) != (original_rate, original_channels):
+                      raise RuntimeError(
+                          f"{track_id}: audio format changed from {original_rate} Hz/{original_channels} ch "
+                          f"to {normalized_rate} Hz/{normalized_channels} ch"
+                      )
                   os.replace(temporary, audio)
-                  return f"{track_id}: {original_codec} -> vorbis"
+                  return (f"{track_id}: {original_codec} -> Vorbis q3.5 "
+                          f"({original_rate} Hz, {original_channels} ch)")
               finally:
                   if temporary.exists():
                       temporary.unlink()
 
           with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-              changed = [item for item in pool.map(normalize, track_ids) if item]
-          print(f"Checked {len(track_ids)} playable tracks; converted {len(changed)} non-Vorbis file(s).")
+              changed = list(pool.map(normalize, track_ids))
+          print(f"Re-encoded {len(track_ids)} BlockParty songs at Vorbis q3.5; sample rates and channels preserved.")
           for item in changed:
               print("  " + item)
           PY
@@ -115,8 +121,11 @@ jobs:
               except ValueError:
                   raise SystemExit(f"Invalid duration for {key}: {value}")
           main = json.loads((manifest_path.parent.parent / "blockparty" / "music_playlist.json").read_text(encoding="utf-8"))["tracks"]
+          if len(main) > 36:
+              raise SystemExit(f"One-page voting menu supports 36 songs; found {len(main)}")
+          if any(track.get("name", "").lower().startswith("custom track") for track in main):
+              raise SystemExit("Placeholder Custom Track entries are not allowed in the playlist")
           track_ids = [track["id"] for track in main]
-          track_ids += [f"custom_{index}" for index in range(1, 9)]
           for track_id in track_ids:
               audio = audio_dir / f"{track_id}.ogg"
               event_id = f"music_{track_id}"
@@ -173,7 +182,14 @@ jobs:
                   raise SystemExit(f"Missing playlist in JAR: {main_path}")
               main = json.loads(archive.read(main_path))["tracks"]
               track_ids = [track["id"] for track in main]
-              track_ids += [f"custom_{index}" for index in range(1, 9)]
+              if len(track_ids) > 36:
+                  raise SystemExit(f"One-page voting menu supports 36 songs; found {len(track_ids)}")
+              if any(track.get("name", "").lower().startswith("custom track") for track in main):
+                  raise SystemExit("Placeholder Custom Track entries are not allowed in the playlist")
+              for index in range(1, 9):
+                  placeholder = f"assets/blockparty/sounds/music/custom_{index}.ogg"
+                  if placeholder in names:
+                      raise SystemExit(f"Placeholder music file must not be packaged: {placeholder}")
               with tempfile.TemporaryDirectory() as temporary:
                   for track_id in track_ids:
                       entry = f"assets/blockparty/sounds/music/{track_id}.ogg"
@@ -192,7 +208,7 @@ jobs:
                           raise SystemExit(f"JAR contains unsupported codec for {track_id}: {codec or 'no audio stream'}")
           print(f"Verified all {len(track_ids)} packaged music tracks decode as Ogg Vorbis.")
           PY
-          echo "All BlockParty playlist/custom tracks and durations are packaged."
+          echo "All BlockParty playlist tracks and durations are packaged."
           echo "All bundled BlockParty audio files are packaged as Minecraft-compatible Ogg Vorbis."
 
       - name: Upload JAR

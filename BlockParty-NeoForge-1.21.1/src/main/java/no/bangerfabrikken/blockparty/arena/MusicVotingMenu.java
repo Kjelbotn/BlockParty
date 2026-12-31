@@ -28,11 +28,7 @@ final class MusicVotingMenu extends ChestMenu {
     private static final int ROWS = 6;
     private static final int FIRST_ROW = 1;
     private static final int MAX_COLUMNS = 9;
-    private static final int TRACKS_PER_PAGE = 36;
-    private static final int PREVIOUS_PAGE_SLOT = 45;
-    private static final int NEXT_PAGE_SLOT = 46;
-    private static final int PAGE_INFO_SLOT = 53;
-    private int page = 0;
+    private static final int MAX_VISIBLE_TRACKS = 36;
     private final Arena arena;
     private final SimpleContainer songContainer;
     private final UUID viewerId;
@@ -69,14 +65,11 @@ final class MusicVotingMenu extends ChestMenu {
             int artistOrder = norwegianCollator.compare(first.artist(), second.artist());
             return artistOrder != 0 ? artistOrder : first.id().compareTo(second.id());
         });
-        int pageCount = Math.max(1, (tracks.size() + TRACKS_PER_PAGE - 1) / TRACKS_PER_PAGE);
-        page = Math.max(0, Math.min(page, pageCount - 1));
-        int startIndex = page * TRACKS_PER_PAGE;
-        int count = Math.min(TRACKS_PER_PAGE, tracks.size() - startIndex);
+        int count = Math.min(tracks.size(), MAX_VISIBLE_TRACKS);
         String selectedTrack = arena.getPlayerMusicVote(viewerId);
 
         for (int i = 0; i < count; i++) {
-            MusicTrackManager.Track track = tracks.get(startIndex + i);
+            MusicTrackManager.Track track = tracks.get(i);
             int row = i / MAX_COLUMNS;
             int rowCount = Math.min(MAX_COLUMNS, count - row * MAX_COLUMNS);
             int firstColumn = (9 - rowCount) / 2;
@@ -107,28 +100,7 @@ final class MusicVotingMenu extends ChestMenu {
             songContainer.setItem(slot, icon);
         }
 
-        ItemStack previousPage = new ItemStack(Items.ARROW);
-        previousPage.set(DataComponents.CUSTOM_NAME, Component.literal("Forrige side")
-                .withStyle(page > 0 ? ChatFormatting.YELLOW : ChatFormatting.DARK_GRAY));
-        previousPage.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Bla til forrige side").withStyle(ChatFormatting.GRAY))));
-        songContainer.setItem(PREVIOUS_PAGE_SLOT, previousPage);
 
-        ItemStack nextPage = new ItemStack(Items.ARROW);
-        nextPage.set(DataComponents.CUSTOM_NAME, Component.literal("Neste side")
-                .withStyle(page + 1 < pageCount ? ChatFormatting.YELLOW : ChatFormatting.DARK_GRAY));
-        nextPage.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Bla til neste side").withStyle(ChatFormatting.GRAY))));
-        songContainer.setItem(NEXT_PAGE_SLOT, nextPage);
-
-        ItemStack pageInfo = new ItemStack(Items.PAPER);
-        pageInfo.set(DataComponents.CUSTOM_NAME, Component.literal("Side " + (page + 1) + " / " + pageCount)
-                .withStyle(ChatFormatting.AQUA));
-        pageInfo.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal(tracks.size() + " sanger totalt").withStyle(ChatFormatting.GRAY))));
-        songContainer.setItem(PAGE_INFO_SLOT, pageInfo);
-
-        // Three game-mode choices share the bottom row; the heading sits above songs.
         Arena.GameMode selectedMode = arena.getPreferredGameMode(viewerId);
         boolean hasModeVote = arena.hasGameModeVote(viewerId);
         addModeVote(47, Items.NETHER_STAR, "BLOCKPARTY", Arena.GameMode.BLOCKPARTY, selectedMode, hasModeVote);
@@ -164,15 +136,6 @@ final class MusicVotingMenu extends ChestMenu {
         // Never delegate to ChestMenu: voting icons must not be picked up, moved, or shift-clicked.
         if (!(player instanceof ServerPlayer serverPlayer)) return;
         if (clickType != ClickType.PICKUP || button != 0) return;
-        if (slotId == PREVIOUS_PAGE_SLOT || slotId == NEXT_PAGE_SLOT) {
-            List<MusicTrackManager.Track> tracks = MusicTrackManager.getTracks(arena.getId());
-            int pageCount = Math.max(1, (tracks.size() + TRACKS_PER_PAGE - 1) / TRACKS_PER_PAGE);
-            if (slotId == PREVIOUS_PAGE_SLOT && page > 0) page--;
-            if (slotId == NEXT_PAGE_SLOT && page + 1 < pageCount) page++;
-            refreshContents();
-            broadcastChanges();
-            return;
-        }
         if (slotId == 47 || slotId == 49 || slotId == 51) {
             Arena.GameMode mode = switch (slotId) {
                 case 47 -> Arena.GameMode.BLOCKPARTY;

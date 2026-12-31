@@ -59,17 +59,7 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_KONFLIKTPARTIET_ORIGINAL_REMASTER = musicSound("music_konfliktpartiet_original_remaster");
     public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_ODIN_ER_EN_ALKIS_ORIGINAL_REMASTER = musicSound("music_odin_er_en_alkis_original_remaster");
 
-    /** Eight pre-registered extension slots. Add tracks through music_playlist.json without touching Java. */
-    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_CUSTOM_1 = musicSound("music_custom_1");
-    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_CUSTOM_2 = musicSound("music_custom_2");
-    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_CUSTOM_3 = musicSound("music_custom_3");
-    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_CUSTOM_4 = musicSound("music_custom_4");
-    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_CUSTOM_5 = musicSound("music_custom_5");
-    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_CUSTOM_6 = musicSound("music_custom_6");
-    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_CUSTOM_7 = musicSound("music_custom_7");
-    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_CUSTOM_8 = musicSound("music_custom_8");
 
-    private ModSounds() { }
 
     private static DeferredHolder<SoundEvent, SoundEvent> musicSound(String name) {
         ResourceLocation id = ResourceLocation.fromNamespaceAndPath(MUSIC_NAMESPACE, name);

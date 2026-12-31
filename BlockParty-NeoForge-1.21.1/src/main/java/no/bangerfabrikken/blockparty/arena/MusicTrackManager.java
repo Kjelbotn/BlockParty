@@ -75,30 +75,7 @@ public final class MusicTrackManager {
         add("calcutta", "Calcutta", "Dr. Bombay", 139.67, 441, duration(durations, "calcutta", 180.0), ModSounds.MUSIC_CALCUTTA, "music_calcutta");
         add("konfliktpartiet_original_remaster", "Konfliktpartiet [Original Remaster]", "Bangerfabrikken", 141.80, 150, duration(durations, "konfliktpartiet_original_remaster", 57.520), ModSounds.MUSIC_KONFLIKTPARTIET_ORIGINAL_REMASTER, "music_konfliktpartiet_original_remaster");
         add("odin_er_en_alkis_original_remaster", "Odin er en alkis [Original Remaster]", "Bangerfabrikken", 139.92, 150, duration(durations, "odin_er_en_alkis_original_remaster", 62.400), ModSounds.MUSIC_ODIN_ER_EN_ALKIS_ORIGINAL_REMASTER, "music_odin_er_en_alkis_original_remaster");
-        TRACKS.put("custom_1", new Track("custom_1", "Custom Track 1", "Bangerfabrikken", 0.0, 0,
-                duration(durations, "custom_1", 180.0), ModSounds.MUSIC_CUSTOM_1,
-                ResourceLocation.fromNamespaceAndPath(ModSounds.MUSIC_NAMESPACE, "music_custom_1")));
-        TRACKS.put("custom_2", new Track("custom_2", "Custom Track 2", "Bangerfabrikken", 0.0, 0,
-                duration(durations, "custom_2", 180.0), ModSounds.MUSIC_CUSTOM_2,
-                ResourceLocation.fromNamespaceAndPath(ModSounds.MUSIC_NAMESPACE, "music_custom_2")));
-        TRACKS.put("custom_3", new Track("custom_3", "Custom Track 3", "Bangerfabrikken", 0.0, 0,
-                duration(durations, "custom_3", 180.0), ModSounds.MUSIC_CUSTOM_3,
-                ResourceLocation.fromNamespaceAndPath(ModSounds.MUSIC_NAMESPACE, "music_custom_3")));
-        TRACKS.put("custom_4", new Track("custom_4", "Custom Track 4", "Bangerfabrikken", 0.0, 0,
-                duration(durations, "custom_4", 180.0), ModSounds.MUSIC_CUSTOM_4,
-                ResourceLocation.fromNamespaceAndPath(ModSounds.MUSIC_NAMESPACE, "music_custom_4")));
-        TRACKS.put("custom_5", new Track("custom_5", "Custom Track 5", "Bangerfabrikken", 0.0, 0,
-                duration(durations, "custom_5", 180.0), ModSounds.MUSIC_CUSTOM_5,
-                ResourceLocation.fromNamespaceAndPath(ModSounds.MUSIC_NAMESPACE, "music_custom_5")));
-        TRACKS.put("custom_6", new Track("custom_6", "Custom Track 6", "Bangerfabrikken", 0.0, 0,
-                duration(durations, "custom_6", 180.0), ModSounds.MUSIC_CUSTOM_6,
-                ResourceLocation.fromNamespaceAndPath(ModSounds.MUSIC_NAMESPACE, "music_custom_6")));
-        TRACKS.put("custom_7", new Track("custom_7", "Custom Track 7", "Bangerfabrikken", 0.0, 0,
-                duration(durations, "custom_7", 180.0), ModSounds.MUSIC_CUSTOM_7,
-                ResourceLocation.fromNamespaceAndPath(ModSounds.MUSIC_NAMESPACE, "music_custom_7")));
-        TRACKS.put("custom_8", new Track("custom_8", "Custom Track 8", "Bangerfabrikken", 0.0, 0,
-                duration(durations, "custom_8", 180.0), ModSounds.MUSIC_CUSTOM_8,
-                ResourceLocation.fromNamespaceAndPath(ModSounds.MUSIC_NAMESPACE, "music_custom_8")));
+
         BlockPartyMod.LOGGER.info("Loaded {} BlockParty music track(s).", TRACKS.size());
     }
 

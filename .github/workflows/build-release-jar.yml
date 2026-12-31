@@ -28,7 +28,6 @@ jobs:
           set -euo pipefail
           test -s BlockParty-NeoForge-1.21.1/gradle.properties
           test -s BlockParty-NeoForge-1.21.1/src/main/java/no/bangerfabrikken/blockparty/arena/Arena.java
-          test -s BlockParty-NeoForge-1.21.1/src/main/java/no/bangerfabrikken/blockparty/arena/SchematicArenaGenerator.java
           test -s BlockParty-NeoForge-1.21.1/src/main/java/no/bangerfabrikken/blockparty/arena/MusicVotingMenu.java
 
       - name: Normalize and validate all playlist audio
@@ -80,14 +79,17 @@ jobs:
             input="$music_dir/$track_id.ogg"
             output="$music_dir/$track_id.normalized.ogg"
             log="$RUNNER_TEMP/$track_id-decode.log"
+            original_shape="$(ffprobe -v error -select_streams a:0 -show_entries stream=sample_rate,channels -of csv=p=0 "$input")"
             ffmpeg -hide_banner -loglevel error -y -i "$input" \
               -map 0:a:0 -vn -map_metadata -1 \
-              -af "loudnorm=I=-14:TP=-1.0:LRA=11" -ac 2 -ar 44100 \
-              -c:a libvorbis -q:a 0 "$output"
+              -c:a libvorbis -q:a 3.5 "$output"
             test -s "$output"
             mv "$output" "$input"
             codec="$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels -of csv=p=0 "$input")"
-            [[ "$codec" == "vorbis,44100,2" ]] || { echo "Invalid audio format for $track_id: $codec" >&2; exit 1; }
+            [[ "$codec" == "vorbis,$original_shape" ]] || {
+              echo "Audio format changed or codec invalid for $track_id: $codec" >&2
+              exit 1
+            }
             ffmpeg -hide_banner -nostats -v info -i "$input" -af volumedetect -f null - 2> "$log"
             mean="$(sed -n 's/.*mean_volume: //p' "$log" | tail -n 1 | awk '{print $1}')"
             [[ -n "$mean" && "$mean" != "-inf" ]] || { echo "No decodable audio signal in $track_id.ogg" >&2; cat "$log" >&2; exit 1; }
