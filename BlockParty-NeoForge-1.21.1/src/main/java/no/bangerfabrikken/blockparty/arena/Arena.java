@@ -4954,7 +4954,7 @@ public final class Arena {
         lastPodium.clear();
         lastPodiumPlayers.clear();
         UUID winnerUuid = winner == null ? null : winner.getUUID();
-        List<UUID> podiumOrder = winner == null ? List.of() : new ArrayList<>(players);
+        List<UUID> podiumOrder = winner == null ? new ArrayList<>() : new ArrayList<>(players);
         podiumOrder.sort((first, second) -> {
             if (winnerUuid != null) {
                 if (first.equals(winnerUuid)) return -1;
