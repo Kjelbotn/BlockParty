@@ -20,6 +20,7 @@ import no.bangerfabrikken.blockparty.network.MusicControlPayload;
 import no.bangerfabrikken.blockparty.network.PowerUpVisualPayload;
 import no.bangerfabrikken.blockparty.network.BlockPartyHudPayload;
 import no.bangerfabrikken.blockparty.network.MatchTransitionPayload;
+import no.bangerfabrikken.blockparty.network.CountdownHudPayload;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
 import net.minecraft.network.protocol.game.ClientboundSetDisplayObjectivePacket;
@@ -1006,8 +1007,7 @@ public final class Arena {
         phase = Phase.COUNTDOWN;
         timerTicks = START_COUNTDOWN_TICKS;
         hideLobbyLeaderboard();
-        broadcastActionBar(Component.literal("SPILLET STARTER OM  10  SEKUNDER")
-                .withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
+        sendCountdownHud(server, players, true, 10, 10);
         playSound(ModSounds.ROUND_START, SoundSource.PLAYERS, 0.7F, 1.0F);
     }
 
@@ -1062,6 +1062,8 @@ public final class Arena {
         boolean daseduftOpening = "daseduft_i_luften".equals(selectedMusicTrackId);
         // The spoken-count-in track uses its own countdown and is scheduled separately.
         timerTicks = daseduftOpening ? 50 : TELEPORT_COUNTDOWN_TICKS;
+        int countdownSegments = (timerTicks + 19) / 20;
+        sendCountdownHud(server, alive, true, countdownSegments, countdownSegments);
         if (daseduftOpening) {
             startDaseduftTeleportCountIn();
         } else {
@@ -2135,24 +2137,11 @@ public final class Arena {
                 track.name(), sharedStartAt);
     }
 
-    /** Display 1, 2 and 3 at the measured spoken syllable onsets in Dåseduft. */
+    /** Tracks the spoken count-in timing without adding competing HUD numbers or action-bar text. */
     private void tickDaseduftCountIn() {
         if (musicScheduledStartAtEpochMillis > 0L
                 && System.currentTimeMillis() < musicScheduledStartAtEpochMillis) return;
         daseduftCountdownElapsedTicks++;
-        int shownNumber = daseduftCountdownElapsedTicks == 4 ? 1
-                : daseduftCountdownElapsedTicks == 15 ? 2
-                : daseduftCountdownElapsedTicks == 26 ? 3 : 0;
-        if (shownNumber == 0) return;
-        for (UUID uuid : alive) {
-            ServerPlayer viewer = level.getServer().getPlayerList().getPlayer(uuid);
-            if (viewer == null) continue;
-            viewer.connection.send(new ClientboundSetTitlesAnimationPacket(0, 9, 1));
-            viewer.connection.send(new ClientboundSetTitleTextPacket(
-                    Component.literal(Integer.toString(shownNumber)).withStyle(ChatFormatting.GREEN)));
-            viewer.connection.send(new ClientboundSetSubtitleTextPacket(Component.empty()));
-        }
-        broadcastActionBar(Component.literal("NEDTELLING  " + shownNumber).withStyle(ChatFormatting.GREEN));
     }
 
     /** Pause the actual client audio channel; its OpenAL playback cursor is retained. */
@@ -3046,30 +3035,21 @@ public final class Arena {
                     break;
                 }
                 timerTicks--;
-                // Begin a two-second fade exactly two seconds before beginMatch teleports players.
-                if (timerTicks == 40) {
+                // Fade smoothly to black over the final three seconds before teleporting.
+                if (timerTicks == 60) {
+                    Track introTrack = selectedMusicTrackId == null ? null : MusicTrackManager.get(id, selectedMusicTrackId);
+                    String introTitle = introTrack == null ? "" : introTrack.name();
+                    String introArtist = introTrack == null ? "" : introTrack.artist();
                     for (UUID uuid : alive) {
                         ServerPlayer countdownPlayer = server.getPlayerList().getPlayer(uuid);
                         if (countdownPlayer != null) {
-                            PacketDistributor.sendToPlayer(countdownPlayer, new MatchTransitionPayload(true));
+                            PacketDistributor.sendToPlayer(countdownPlayer,
+                                    new MatchTransitionPayload(true, introTitle, introArtist));
                         }
                     }
                 }
                 if (timerTicks > 0 && timerTicks % 20 == 0) {
-                    int secondsLeft = timerTicks / 20;
-                    broadcastActionBar(Component.literal("SPILLET STARTER OM  " + secondsLeft + "  SEKUNDER")
-                            .withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
-                    if (secondsLeft <= 3) {
-                        for (UUID uuid : players) {
-                            ServerPlayer countdownPlayer = server.getPlayerList().getPlayer(uuid);
-                            if (countdownPlayer == null) continue;
-                            countdownPlayer.connection.send(new ClientboundSetTitlesAnimationPacket(0, 18, 2));
-                            countdownPlayer.connection.send(new ClientboundSetTitleTextPacket(Component.literal(Integer.toString(secondsLeft))
-                                    .withStyle(ChatFormatting.YELLOW)));
-                            countdownPlayer.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal("GJØR DEG KLAR!")
-                                    .withStyle(ChatFormatting.WHITE)));
-                        }
-                    }
+                    sendCountdownHud(server, players, true, 10, timerTicks / 20);
                 }
                 if (timerTicks <= 0) beginMatch(server);
             }
@@ -3095,20 +3075,13 @@ public final class Arena {
                     ServerPlayer viewer = server.getPlayerList().getPlayer(uuid);
                     if (viewer != null) viewer.connection.send(timePacket);
                 }
-                if (!"daseduft_i_luften".equals(selectedMusicTrackId)
-                        && timerTicks > 0 && timerTicks % 20 == 0) {
-                    int secondsLeft = timerTicks / 20;
-                    for (UUID uuid : alive) {
-                        ServerPlayer countdownPlayer = server.getPlayerList().getPlayer(uuid);
-                        if (countdownPlayer == null) continue;
-                        countdownPlayer.connection.send(new ClientboundSetTitlesAnimationPacket(0, 18, 2));
-                        countdownPlayer.connection.send(new ClientboundSetTitleTextPacket(Component.literal(Integer.toString(secondsLeft))
-                                .withStyle(ChatFormatting.GREEN)));
-                    }
-                    broadcastActionBar(Component.literal("MATCH STARTER OM  " + secondsLeft + "  SEKUNDER")
-                            .withStyle(ChatFormatting.GREEN));
+                if (timerTicks > 0 && timerTicks % 20 == 0) {
+                    int totalSegments = (int) ((countdownDuration + 19L) / 20L);
+                    int segmentsRemaining = (timerTicks + 19) / 20;
+                    sendCountdownHud(server, alive, true, totalSegments, segmentsRemaining);
                 }
                 if (timerTicks <= 0) {
+                    sendCountdownHud(server, alive, false, 0, 0);
                     Track nowPlaying = selectedMusicTrackId == null ? null : MusicTrackManager.get(id, selectedMusicTrackId);
                     if (nowPlaying != null) {
                         broadcastNowPlaying(nowPlaying);
@@ -5536,6 +5509,17 @@ public final class Arena {
         return phase == Phase.COUNTDOWN || phase == Phase.TELEPORT_COUNTDOWN || phase == Phase.PREPARE || phase == Phase.FALL
                 || phase == Phase.WAITING_FOR_COLOR || phase == Phase.MEMORY_REVEAL
                 || phase == Phase.MEMORY_FIND || phase == Phase.FINISHING;
+    }
+
+    private void sendCountdownHud(MinecraftServer server, Iterable<UUID> recipients,
+                                   boolean visible, int totalSegments, int activeSegments) {
+        for (UUID uuid : recipients) {
+            ServerPlayer player = server.getPlayerList().getPlayer(uuid);
+            if (player != null) {
+                PacketDistributor.sendToPlayer(player,
+                        new CountdownHudPayload(visible, totalSegments, activeSegments));
+            }
+        }
     }
 
     private static String formatSeconds(int ticks) {
