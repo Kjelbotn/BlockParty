@@ -5123,6 +5123,9 @@ public final class Arena {
             participant.sendSystemMessage(centerWithinDivider(
                     Component.literal(winnerText).withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD),
                     winnerText, headingWidth));
+            participant.sendSystemMessage(Component.empty());
+            participant.sendSystemMessage(Component.literal(" ".repeat(48))
+                    .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH));
         }
         Podium2Manager.publishResults(level.getServer(), lastPodiumPlayers);
         phase = Phase.FINISHING;
