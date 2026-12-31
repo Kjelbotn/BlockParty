@@ -1777,7 +1777,8 @@ public final class Arena {
             };
             // Use a compact, fading HUD toast instead of another persistent chat line.
             broadcastMatchToast("POWER-UP COLLECTED",
-                    player.getName().getString() + " · " + label, penalty ? 0xFF7777 : 0x55FFFF, 46);
+                    player.getName().getString() + " · " + label,
+                    penalty ? 0xFF7777 : 0x55FFFF, 46, uuid);
         }
         if (activated) {
             level.sendParticles(player, ParticleTypes.HAPPY_VILLAGER, false,
@@ -5598,9 +5599,16 @@ public final class Arena {
     }
 
     private void broadcastMatchToast(String heading, String message, int accentColor, int durationTicks) {
+        broadcastMatchToast(heading, message, accentColor, durationTicks, null);
+    }
+
+    /** Broadcast to the other participants when the collector already receives a personal toast. */
+    private void broadcastMatchToast(String heading, String message, int accentColor,
+                                     int durationTicks, UUID excludedPlayer) {
         if (level == null) return;
         MatchToastPayload payload = new MatchToastPayload(heading, message, accentColor, durationTicks);
         for (UUID uuid : players) {
+            if (excludedPlayer != null && excludedPlayer.equals(uuid)) continue;
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(uuid);
             if (player != null) PacketDistributor.sendToPlayer(player, payload);
         }
