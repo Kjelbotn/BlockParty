@@ -254,6 +254,12 @@ public final class ArenaManager {
         return arena != null && arena.handleBeaconInteraction(player, pos);
     }
 
+    /** Blocks right-click reveal attempts against a player's fake Cotton Picker floor view. */
+    public boolean handleCottonPickerBlockInteraction(ServerPlayer player, BlockPos pos) {
+        Arena arena = player == null ? null : findArena(player.getUUID());
+        return arena != null && arena.handleCottonPickerBlockInteraction(player, pos);
+    }
+
     public void load(MinecraftServer server) {
         arenas.clear();
         Path file = getFile(server);

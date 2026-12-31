@@ -9,6 +9,8 @@ import no.bangerfabrikken.blockparty.network.PowerUpVisualPayload;
 import no.bangerfabrikken.blockparty.network.BlockPartyHudPayload;
 import no.bangerfabrikken.blockparty.network.MatchTransitionPayload;
 import no.bangerfabrikken.blockparty.network.CountdownHudPayload;
+import no.bangerfabrikken.blockparty.network.MatchToastPayload;
+import no.bangerfabrikken.blockparty.network.RoundEventIntroPayload;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.CommandEvent;
@@ -130,6 +132,12 @@ public final class BlockPartyMod {
         event.registrar("1").playToClient(CountdownHudPayload.TYPE, CountdownHudPayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() ->
                         no.bangerfabrikken.blockparty.client.CountdownHudController.handle(payload)));
+        event.registrar("1").playToClient(MatchToastPayload.TYPE, MatchToastPayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() ->
+                        no.bangerfabrikken.blockparty.client.MatchToastController.handle(payload)));
+        event.registrar("1").playToClient(RoundEventIntroPayload.TYPE, RoundEventIntroPayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() ->
+                        no.bangerfabrikken.blockparty.client.RoundEventIntroController.handle(payload)));
     }
 
     private void onEntityJoinLevel(EntityJoinLevelEvent event) {
@@ -277,6 +285,13 @@ public final class BlockPartyMod {
         if (ArenaManager.get().handleBeaconInteraction(player, event.getPos())) {
             event.setCanceled(true);
             event.setCancellationResult(InteractionResult.SUCCESS);
+            return;
+        }
+        // Cotton Picker uses per-player fake white-wool updates. Intercept reveal
+        // attempts before the operator/building bypass below.
+        if (ArenaManager.get().handleCottonPickerBlockInteraction(player, event.getPos())) {
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.FAIL);
             return;
         }
         // Operators must be able to place/break blocks and interact with building

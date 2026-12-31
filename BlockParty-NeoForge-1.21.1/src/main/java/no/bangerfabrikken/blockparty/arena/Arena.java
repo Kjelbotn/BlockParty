@@ -21,6 +21,8 @@ import no.bangerfabrikken.blockparty.network.PowerUpVisualPayload;
 import no.bangerfabrikken.blockparty.network.BlockPartyHudPayload;
 import no.bangerfabrikken.blockparty.network.MatchTransitionPayload;
 import no.bangerfabrikken.blockparty.network.CountdownHudPayload;
+import no.bangerfabrikken.blockparty.network.MatchToastPayload;
+import no.bangerfabrikken.blockparty.network.RoundEventIntroPayload;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
 import net.minecraft.network.protocol.game.ClientboundSetDisplayObjectivePacket;
@@ -583,8 +585,7 @@ public final class Arena {
         player.setOnGround(true);
         player.hurtMarked = true;
         if (player.getHealth() <= 0.0F) player.setHealth(1.0F);
-        sendSystemMessage(player, Component.literal("LUCKY LANDING reddet deg!")
-                .withStyle(ChatFormatting.GREEN));
+        sendMatchToast(player, "LUCKY LANDING", "Du ble reddet fra eliminering!", 0x55FF55, 48);
         playSound(ModSounds.POWERUP_PICKUP, SoundSource.PLAYERS, 0.8F, 1.2F);
         return true;
     }
@@ -1648,8 +1649,7 @@ public final class Arena {
             frozenPlayers.put(uuid, new FreezeState(player.getX(), player.getY(), player.getZ(),
                     player.getYRot(), player.getXRot(), 40));
             player.setDeltaMovement(0.0D, 0.0D, 0.0D);
-            sendSystemMessage(player, Component.literal("FREEZE! Du er låst fast i 2 sekunder.")
-                    .withStyle(ChatFormatting.AQUA));
+            sendMatchToast(player, "FREEZE", "Du er låst fast i 2 sekunder.", 0x55FFFF, 44);
         } else if (powerUp == PowerUp.TNT) {
             // TNT launches the player sharply upward, making the landing and next
             // target-color positioning much harder without dealing direct damage.
@@ -1661,8 +1661,7 @@ public final class Arena {
             level.sendParticles(ParticleTypes.EXPLOSION, player.getX(), player.getY() + 0.2D,
                     player.getZ(), 1, 0.0D, 0.0D, 0.0D, 0.0D);
             player.playNotifySound(SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.8F, 1.0F);
-            sendSystemMessage(player, Component.literal("TNT! BOOM! Du ble sendt til himmels!")
-                    .withStyle(ChatFormatting.RED));
+            sendMatchToast(player, "TNT", "BOOM! Du ble sendt til himmels!", 0xFF5555, 44);
         } else if (powerUp == PowerUp.LEAP) {
             ItemStack feather = new ItemStack(Items.FEATHER);
             feather.set(DataComponents.CUSTOM_NAME, Component.literal("LEAP BOOST")
@@ -1676,8 +1675,7 @@ public final class Arena {
                 player.getInventory().setItem(0, feather);
                 player.getInventory().setChanged();
                 player.inventoryMenu.broadcastChanges();
-                sendSystemMessage(player, Component.literal("LEAP BOOST-fjæren er lagt i slot 1.")
-                        .withStyle(ChatFormatting.GREEN));
+                sendMatchToast(player, "LEAP BOOST", "Fjæren er lagt i slot 1.", 0x55FF55, 40);
             }
         } else if (powerUp == PowerUp.COLOR_TELEPORTER) {
             List<BlockPos> safeTiles = new ArrayList<>();
@@ -1714,14 +1712,11 @@ public final class Arena {
         } else if (powerUp == PowerUp.COLOR_RAIN) {
             // Picking it up only schedules the effect; the current floor remains untouched.
             colorRainCharges = Math.min(3, colorRainCharges + 1);
-            sendSystemMessage(player, Component.literal(
-                    "COLOR RAIN aktivert! Fargede betongblokker regner ned på dansegulvet neste runde.")
-                    .withStyle(ChatFormatting.GREEN));
+            sendMatchToast(player, "COLOR RAIN", "Fargede blokker kommer neste runde.", 0x55FFFF, 48);
         } else if (powerUp == PowerUp.COTTON_PICKER) {
             cottonPickerPlayers.add(uuid);
             applyCottonPickerView(player);
-            sendSystemMessage(player, Component.literal("COTTON PICKER! Hele dansegulvet ser ut som hvit ull for deg denne runden!")
-                    .withStyle(ChatFormatting.RED));
+            sendMatchToast(player, "COTTON PICKER", "Gulvet vises som hvit ull denne runden.", 0xFF7777, 48);
         } else if (powerUp == PowerUp.COLOR_SCANNER) {
             scannerTicks.put(uuid, 60);
         } else if (powerUp == PowerUp.LUCKY_LANDING) {
@@ -1736,8 +1731,7 @@ public final class Arena {
                 DyeColor fakeColor = decoys.get(random.nextInt(decoys.size()));
                 fakeDisplayedColors.put(uuid, fakeColor);
                 setTargetColorItem(player, fakeColor);
-                sendSystemMessage(player, Component.literal("FAKE COLOR! Hotbar-blokken viser feil farge.")
-                        .withStyle(ChatFormatting.RED));
+                sendMatchToast(player, "FAKE COLOR", "Hotbar-blokken viser en falsk farge.", 0xFF7777, 44);
             }
         } else if (powerUp == PowerUp.PUMPKIN_VISION) {
             ItemStack pumpkinHelmet = new ItemStack(Items.CARVED_PUMPKIN);
@@ -1781,14 +1775,9 @@ public final class Arena {
                 case SLOWNESS, COTTON_PICKER, BLACKOUT, FAKE_COLOR, PUMPKIN_VISION, PANIC_MODE, FULL_SOM_FAEN, FREEZE -> true;
                 default -> false;
             };
-            // Announce every pickup with the player's permanent rank colour.
-            PlayerStatsManager.Rank playerRank = PlayerStatsManager.getRank(
-                    PlayerStatsManager.getRecord(uuid).points());
-            Component pickupAnnouncement = Component.literal(player.getName().getString())
-                    .withStyle(PlayerStatsManager.getRankColor(playerRank))
-                    .append(Component.literal(" plukket opp en ").withStyle(ChatFormatting.GRAY))
-                    .append(Component.literal(label + "!").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
-            broadcast(pickupAnnouncement);
+            // Use a compact, fading HUD toast instead of another persistent chat line.
+            broadcastMatchToast("POWER-UP COLLECTED",
+                    player.getName().getString() + " · " + label, penalty ? 0xFF7777 : 0x55FFFF, 46);
         }
         if (activated) {
             level.sendParticles(player, ParticleTypes.HAPPY_VILLAGER, false,
@@ -1837,7 +1826,7 @@ public final class Arena {
         player.getInventory().setChanged();
         player.getInventory().selected = TARGET_BLOCK_SLOT;
         player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket(TARGET_BLOCK_SLOT));
-        sendSystemMessage(player, Component.literal("LEAP BOOST aktivert!").withStyle(ChatFormatting.GREEN));
+        sendMatchToast(player, "LEAP BOOST", "Hoppforsterkning aktivert!", 0x55FF55, 40);
         player.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.8F, 1.35F);
         return true;
     }
@@ -1884,8 +1873,8 @@ public final class Arena {
         }
         if (!chosenFloors.isEmpty()) {
             lastPowerupRound = round;
-            broadcast(Component.literal(chosenFloors.size() + " Power-Ups har spawnet. Finn dem!")
-                    .withStyle(ChatFormatting.GREEN));
+            broadcastMatchToast("POWER-UPS READY",
+                    chosenFloors.size() + " power-ups har spawnet. Finn dem!", 0x55FF55, 46);
             playSound(ModSounds.BEACON_SPAWN, SoundSource.PLAYERS, 0.65F, 1.0F);
         }
     }
@@ -1914,6 +1903,21 @@ public final class Arena {
         for (BlockPos pos : floorSnapshot.keySet()) {
             player.connection.send(new ClientboundBlockUpdatePacket(pos, level.getBlockState(pos)));
         }
+    }
+
+    /**
+     * Cotton Picker is a per-player fake block view. Right-clicking a masked floor
+     * tile must not expose its authoritative concrete state, including for operators.
+     */
+    public boolean handleCottonPickerBlockInteraction(ServerPlayer player, BlockPos pos) {
+        if (player == null || pos == null || level == null
+                || !cottonPickerPlayers.contains(player.getUUID())
+                || !player.serverLevel().dimension().equals(level.dimension())
+                || !floorSnapshot.containsKey(pos)) {
+            return false;
+        }
+        player.connection.send(new ClientboundBlockUpdatePacket(pos, Blocks.WHITE_WOOL.defaultBlockState()));
+        return true;
     }
 
     private void tickPumpkinVision(MinecraftServer server) {
@@ -2942,8 +2946,7 @@ public final class Arena {
             if (state.ticksLeft() <= 1) {
                 frozenPlayers.remove(uuid);
                 player.playNotifySound(SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.PLAYERS, 0.55F, 1.45F);
-                sendSystemMessage(player, Component.literal("FREEZE er over!")
-                        .withStyle(ChatFormatting.GREEN));
+                sendMatchToast(player, "FREEZE", "Du kan bevege deg igjen.", 0x55FFFF, 36);
             } else frozenPlayers.put(uuid, state.tick());
         }
     }
@@ -3469,52 +3472,57 @@ public final class Arena {
     private void announceRoundEvent(MinecraftServer server) {
         if (activeRoundEvent == RoundEvent.NONE) return;
         String title = switch (activeRoundEvent) {
-            case COLOR_CHAOS -> "COLOR CHAOS!";
-            case BLACKOUT -> "BLACKOUT ROUND!";
-            case RAINBOW_RUSH -> "RAINBOW RUSH!";
-            case SLIPPERY_FLOOR -> "SLIPPERY FLOOR!";
-            case INVISIBLE_COLORS -> "INVISIBLE COLORS!";
-            case COLOR_HUNT -> "COLOR HUNT!";
-            case BLIZZARD -> "BLIZZARD!";
-            case COLOR_INFECTION -> "COLOR INFECTION!";
-            case TNT_RAIN -> "TNT RAIN!";
+            case COLOR_CHAOS -> "COLOR CHAOS";
+            case BLACKOUT -> "BLACKOUT";
+            case RAINBOW_RUSH -> "RAINBOW RUSH";
+            case SLIPPERY_FLOOR -> "SLIPPERY FLOOR";
+            case INVISIBLE_COLORS -> "INVISIBLE COLORS";
+            case COLOR_HUNT -> "COLOR HUNT";
+            case BLIZZARD -> "BLIZZARD";
+            case COLOR_INFECTION -> "COLOR INFECTION";
+            case TNT_RAIN -> "TNT RAIN";
             default -> "";
         };
         String subtitle = switch (activeRoundEvent) {
             case COLOR_CHAOS -> "To farger er trygge denne runden!";
             case BLACKOUT -> "Lysene går ut – finn målfargen!";
-            case RAINBOW_RUSH -> "Alle fargene ruller i 2 sekunder før én blir valgt!";
+            case RAINBOW_RUSH -> "Fargene ruller før én blir valgt!";
             case SLIPPERY_FLOOR -> "Gulvet blir glatt!";
             case INVISIBLE_COLORS -> "Husk hvor målfargen ligger!";
-            case COLOR_HUNT -> "Se på fargen – husk den!";
+            case COLOR_HUNT -> targetColor == null ? "Se på fargen – husk den!"
+                    : "HUSK DENNE FARGEN: " + BlockPartyColors.displayName(targetColor).toUpperCase(Locale.ROOT);
             case BLIZZARD -> "Snøstormen varer i to runder!";
             case COLOR_INFECTION -> "Infeksjonen sprer seg over gulvet!";
             case TNT_RAIN -> "Pass deg for TNT-regnet!";
             default -> "";
         };
-        broadcast(Component.literal("✦ SPESIALRUNDE: " + title + " " + subtitle)
-                .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
-        for (UUID uuid : alive) {
+        int accentColor = switch (activeRoundEvent) {
+            case COLOR_CHAOS -> 0x55FFFF;
+            case BLACKOUT -> 0xA0A0B0;
+            case RAINBOW_RUSH -> 0xD879FF;
+            case SLIPPERY_FLOOR -> 0x73C8FF;
+            case INVISIBLE_COLORS -> 0xB58CFF;
+            case COLOR_HUNT -> targetColor == null ? 0xFFE45A : targetColor.getFireworkColor();
+            case BLIZZARD -> 0x8EEBFF;
+            case COLOR_INFECTION -> 0x55FF55;
+            case TNT_RAIN -> 0xFF5555;
+            default -> 0x55FFFF;
+        };
+
+        // One consistent, compact intro replaces the oversized title and chat line.
+        RoundEventIntroPayload intro = new RoundEventIntroPayload(title, subtitle, accentColor, 52);
+        for (UUID uuid : players) {
             ServerPlayer player = server.getPlayerList().getPlayer(uuid);
-            if (player == null) continue;
-            if (activeRoundEvent == RoundEvent.COLOR_HUNT && targetColor != null) {
-                // A large, colour-coded target is much faster to recognize than reading
-                // a sentence while moving. Keep it visible for the full five-second clue.
-                player.connection.send(new ClientboundSetTitlesAnimationPacket(2, 40, 8));
-                player.connection.send(new ClientboundSetTitleTextPacket(
-                        Component.literal(BlockPartyColors.displayName(targetColor).toUpperCase(Locale.ROOT))
-                                .withStyle(getTargetChatFormatting(targetColor), ChatFormatting.BOLD)));
-                player.connection.send(new ClientboundSetSubtitleTextPacket(
-                        Component.literal("HUSK DENNE FARGEN!").withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD)));
-            } else {
-                player.connection.send(new ClientboundSetTitlesAnimationPacket(5, 45, 10));
-                player.connection.send(new ClientboundSetTitleTextPacket(
-                        Component.literal(title).withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)));
-                player.connection.send(new ClientboundSetSubtitleTextPacket(
-                        Component.literal(subtitle).withStyle(ChatFormatting.WHITE)));
-            }
-            if (activeRoundEvent == RoundEvent.BLACKOUT) {
-                player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 200, 0, false, false, false));
+            if (player != null) PacketDistributor.sendToPlayer(player, intro);
+        }
+
+        // BLACKOUT's actual gameplay effect still applies only to active dancers.
+        if (activeRoundEvent == RoundEvent.BLACKOUT) {
+            for (UUID uuid : alive) {
+                ServerPlayer player = server.getPlayerList().getPlayer(uuid);
+                if (player != null) {
+                    player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 200, 0, false, false, false));
+                }
             }
         }
         playSound(ModSounds.COLOR_REVEAL, SoundSource.PLAYERS, 0.9F, 0.78F);
@@ -4864,8 +4872,7 @@ public final class Arena {
                 int displayedBonus = (milestoneRound ? milestoneBonus : pointsPerRound)
                         * (PlayerStatsManager.isDoubleXpEnabled() ? 2 : 1);
                 String rewardText = "+" + displayedBonus + " poeng";
-                Component pointNotice = Component.literal(rewardText).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD);
-                player.sendSystemMessage(blockPartyPrefix().append(pointNotice));
+                sendMatchToast(player, "ROUND BONUS", rewardText, 0x55FFFF, 34);
                 PlayerStatsManager.recordRoundSurvived(level.getServer(), player, round, permanentReward);
                 AchievementManager.record(player, "rounds", 1);
                 DailyChallengeManager.recordRound(level.getServer(), player);
@@ -5580,6 +5587,23 @@ public final class Arena {
 
     private static void sendSystemMessage(ServerPlayer player, Component message) {
         if (player != null) player.sendSystemMessage(withBlockPartyPrefix(message));
+    }
+
+    private static void sendMatchToast(ServerPlayer player, String heading, String message,
+                                       int accentColor, int durationTicks) {
+        if (player != null) {
+            PacketDistributor.sendToPlayer(player,
+                    new MatchToastPayload(heading, message, accentColor, durationTicks));
+        }
+    }
+
+    private void broadcastMatchToast(String heading, String message, int accentColor, int durationTicks) {
+        if (level == null) return;
+        MatchToastPayload payload = new MatchToastPayload(heading, message, accentColor, durationTicks);
+        for (UUID uuid : players) {
+            ServerPlayer player = level.getServer().getPlayerList().getPlayer(uuid);
+            if (player != null) PacketDistributor.sendToPlayer(player, payload);
+        }
     }
 
     private static void sendCenteredSystemMessage(ServerPlayer player, Component message, String plainText) {
