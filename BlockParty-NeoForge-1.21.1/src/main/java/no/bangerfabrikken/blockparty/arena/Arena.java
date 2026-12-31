@@ -5079,7 +5079,8 @@ public final class Arena {
                     Component.literal(timeText).withStyle(ChatFormatting.GRAY), timeText, headingWidth));
             participant.sendSystemMessage(Component.empty());
             participant.sendSystemMessage(centerWithinDivider(
-                    Component.literal(winnerText).withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD),
+                    Component.literal(winnerText).withStyle(
+                            winner == null ? ChatFormatting.RED : ChatFormatting.GREEN, ChatFormatting.BOLD),
                     winnerText, headingWidth));
             participant.sendSystemMessage(Component.empty());
             participant.sendSystemMessage(Component.literal(" ".repeat(48))
