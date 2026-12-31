@@ -72,22 +72,17 @@ public final class MatchToastController {
         Font font = minecraft.font;
         int screenWidth = minecraft.getWindow().getGuiScaledWidth();
         int maxLineWidth = Math.max(80, screenWidth - 24);
-        String heading = fitText(font, active.heading, maxLineWidth / 2);
-        String separator = "  ·  ";
-        int headingWidth = font.width(heading);
-        int separatorWidth = font.width(separator);
-        int messageMaxWidth = Math.max(24, maxLineWidth - headingWidth - separatorWidth);
-        String message = fitText(font, active.message, messageMaxWidth);
-        int totalWidth = headingWidth + separatorWidth + font.width(message);
-        int left = Math.max(4, (screenWidth - totalWidth) / 2);
-        int top = Math.max(12, minecraft.getWindow().getGuiScaledHeight() - 70);
+        String heading = fitText(font, active.heading, maxLineWidth);
+        String message = fitText(font, active.message, maxLineWidth);
+        int leftHeading = Math.max(4, (screenWidth - font.width(heading)) / 2);
+        int leftMessage = Math.max(4, (screenWidth - font.width(message)) / 2);
+        int messageY = Math.max(12, minecraft.getWindow().getGuiScaledHeight() - 85);
+        int headingY = messageY - 11;
 
-        // No panel or border: one centered status line at the old action-bar position.
-        gui.drawString(font, heading, left, top, accent, true);
-        int cursor = left + headingWidth;
-        gui.drawString(font, separator, cursor, top, foreground, true);
-        cursor += separatorWidth;
-        gui.drawString(font, message, cursor, top, foreground, true);
+        // A tidy two-line toast: the information line sits 15 px above the previous
+        // single-line position, safely clear of vanilla's hotbar item-name tooltip.
+        gui.drawString(font, heading, leftHeading, headingY, accent, true);
+        gui.drawString(font, message, leftMessage, messageY, foreground, true);
     }
 
     private static String fitText(Font font, String text, int maxWidth) {

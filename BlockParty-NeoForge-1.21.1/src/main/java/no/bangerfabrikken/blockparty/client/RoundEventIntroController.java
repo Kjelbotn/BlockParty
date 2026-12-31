@@ -16,7 +16,6 @@ import no.bangerfabrikken.blockparty.network.RoundEventIntroPayload;
 public final class RoundEventIntroController {
     private static final long FADE_IN_NANOS = 240_000_000L;
     private static final long FADE_OUT_NANOS = 420_000_000L;
-    private static final int MAX_PANEL_WIDTH = 340;
 
     private static boolean active;
     private static String title = "";
@@ -58,43 +57,34 @@ public final class RoundEventIntroController {
         float fadeIn = Math.min(1.0F, elapsed / (float) FADE_IN_NANOS);
         float fadeOut = Math.min(1.0F, Math.max(0L, durationNanos - elapsed) / (float) FADE_OUT_NANOS);
         float alpha = Math.min(fadeIn, fadeOut);
-        int alphaByte = Math.max(0, Math.min(255, Math.round(alpha * 232.0F)));
+        int alphaByte = Math.max(0, Math.min(255, Math.round(alpha * 210.0F)));
 
         Font font = minecraft.font;
         GuiGraphics gui = event.getGuiGraphics();
         int screenWidth = minecraft.getWindow().getGuiScaledWidth();
-        int screenHeight = minecraft.getWindow().getGuiScaledHeight();
         int maxTextWidth = Math.max(140, screenWidth - 36);
         int titleWidth = font.width(title);
         int subtitleWidth = font.width(subtitle);
-        float titleScale = Math.min(1.35F, maxTextWidth / (float) Math.max(1, titleWidth));
-        float subtitleScale = Math.min(1.0F, maxTextWidth / (float) Math.max(1, subtitleWidth));
-        int contentWidth = Math.max((int) (titleWidth * titleScale), (int) (subtitleWidth * subtitleScale));
-        int panelWidth = Math.min(MAX_PANEL_WIDTH, Math.max(210, contentWidth + 34));
-        panelWidth = Math.min(panelWidth, Math.max(140, screenWidth - 24));
-        int panelHeight = 48;
-        int left = (screenWidth - panelWidth) / 2;
-        // Keep the special-round card in the lower HUD stack, above target color/countdown.
-        int top = Math.max(18, screenHeight - 136);
+        float titleScale = Math.min(1.0F, maxTextWidth / (float) Math.max(1, titleWidth));
+        float subtitleScale = Math.min(0.9F, maxTextWidth / (float) Math.max(1, subtitleWidth));
 
-        int background = withAlpha(0x0B1018, alphaByte);
-        int accent = withAlpha(accentColor, alphaByte);
-        int white = withAlpha(0xF1F3F7, alphaByte);
-        gui.fill(left, top, left + panelWidth, top + panelHeight, background);
-        gui.fill(left, top, left + panelWidth, top + 2, accent);
-        gui.drawString(font, "SPECIAL ROUND", left + 12, top + 6, accent, false);
-
+        // Minimal text-only intro under the vanilla bossbar. No opaque card or stripe
+        // covers the dancefloor; short fades keep the special-round cue unobtrusive.
+        int top = 38;
         gui.pose().pushPose();
-        gui.pose().translate(screenWidth / 2.0F, top + 17.0F, 0.0F);
+        gui.pose().translate(screenWidth / 2.0F, top, 0.0F);
         gui.pose().scale(titleScale, titleScale, 1.0F);
-        gui.drawString(font, title, -titleWidth / 2, 0, white, true);
+        gui.drawString(font, title, -titleWidth / 2, 0, withAlpha(accentColor, alphaByte), true);
         gui.pose().popPose();
 
-        gui.pose().pushPose();
-        gui.pose().translate(screenWidth / 2.0F, top + 34.0F, 0.0F);
-        gui.pose().scale(subtitleScale, subtitleScale, 1.0F);
-        gui.drawString(font, subtitle, -subtitleWidth / 2, 0, withAlpha(0xDDE3EA, alphaByte), false);
-        gui.pose().popPose();
+        if (!subtitle.isBlank()) {
+            gui.pose().pushPose();
+            gui.pose().translate(screenWidth / 2.0F, top + 13.0F, 0.0F);
+            gui.pose().scale(subtitleScale, subtitleScale, 1.0F);
+            gui.drawString(font, subtitle, -subtitleWidth / 2, 0,
+                    withAlpha(0xDDE3EA, alphaByte), true);
+            gui.pose().popPose();
+        }
     }
 
     private static int withAlpha(int rgb, int alpha) {

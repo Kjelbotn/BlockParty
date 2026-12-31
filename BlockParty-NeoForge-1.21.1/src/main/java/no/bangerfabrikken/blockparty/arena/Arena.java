@@ -10,6 +10,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerBossEvent;
+import net.minecraft.world.BossEvent.BossBarColor;
+import net.minecraft.world.BossEvent.BossBarOverlay;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
@@ -20,7 +23,6 @@ import no.bangerfabrikken.blockparty.network.MusicControlPayload;
 import no.bangerfabrikken.blockparty.network.PowerUpVisualPayload;
 import no.bangerfabrikken.blockparty.network.BlockPartyHudPayload;
 import no.bangerfabrikken.blockparty.network.MatchTransitionPayload;
-import no.bangerfabrikken.blockparty.network.MatchBossbarPayload;
 import no.bangerfabrikken.blockparty.network.MatchToastPayload;
 import no.bangerfabrikken.blockparty.network.RoundEventIntroPayload;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
@@ -172,6 +174,9 @@ public final class Arena {
 
     private final String id;
     private ServerLevel level;
+    /** One vanilla bossbar per arena, shared by the current active participants. */
+    private final ServerBossEvent matchBossbar = new ServerBossEvent(
+            Component.empty(), BossBarColor.YELLOW, BossBarOverlay.NOTCHED_10);
     private BlockPos pos1;
     private BlockPos pos2;
     /** Optional outer cuboid covering the complete custom arena and lobby. */
@@ -2013,7 +2018,7 @@ public final class Arena {
     private void clearPlayerRoundPowerUps(ServerPlayer player) {
         UUID uuid = player.getUUID();
         PacketDistributor.sendToPlayer(player, new BlockPartyHudPayload(false));
-        PacketDistributor.sendToPlayer(player, new MatchBossbarPayload(false, "", "", 0xFFFFFF, 0));
+        matchBossbar.removePlayer(player);
         restoreCottonPickerView(player);
 
         Set<Holder<MobEffect>> effects = roundPowerupEffects.remove(uuid);
@@ -3154,10 +3159,6 @@ public final class Arena {
             case WAITING_FOR_COLOR -> {
                 tickColorRain();
                 timerTicks--;
-                if (timerTicks > 0 && timerTicks % 20 == 0) {
-                    broadcastActionBar(Component.literal("VENTER PÅ NESTE RUNDE...")
-                            .withStyle(ChatFormatting.YELLOW));
-                }
                 if (timerTicks <= 0) {
                     if (gameMode == GameMode.MEMORY) startMemoryReveal(server);
                     else startRoundCountdown(server);
@@ -3366,8 +3367,6 @@ public final class Arena {
             timerTicks = WAITING_FOR_COLOR_TICKS;
             // Replace the previous round's title immediately with the next target colour.
             updateArenaWelcomeDisplay();
-            broadcastActionBar(Component.literal("VENTER PÅ NESTE RUNDE...")
-                    .withStyle(ChatFormatting.YELLOW));
             updateScoreboard(server);
         }
     }
@@ -3883,24 +3882,37 @@ public final class Arena {
 
     private void broadcastTargetHud() {
         if (targetColor == null || level == null) {
-            if (level != null) {
-                sendMatchBossbar(level.getServer(), players, false, "", "", 0xFFFFFF, 0);
-            }
+            if (level != null) hideMatchBossbar();
             return;
         }
 
-        // Keep the same gameplay information, but move it into the unified bossbar.
-        // HARDCORE and the hidden COLOR HUNT clue must not reveal the target colour.
+        // HARDCORE and the hidden COLOR HUNT clue must never disclose the target colour.
         boolean hiddenTarget = gameMode == GameMode.HARDCORE
                 || (activeRoundEvent == RoundEvent.COLOR_HUNT && colorHuntClueHidden);
-        String label = gameMode == GameMode.HARDCORE
-                ? ""
-                : getTargetDisplayComponent().getString();
-        int accentColor = hiddenTarget ? 0xFFE45A : targetColor.getFireworkColor();
-        int progressUnits = Math.max(0, Math.min(1000, Math.round(timerTicks * 5.0F)));
+        MutableComponent title = Component.empty();
+        if (gameMode != GameMode.HARDCORE) {
+            title.append(getTargetDisplayComponent())
+                    .append(Component.literal("  ·  ").withStyle(ChatFormatting.DARK_GRAY));
+        }
+        title.append(Component.literal(formatSeconds(Math.max(0, timerTicks)) + "s")
+                .withStyle(ChatFormatting.WHITE));
 
-        sendMatchBossbar(level.getServer(), players, true, label,
-                formatSeconds(Math.max(0, timerTicks)) + "s", accentColor, progressUnits);
+        float progress = Math.max(0.0F, Math.min(1.0F, timerTicks / 200.0F));
+        BossBarColor barColor = hiddenTarget ? BossBarColor.YELLOW : getVanillaBossBarColor(targetColor);
+        sendMatchBossbar(level.getServer(), alive, true, title, barColor, progress);
+    }
+
+    /** Maps Minecraft's full dye palette to the closest colour available in the vanilla bossbar. */
+    private static BossBarColor getVanillaBossBarColor(DyeColor color) {
+        return switch (color) {
+            case WHITE, LIGHT_GRAY, GRAY -> BossBarColor.WHITE;
+            case ORANGE, YELLOW -> BossBarColor.YELLOW;
+            case MAGENTA, PURPLE, BLACK -> BossBarColor.PURPLE;
+            case LIGHT_BLUE, CYAN, BLUE -> BossBarColor.BLUE;
+            case LIME, GREEN -> BossBarColor.GREEN;
+            case PINK -> BossBarColor.PINK;
+            case BROWN, RED -> BossBarColor.RED;
+        };
     }
 
     private void refreshActiveLobbyStatsSidebars(MinecraftServer server) {
@@ -4722,9 +4734,7 @@ public final class Arena {
 
     private void resolveRound() {
         pendingEliminations.clear();
-        if (level != null) {
-            sendMatchBossbar(level.getServer(), players, false, "", "", 0xFFFFFF, 0);
-        }
+        hideMatchBossbar();
         // A rehearsal has no physical dancers to eliminate. Keep its virtual survivor
         // alive so the normal FALL/round-transition pipeline can run to completion.
         if (debugMode) {
@@ -4917,6 +4927,7 @@ public final class Arena {
     private void declareWinner() {
         if (phase == Phase.FINISHING) return;
         if (debugMode) {
+            hideMatchBossbar();
             stopMusic();
             colorRainCharges = 0;
             pendingColorRainBlocks.clear();
@@ -5107,6 +5118,7 @@ public final class Arena {
     private void endGame(MinecraftServer server) {
         stopMusic();
         hideScoreboard(server);
+        hideMatchBossbar();
         for (UUID uuid : players) {
             ServerPlayer player = server.getPlayerList().getPlayer(uuid);
             if (player != null) player.displayClientMessage(Component.empty(), true);
@@ -5549,27 +5561,57 @@ public final class Arena {
     private void sendCountdownHud(MinecraftServer server, Iterable<UUID> recipients,
                                    boolean visible, int totalTicks, int remainingTicks) {
         if (!visible) {
-            sendMatchBossbar(server, recipients, false, "", "", 0xFFFFFF, 0);
+            hideMatchBossbar();
             return;
         }
 
         int safeTotal = Math.max(1, totalTicks);
         int safeRemaining = Math.max(0, Math.min(safeTotal, remainingTicks));
-        int progressUnits = Math.max(0, Math.min(1000,
-                Math.round(safeRemaining * 1000.0F / safeTotal)));
-        sendMatchBossbar(server, recipients, true, "MATCH STARTER",
-                formatSeconds(safeRemaining) + "s", 0xFFE45A, progressUnits);
+        float progress = Math.max(0.0F, Math.min(1.0F, safeRemaining / (float) safeTotal));
+        Component title = Component.literal("MATCH STARTER")
+                .withStyle(ChatFormatting.YELLOW)
+                .append(Component.literal("  ·  " + formatSeconds(safeRemaining) + "s")
+                        .withStyle(ChatFormatting.WHITE));
+        sendMatchBossbar(server, recipients, true, title, BossBarColor.YELLOW, progress);
     }
 
+    /**
+     * Shows the native Minecraft bossbar only to the intended recipients.
+     * NOTCHED_10 and vanilla's compact bossbar dimensions replace the old oversized custom HUD.
+     */
     private void sendMatchBossbar(MinecraftServer server, Iterable<UUID> recipients,
-                                  boolean visible, String label, String timeText,
-                                  int accentColor, int progressUnits) {
-        MatchBossbarPayload payload = new MatchBossbarPayload(
-                visible, label, timeText, accentColor, progressUnits);
+                                  boolean visible, Component title,
+                                  BossBarColor color, float progress) {
+        if (!visible) {
+            hideMatchBossbar();
+            return;
+        }
+
+        matchBossbar.setName(title);
+        matchBossbar.setColor(color);
+        matchBossbar.setOverlay(BossBarOverlay.NOTCHED_10);
+        matchBossbar.setProgress(Math.max(0.0F, Math.min(1.0F, progress)));
+
+        Set<UUID> desiredPlayers = new HashSet<>();
         for (UUID uuid : recipients) {
             ServerPlayer player = server.getPlayerList().getPlayer(uuid);
-            if (player != null) PacketDistributor.sendToPlayer(player, payload);
+            if (player == null) continue;
+            desiredPlayers.add(player.getUUID());
+            matchBossbar.addPlayer(player);
         }
+
+        // Remove spectators or participants who left this recipient set.
+        for (ServerPlayer current : new ArrayList<>(matchBossbar.getPlayers())) {
+            if (!desiredPlayers.contains(current.getUUID())) {
+                matchBossbar.removePlayer(current);
+            }
+        }
+        matchBossbar.setVisible(true);
+    }
+
+    private void hideMatchBossbar() {
+        matchBossbar.setVisible(false);
+        matchBossbar.removeAllPlayers();
     }
 
     private static String formatSeconds(int ticks) {
