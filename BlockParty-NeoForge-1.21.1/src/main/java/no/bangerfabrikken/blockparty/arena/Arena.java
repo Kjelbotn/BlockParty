@@ -2005,6 +2005,7 @@ public final class Arena {
     private void clearPlayerRoundPowerUps(ServerPlayer player) {
         UUID uuid = player.getUUID();
         PacketDistributor.sendToPlayer(player, new BlockPartyHudPayload(false));
+        PacketDistributor.sendToPlayer(player, new CountdownHudPayload(false, 0, 0));
         restoreCottonPickerView(player);
 
         Set<Holder<MobEffect>> effects = roundPowerupEffects.remove(uuid);
