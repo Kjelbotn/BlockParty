@@ -48,6 +48,10 @@ jobs:
           tracks = json.loads((root / "music_playlist.json").read_text(encoding="utf-8"))["tracks"]
           track_ids = [track["id"] for track in tracks]
 
+          TARGET_I = -16.0
+          TARGET_TP = -1.5
+          TARGET_LRA = 20.0
+
           def audio_info(path):
               result = subprocess.run(
                   ["ffprobe", "-v", "error", "-select_streams", "a:0",
@@ -63,37 +67,74 @@ jobs:
                   raise RuntimeError(f"Unexpected audio format report for {path}: {values[0]}")
               return parts[0], parts[1], parts[2]
 
+          def loudness_measurement(path):
+              filter_value = f"loudnorm=I={TARGET_I}:TP={TARGET_TP}:LRA={TARGET_LRA}:print_format=json"
+              result = subprocess.run(
+                  ["ffmpeg", "-hide_banner", "-nostats", "-i", str(path),
+                   "-map", "0:a:0", "-vn", "-af", filter_value, "-f", "null", "-"],
+                  check=True, capture_output=True, text=True
+              )
+              start = result.stderr.rfind("{")
+              end = result.stderr.rfind("}")
+              if start < 0 or end <= start:
+                  raise RuntimeError(f"FFmpeg did not return loudness measurements for {path}")
+              data = json.loads(result.stderr[start:end + 1])
+              required = ("input_i", "input_tp", "input_lra", "input_thresh", "target_offset")
+              if any(key not in data for key in required):
+                  raise RuntimeError(f"Incomplete loudness measurements for {path}: {data}")
+              return data
+
           def normalize(track_id):
               audio = music_dir / f"{track_id}.ogg"
               if not audio.is_file() or audio.stat().st_size == 0:
                   raise RuntimeError(f"Missing or empty music file: {audio}")
               original_codec, original_rate, original_channels = audio_info(audio)
-              temporary = audio.with_name(audio.stem + ".vorbis.tmp.ogg")
+              original_size = audio.stat().st_size
+              measured = loudness_measurement(audio)
+              loudnorm_filter = (
+                  f"loudnorm=I={TARGET_I}:TP={TARGET_TP}:LRA={TARGET_LRA}:"
+                  f"measured_I={measured['input_i']}:"
+                  f"measured_TP={measured['input_tp']}:"
+                  f"measured_LRA={measured['input_lra']}:"
+                  f"measured_thresh={measured['input_thresh']}:"
+                  f"offset={measured['target_offset']}:linear=true:print_format=summary"
+              )
+              temporary = audio.with_name(audio.stem + ".normalized.tmp.ogg")
               try:
                   subprocess.run(
                       ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
                        "-i", str(audio), "-map", "0:a:0", "-vn", "-map_metadata", "-1",
-                       "-c:a", "libvorbis", "-q:a", "3.5", str(temporary)],
+                       "-af", loudnorm_filter, "-c:a", "libvorbis", "-q:a", "3.5",
+                       str(temporary)],
                       check=True
                   )
                   normalized_codec, normalized_rate, normalized_channels = audio_info(temporary)
                   if normalized_codec != "vorbis":
-                      raise RuntimeError(f"{track_id}: expected Vorbis after compression, got {normalized_codec}")
+                      raise RuntimeError(f"{track_id}: expected Vorbis after normalization, got {normalized_codec}")
                   if (normalized_rate, normalized_channels) != (original_rate, original_channels):
                       raise RuntimeError(
                           f"{track_id}: audio format changed from {original_rate} Hz/{original_channels} ch "
                           f"to {normalized_rate} Hz/{normalized_channels} ch"
                       )
+                  output_size = temporary.stat().st_size
                   os.replace(temporary, audio)
-                  return (f"{track_id}: {original_codec} -> Vorbis q3.5 "
-                          f"({original_rate} Hz, {original_channels} ch)")
+                  return (
+                      f"{track_id}: {float(measured['input_i']):.1f} -> {TARGET_I:.1f} LUFS, "
+                      f"TP target {TARGET_TP:.1f} dBTP, Vorbis q3.5, "
+                      f"{original_rate} Hz/{original_channels} ch, "
+                      f"{original_size / 1048576:.2f} -> {output_size / 1048576:.2f} MiB"
+                  )
               finally:
                   if temporary.exists():
                       temporary.unlink()
 
           with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
               changed = list(pool.map(normalize, track_ids))
-          print(f"Re-encoded {len(track_ids)} BlockParty songs at Vorbis q3.5; sample rates and channels preserved.")
+          print(
+              f"Two-pass loudness-normalized {len(track_ids)} BlockParty songs to "
+              f"{TARGET_I} LUFS / {TARGET_TP} dBTP (LRA target {TARGET_LRA}); "
+              "Vorbis q3.5, sample rates and channels preserved."
+          )
           for item in changed:
               print("  " + item)
           PY

@@ -33,6 +33,7 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import no.bangerfabrikken.blockparty.arena.ArenaManager;
+import no.bangerfabrikken.blockparty.arena.BlockPartyMenuTypes;
 import no.bangerfabrikken.blockparty.arena.AchievementManager;
 import no.bangerfabrikken.blockparty.arena.DailyChallengeManager;
 import no.bangerfabrikken.blockparty.arena.PlayerStatsManager;
@@ -98,6 +99,7 @@ public final class BlockPartyMod {
         NeoForge.EVENT_BUS.addListener(this::onLivingAttack);
         NeoForge.EVENT_BUS.addListener(this::onLivingFall);
         ModSounds.register(modEventBus);
+        BlockPartyMenuTypes.register(modEventBus);
         PodiumNpcEntities.register(modEventBus);
 
         LOGGER.info("BlockParty {} initialised", "0.19.14-alpha");
