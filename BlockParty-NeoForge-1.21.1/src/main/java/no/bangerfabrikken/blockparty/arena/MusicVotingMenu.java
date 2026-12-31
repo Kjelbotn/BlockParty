@@ -24,18 +24,17 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
-/** Server-authoritative, non-transferable 9x8 menu for the complete BlockParty song list. */
+/** Server-authoritative, non-transferable 9x7 menu for the complete BlockParty song list. */
 public final class MusicVotingMenu extends AbstractContainerMenu {
-    public static final int ROWS = 8;
+    public static final int ROWS = 7;
     private static final int COLUMNS = 9;
     private static final int FIRST_TRACK_ROW = 1;
     private static final int MAX_VISIBLE_TRACKS = 36;
     private static final int RANDOM_VOTE_SLOT = 4;
-    private static final int MODE_HEADER_SLOT = 49;
-    private static final int BLOCKPARTY_MODE_SLOT = 56;
+    private static final int MODE_COMPASS_SLOT = 56;
+    private static final int BLOCKPARTY_MODE_SLOT = 57;
     private static final int MEMORY_MODE_SLOT = 58;
-    private static final int HARDCORE_MODE_SLOT = 60;
-    private static final int HELP_SLOT = 67;
+    private static final int HARDCORE_MODE_SLOT = 59;
 
     private final Arena arena;
     private final SimpleContainer songContainer;
@@ -158,13 +157,13 @@ public final class MusicVotingMenu extends AbstractContainerMenu {
         )));
         songContainer.setItem(RANDOM_VOTE_SLOT, randomSong);
 
-        ItemStack modeHeader = new ItemStack(Items.COMPASS);
-        modeHeader.set(DataComponents.CUSTOM_NAME,
+        ItemStack modeCompass = new ItemStack(Items.COMPASS);
+        modeCompass.set(DataComponents.CUSTOM_NAME,
                 Component.literal("SPILLMODUS").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
-        modeHeader.set(DataComponents.LORE, new ItemLore(List.of(
+        modeCompass.set(DataComponents.LORE, new ItemLore(List.of(
                 Component.literal("Velg spillmodus for neste match").withStyle(ChatFormatting.GRAY)
         )));
-        songContainer.setItem(MODE_HEADER_SLOT, modeHeader);
+        songContainer.setItem(MODE_COMPASS_SLOT, modeCompass);
 
         Arena.GameMode selectedMode = arena.getPreferredGameMode(viewerId);
         boolean hasModeVote = arena.hasGameModeVote(viewerId);
@@ -174,15 +173,6 @@ public final class MusicVotingMenu extends AbstractContainerMenu {
                 Arena.GameMode.MEMORY, selectedMode, hasModeVote);
         addModeVote(HARDCORE_MODE_SLOT, Items.IRON_SWORD, "HARDCORE MODE",
                 Arena.GameMode.HARDCORE, selectedMode, hasModeVote);
-
-        ItemStack help = new ItemStack(Items.PAPER);
-        help.set(DataComponents.CUSTOM_NAME,
-                Component.literal("SANGAVSTEMNING").withStyle(ChatFormatting.YELLOW));
-        help.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Velg en sang øverst.").withStyle(ChatFormatting.GRAY),
-                Component.literal("Du kan endre stemmen opptil tre ganger.").withStyle(ChatFormatting.GRAY)
-        )));
-        songContainer.setItem(HELP_SLOT, help);
     }
 
     private void addModeVote(int slot, net.minecraft.world.item.Item item, String name,

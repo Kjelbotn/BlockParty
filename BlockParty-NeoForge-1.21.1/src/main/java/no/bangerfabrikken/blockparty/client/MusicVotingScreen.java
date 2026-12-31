@@ -13,7 +13,7 @@ import no.bangerfabrikken.blockparty.BlockPartyMod;
 import no.bangerfabrikken.blockparty.arena.BlockPartyMenuTypes;
 import no.bangerfabrikken.blockparty.arena.MusicVotingMenu;
 
-/** Tall 9x8 inventory screen for the complete, single-page song selection menu. */
+/** Tall 9x7 inventory screen for the complete, single-page song selection menu. */
 @EventBusSubscriber(modid = BlockPartyMod.MOD_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class MusicVotingScreen extends AbstractContainerScreen<MusicVotingMenu> {
     private static final ResourceLocation CONTAINER_TEXTURE =
@@ -24,6 +24,14 @@ public final class MusicVotingScreen extends AbstractContainerScreen<MusicVoting
         this.imageWidth = 176;
         this.imageHeight = 114 + MusicVotingMenu.ROWS * 18;
         this.inventoryLabelY = this.imageHeight - 94;
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        this.renderBackground(graphics);
+        super.render(graphics, mouseX, mouseY, partialTick);
+        // AbstractContainerScreen does not append slot tooltips automatically here.
+        this.renderTooltip(graphics, mouseX, mouseY);
     }
 
     @Override

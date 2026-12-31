@@ -927,8 +927,6 @@ public final class Arena {
                 .filter(uuid -> preferredGameModes.get(uuid) == GameMode.HARDCORE)
                 .count();
         gameMode = selectWinningGameMode(blockPartyVotes, memoryVotes, hardcoreVotes);
-        broadcast(Component.literal(getGameModeName(gameMode) + " vant avstemningen!")
-                .withStyle(ChatFormatting.YELLOW));
         // Keep mode votes through the lobby countdown so the combined GUI remains usable.
 
         applyVisualUpgrade();
@@ -2618,9 +2616,6 @@ public final class Arena {
             long hardcore = players.stream().filter(uuid -> preferredGameModes.get(uuid) == GameMode.HARDCORE).count();
             gameMode = selectWinningGameMode(BlockParty, memory, hardcore);
         }
-        broadcast(Component.literal(player.getGameProfile().getName() + " stemte på "
-                + getGameModeName(mode) + " for neste match.")
-                .withStyle(ChatFormatting.YELLOW));
         refreshOpenMusicVotingMenus();
         tryStartWhenEnoughPlayersHaveVotedForSongs(player.serverLevel().getServer());
     }
