@@ -1649,7 +1649,6 @@ public final class Arena {
             frozenPlayers.put(uuid, new FreezeState(player.getX(), player.getY(), player.getZ(),
                     player.getYRot(), player.getXRot(), 40));
             player.setDeltaMovement(0.0D, 0.0D, 0.0D);
-            sendMatchToast(player, "FREEZE", "Du er låst fast i 2 sekunder.", 0x55FFFF, 44);
         } else if (powerUp == PowerUp.TNT) {
             // TNT launches the player sharply upward, making the landing and next
             // target-color positioning much harder without dealing direct damage.
@@ -1661,7 +1660,6 @@ public final class Arena {
             level.sendParticles(ParticleTypes.EXPLOSION, player.getX(), player.getY() + 0.2D,
                     player.getZ(), 1, 0.0D, 0.0D, 0.0D, 0.0D);
             player.playNotifySound(SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.8F, 1.0F);
-            sendMatchToast(player, "TNT", "BOOM! Du ble sendt til himmels!", 0xFF5555, 44);
         } else if (powerUp == PowerUp.LEAP) {
             ItemStack feather = new ItemStack(Items.FEATHER);
             feather.set(DataComponents.CUSTOM_NAME, Component.literal("LEAP BOOST")
@@ -1675,7 +1673,6 @@ public final class Arena {
                 player.getInventory().setItem(0, feather);
                 player.getInventory().setChanged();
                 player.inventoryMenu.broadcastChanges();
-                sendMatchToast(player, "LEAP BOOST", "Fjæren er lagt i slot 1.", 0x55FF55, 40);
             }
         } else if (powerUp == PowerUp.COLOR_TELEPORTER) {
             List<BlockPos> safeTiles = new ArrayList<>();
@@ -1712,11 +1709,9 @@ public final class Arena {
         } else if (powerUp == PowerUp.COLOR_RAIN) {
             // Picking it up only schedules the effect; the current floor remains untouched.
             colorRainCharges = Math.min(3, colorRainCharges + 1);
-            sendMatchToast(player, "COLOR RAIN", "Fargede blokker kommer neste runde.", 0x55FFFF, 48);
         } else if (powerUp == PowerUp.COTTON_PICKER) {
             cottonPickerPlayers.add(uuid);
             applyCottonPickerView(player);
-            sendMatchToast(player, "COTTON PICKER", "Gulvet vises som hvit ull denne runden.", 0xFF7777, 48);
         } else if (powerUp == PowerUp.COLOR_SCANNER) {
             scannerTicks.put(uuid, 60);
         } else if (powerUp == PowerUp.LUCKY_LANDING) {
@@ -1731,7 +1726,6 @@ public final class Arena {
                 DyeColor fakeColor = decoys.get(random.nextInt(decoys.size()));
                 fakeDisplayedColors.put(uuid, fakeColor);
                 setTargetColorItem(player, fakeColor);
-                sendMatchToast(player, "FAKE COLOR", "Hotbar-blokken viser en falsk farge.", 0xFF7777, 44);
             }
         } else if (powerUp == PowerUp.PUMPKIN_VISION) {
             ItemStack pumpkinHelmet = new ItemStack(Items.CARVED_PUMPKIN);
@@ -1778,7 +1772,7 @@ public final class Arena {
             // Use a compact, fading HUD toast instead of another persistent chat line.
             broadcastMatchToast("POWER-UP COLLECTED",
                     player.getName().getString() + " · " + label,
-                    penalty ? 0xFF7777 : 0x55FFFF, 46, uuid);
+                    penalty ? 0xFF7777 : 0x55FFFF, 46);
         }
         if (activated) {
             level.sendParticles(player, ParticleTypes.HAPPY_VILLAGER, false,
@@ -5599,16 +5593,9 @@ public final class Arena {
     }
 
     private void broadcastMatchToast(String heading, String message, int accentColor, int durationTicks) {
-        broadcastMatchToast(heading, message, accentColor, durationTicks, null);
-    }
-
-    /** Broadcast to the other participants when the collector already receives a personal toast. */
-    private void broadcastMatchToast(String heading, String message, int accentColor,
-                                     int durationTicks, UUID excludedPlayer) {
         if (level == null) return;
         MatchToastPayload payload = new MatchToastPayload(heading, message, accentColor, durationTicks);
         for (UUID uuid : players) {
-            if (excludedPlayer != null && excludedPlayer.equals(uuid)) continue;
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(uuid);
             if (player != null) PacketDistributor.sendToPlayer(player, payload);
         }
