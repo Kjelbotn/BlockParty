@@ -3109,7 +3109,7 @@ public final class Arena {
                     playSound(SoundEvents.NOTE_BLOCK_HARP, SoundSource.PLAYERS, 0.9F, pitch);
                 }
                 if (timerTicks <= 0) {
-                    sendMatchBossbar(server, players, false, "", "", 0xFFFFFF, 0);
+                    hideMatchBossbar();
                     rememberTargetContacts(server);
                     resolveRound();
                 }
