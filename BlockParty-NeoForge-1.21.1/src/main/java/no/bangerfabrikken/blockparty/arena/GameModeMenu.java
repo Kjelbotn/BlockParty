@@ -40,16 +40,16 @@ final class GameModeMenu extends ChestMenu {
 
         Arena.GameMode current = arena.getPreferredGameMode(viewer.getUUID());
         boolean hasVoted = arena.hasGameModeVote(viewer.getUUID());
-        int classicVotes = arena.getGameModeVoteCount(Arena.GameMode.CLASSIC);
+        int blockPartyVotes = arena.getGameModeVoteCount(Arena.GameMode.BLOCKPARTY);
         int memoryVotes = arena.getGameModeVoteCount(Arena.GameMode.MEMORY);
         int hardcoreVotes = arena.getGameModeVoteCount(Arena.GameMode.HARDCORE);
-        add(4, Items.COMPASS, "STEM PÅ SPILLMODUS",
+        add(4, Items.COMPASS, "Stem på spillmodus",
                 "Flest stemmer vinner. Stemmer nullstilles etter hver match.");
-        add(11, Items.NETHER_STAR, (hasVoted && current == Arena.GameMode.CLASSIC ? "✓ " : "") + "CLASSIC",
-                "Klassisk BlockParty med målblokk i hånden. Stemmer: " + classicVotes + ".");
-        add(13, Items.IRON_SWORD, (hasVoted && current == Arena.GameMode.HARDCORE ? "✓ " : "") + "HARDCORE MODE",
+        add(11, Items.NETHER_STAR, (hasVoted && current == Arena.GameMode.BLOCKPARTY ? "✓ " : "") + "Standard",
+                "BlockParty med målblokk i hånden. Stemmer: " + blockPartyVotes + ".");
+        add(13, Items.IRON_SWORD, (hasVoted && current == Arena.GameMode.HARDCORE ? "✓ " : "") + "Hardcore",
                 "Ingen målblokk i hånden. Følg målfargen på arena-skjermen. Stemmer: " + hardcoreVotes + ".");
-        add(15, Items.BOOK, (hasVoted && current == Arena.GameMode.MEMORY ? "✓ " : "") + "MEMORY MODE",
+        add(15, Items.BOOK, (hasVoted && current == Arena.GameMode.MEMORY ? "✓ " : "") + "Memory",
                 "Husk riktig farge før gulvet blir grått. Tiden blir kortere utover i matchen. Stemmer: " + memoryVotes + ".");
     }
 
@@ -72,7 +72,7 @@ final class GameModeMenu extends ChestMenu {
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
         if (!(player instanceof ServerPlayer serverPlayer) || clickType != ClickType.PICKUP || button != 0) return;
         Arena.GameMode selected = switch (slotId) {
-            case 11 -> Arena.GameMode.CLASSIC;
+            case 11 -> Arena.GameMode.BLOCKPARTY;
             case 13 -> Arena.GameMode.HARDCORE;
             case 15 -> Arena.GameMode.MEMORY;
             default -> null;

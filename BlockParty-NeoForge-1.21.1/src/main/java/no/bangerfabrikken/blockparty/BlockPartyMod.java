@@ -7,6 +7,9 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import no.bangerfabrikken.blockparty.network.MusicControlPayload;
 import no.bangerfabrikken.blockparty.network.PowerUpVisualPayload;
 import no.bangerfabrikken.blockparty.network.BlockPartyHudPayload;
+import no.bangerfabrikken.blockparty.network.MatchTransitionPayload;
+import no.bangerfabrikken.blockparty.network.MatchToastPayload;
+import no.bangerfabrikken.blockparty.network.RoundEventIntroPayload;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.CommandEvent;
@@ -33,6 +36,7 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import no.bangerfabrikken.blockparty.arena.ArenaManager;
+import no.bangerfabrikken.blockparty.arena.BlockPartyMenuTypes;
 import no.bangerfabrikken.blockparty.arena.AchievementManager;
 import no.bangerfabrikken.blockparty.arena.DailyChallengeManager;
 import no.bangerfabrikken.blockparty.arena.PlayerStatsManager;
@@ -98,6 +102,7 @@ public final class BlockPartyMod {
         NeoForge.EVENT_BUS.addListener(this::onLivingAttack);
         NeoForge.EVENT_BUS.addListener(this::onLivingFall);
         ModSounds.register(modEventBus);
+        BlockPartyMenuTypes.register(modEventBus);
         PodiumNpcEntities.register(modEventBus);
 
         LOGGER.info("BlockParty {} initialised", "0.19.14-alpha");
@@ -120,6 +125,15 @@ public final class BlockPartyMod {
         event.registrar("1").playToClient(BlockPartyHudPayload.TYPE, BlockPartyHudPayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() ->
                         no.bangerfabrikken.blockparty.client.BlockPartyHudController.handle(payload)));
+        event.registrar("1").playToClient(MatchTransitionPayload.TYPE, MatchTransitionPayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() ->
+                        no.bangerfabrikken.blockparty.client.MatchTransitionController.handle(payload)));
+        event.registrar("1").playToClient(MatchToastPayload.TYPE, MatchToastPayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() ->
+                        no.bangerfabrikken.blockparty.client.MatchToastController.handle(payload)));
+        event.registrar("1").playToClient(RoundEventIntroPayload.TYPE, RoundEventIntroPayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() ->
+                        no.bangerfabrikken.blockparty.client.RoundEventIntroController.handle(payload)));
     }
 
     private void onEntityJoinLevel(EntityJoinLevelEvent event) {
@@ -267,6 +281,13 @@ public final class BlockPartyMod {
         if (ArenaManager.get().handleBeaconInteraction(player, event.getPos())) {
             event.setCanceled(true);
             event.setCancellationResult(InteractionResult.SUCCESS);
+            return;
+        }
+        // Cotton Picker uses per-player fake white-wool updates. Intercept reveal
+        // attempts before the operator/building bypass below.
+        if (ArenaManager.get().handleCottonPickerBlockInteraction(player, event.getPos())) {
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.FAIL);
             return;
         }
         // Operators must be able to place/break blocks and interact with building

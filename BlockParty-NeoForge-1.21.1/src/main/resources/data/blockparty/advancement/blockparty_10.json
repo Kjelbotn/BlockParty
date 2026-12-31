@@ -4,10 +4,10 @@
       "id": "minecraft:note_block"
     },
     "title": {
-      "text": "Klassisk danser"
+      "text": "BlockParty-danser"
     },
     "description": {
-      "text": "Spill 10 Classic-matcher"
+      "text": "Spill 10 BlockParty-matcher"
     },
     "frame": "task",
     "show_toast": true,

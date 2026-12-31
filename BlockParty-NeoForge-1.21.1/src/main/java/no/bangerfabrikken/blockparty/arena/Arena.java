@@ -7,10 +7,12 @@ import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerBossEvent;
+import net.minecraft.world.BossEvent.BossBarColor;
+import net.minecraft.world.BossEvent.BossBarOverlay;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
@@ -20,6 +22,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import no.bangerfabrikken.blockparty.network.MusicControlPayload;
 import no.bangerfabrikken.blockparty.network.PowerUpVisualPayload;
 import no.bangerfabrikken.blockparty.network.BlockPartyHudPayload;
+import no.bangerfabrikken.blockparty.network.MatchTransitionPayload;
+import no.bangerfabrikken.blockparty.network.MatchToastPayload;
+import no.bangerfabrikken.blockparty.network.RoundEventIntroPayload;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
 import net.minecraft.network.protocol.game.ClientboundSetDisplayObjectivePacket;
@@ -90,7 +95,7 @@ public final class Arena {
         WAITING, COUNTDOWN, TELEPORT_COUNTDOWN, PREPARE, FALL, WAITING_FOR_COLOR, MEMORY_REVEAL, MEMORY_FIND, FINISHING
     }
 
-    public enum GameMode { CLASSIC, MEMORY, HARDCORE }
+    public enum GameMode { BLOCKPARTY, MEMORY, HARDCORE }
 
     private enum RoundEvent { NONE, COLOR_CHAOS, BLACKOUT, RAINBOW_RUSH, SLIPPERY_FLOOR, INVISIBLE_COLORS, COLOR_HUNT, BLIZZARD, COLOR_INFECTION, TNT_RAIN }
 
@@ -99,7 +104,6 @@ public final class Arena {
         LUCKY_LANDING, COLOR_RAIN, COTTON_PICKER, BLACKOUT, FAKE_COLOR, PUMPKIN_VISION, PANIC_MODE, FULL_SOM_FAEN, FREEZE, TNT
     }
 
-    private static final ResourceLocation XMAS_AMBIENT_SOUND = ResourceLocation.fromNamespaceAndPath("blockparty_music", "ambient_christmas");
 
     private static final List<String> ELIMINATION_MESSAGES = List.of(
             "ELIMINERT!",
@@ -170,6 +174,9 @@ public final class Arena {
 
     private final String id;
     private ServerLevel level;
+    /** One vanilla bossbar per arena, shared by the current active participants. */
+    private final ServerBossEvent matchBossbar = new ServerBossEvent(
+            Component.empty(), BossBarColor.YELLOW, BossBarOverlay.NOTCHED_10);
     private BlockPos pos1;
     private BlockPos pos2;
     /** Optional outer cuboid covering the complete custom arena and lobby. */
@@ -188,9 +195,6 @@ public final class Arena {
     private float spectatorSpawnYaw;
     private boolean customDisplayPosition;
     private float targetDisplayYaw;
-    private String lastXmasScreenText;
-    private String lastXmasDjScreenSignature;
-    private boolean xmasHeadingUpdated;
     private BlockPos lobbyScreenCenter;
     private float lobbyScreenYaw = 180.0F;
     private double lobbyX;
@@ -205,7 +209,7 @@ public final class Arena {
     private long teleportSunsetEndTime = Long.MIN_VALUE;
 
     private final Set<UUID> players = new LinkedHashSet<>();
-    /** Per-player preference for the next match; Classic is the default. */
+    /** Per-player preference for the next match; BlockParty is the default. */
     private final Map<UUID, GameMode> preferredGameModes = new HashMap<>();
     private final Set<UUID> alive = new LinkedHashSet<>();
     /** Players eliminated from the current match, retained in Adventure mode in the spectator area. */
@@ -254,7 +258,7 @@ public final class Arena {
     private final Random random = new Random();
 
     private Phase phase = Phase.WAITING;
-    private GameMode gameMode = GameMode.CLASSIC;
+    private GameMode gameMode = GameMode.BLOCKPARTY;
     private int timerTicks;
     private int round;
     private DyeColor targetColor;
@@ -423,7 +427,6 @@ public final class Arena {
         }
         lobbyScreenCenter = null;
         manuallyConfigured = true;
-        lastXmasDjScreenSignature = null;
     }
 
     public void clearLeaderboard() {
@@ -455,8 +458,8 @@ public final class Arena {
 
     /** Match sidebar is visible only to enrolled players physically inside this arena during a live match. */
     public boolean shouldShowMatchSidebarTo(ServerPlayer player) {
-        return player != null && sidebarObjective != null && isGameInProgress()
-                && players.contains(player.getUUID());
+        return player != null && sidebarObjective != null && phase != Phase.FINISHING
+                && isGameInProgress() && players.contains(player.getUUID());
     }
 
     public void sendMatchSidebarTo(ServerPlayer player) {
@@ -530,7 +533,7 @@ public final class Arena {
     public boolean handleOutOfBoundsDeath(ServerPlayer player) {
         if (player == null || level == null || player.serverLevel() != level || !alive.contains(player.getUUID())
                 || !isGameInProgress() || pos1 == null) return false;
-        double eliminationY = "xmas".equals(id) ? pos1.getY() : pos1.getY() - 3.0;
+        double eliminationY = pos1.getY() - 3.0;
         // Lucky Landing is strictly a fall rescue: never consume it for ordinary
         // eliminations, wrong-colour tiles, or death checks while still above the pit.
         if (player.getY() > eliminationY) return false;
@@ -587,8 +590,7 @@ public final class Arena {
         player.setOnGround(true);
         player.hurtMarked = true;
         if (player.getHealth() <= 0.0F) player.setHealth(1.0F);
-        sendSystemMessage(player, Component.literal("LUCKY LANDING reddet deg!")
-                .withStyle(ChatFormatting.GREEN));
+        sendMatchToast(player, "LUCKY LANDING", "Du ble reddet fra eliminering!", 0x55FF55, 48);
         playSound(ModSounds.POWERUP_PICKUP, SoundSource.PLAYERS, 0.8F, 1.2F);
         return true;
     }
@@ -746,39 +748,26 @@ public final class Arena {
         player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket(lobbySelection));
         player.inventoryMenu.broadcastChanges();
         showLobbyStatsSidebar(player);
-        if (firstLobbyEntry && "xmas".equals(id)) {
-            sendMusicControl(player, XMAS_AMBIENT_SOUND, MusicControlPayload.LOOP);
-        }
         sendSystemMessage(player, Component.literal("Velkommen til BlockParty!")
                 .withStyle(ChatFormatting.GREEN));
         sendSystemMessage(player, Component.literal("Trykk på Nether Star for å bli med!")
                 .withStyle(ChatFormatting.GREEN));
-        sendLiveMusicLink(player);
         if (firstLobbyEntry) announceLobbyJoin(player);
     }
 
     /** Announce a first-time lobby entry, identifying which map lobby the player joined. */
     private void announceLobbyJoin(ServerPlayer joiningPlayer) {
         if (level == null || level.getServer() == null) return;
-        String lobbyName = "xmas".equals(id) ? "XMAS" : "CLASSIC";
+        String lobbyName = "BlockParty";
         Component announcement = Component.literal(joiningPlayer.getName().getString())
                 .withStyle(ChatFormatting.GREEN)
-                .append(Component.literal(" ble med i BlockParty " + lobbyName + "-lobbyen.")
+                .append(Component.literal(" ble med i " + lobbyName + ".")
                         .withStyle(ChatFormatting.YELLOW));
         Component invitation = Component.literal("Bli med du også! ")
                 .withStyle(ChatFormatting.YELLOW)
                 .append(Component.literal("/bp").withStyle(ChatFormatting.YELLOW));
         level.getServer().getPlayerList().broadcastSystemMessage(announcement, false);
         level.getServer().getPlayerList().broadcastSystemMessage(invitation, false);
-    }
-
-    /** Tell lobby visitors where they can listen to the live match soundtrack. */
-    private void sendLiveMusicLink(ServerPlayer player) {
-        Component link = Component.literal("https://helsemidtnorge.no")
-                .withStyle(style -> style.withUnderlined(true)
-                        .withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, "https://helsemidtnorge.no")));
-        sendSystemMessage(player, Component.literal("Vil du høre musikken? Gå inn på ")
-                .append(link).append(Component.literal("!")));
     }
 
     /** Explicit match registration, triggered only by the lobby Nether Star. */
@@ -835,9 +824,6 @@ public final class Arena {
         if (wasMember && activeMusicId != null) {
             PacketDistributor.sendToPlayer(player,
                     new MusicControlPayload(activeMusicId, MusicControlPayload.STOP));
-        }
-        if (wasMember && "xmas".equals(id)) {
-            sendMusicControl(player, XMAS_AMBIENT_SOUND, MusicControlPayload.STOP);
         }
         clearPlayerRoundPowerUps(player);
         if (ACTIVE_LOBBY_STATS_VIEWERS.remove(uuid)) {
@@ -942,15 +928,13 @@ public final class Arena {
         long memoryVotes = players.stream()
                 .filter(uuid -> preferredGameModes.get(uuid) == GameMode.MEMORY)
                 .count();
-        long classicVotes = players.stream()
-                .filter(uuid -> preferredGameModes.get(uuid) == GameMode.CLASSIC)
+        long blockPartyVotes = players.stream()
+                .filter(uuid -> preferredGameModes.get(uuid) == GameMode.BLOCKPARTY)
                 .count();
         long hardcoreVotes = players.stream()
                 .filter(uuid -> preferredGameModes.get(uuid) == GameMode.HARDCORE)
                 .count();
-        gameMode = selectWinningGameMode(classicVotes, memoryVotes, hardcoreVotes);
-        broadcast(Component.literal(getGameModeName(gameMode) + " vant avstemningen!")
-                .withStyle(ChatFormatting.YELLOW));
+        gameMode = selectWinningGameMode(blockPartyVotes, memoryVotes, hardcoreVotes);
         // Keep mode votes through the lobby countdown so the combined GUI remains usable.
 
         applyVisualUpgrade();
@@ -961,7 +945,7 @@ public final class Arena {
         captureFloor();
         // Recalculate the target screen from the stored floor corners. This repairs stale
         // display coordinates saved by earlier builds without rebuilding the whole arena.
-        if (!customDisplayPosition && !"xmas".equals(id)) {
+        if (!customDisplayPosition) {
             int screenCenterX = Math.min(pos1.getX(), pos2.getX()) + (Math.abs(pos2.getX() - pos1.getX()) + 1) / 2;
             int screenFloorY = pos1.getY();
             int screenNorthZ = Math.min(pos1.getZ(), pos2.getZ()) - 9;
@@ -1029,8 +1013,7 @@ public final class Arena {
         phase = Phase.COUNTDOWN;
         timerTicks = START_COUNTDOWN_TICKS;
         hideLobbyLeaderboard();
-        broadcastActionBar(Component.literal("SPILLET STARTER OM  10  SEKUNDER")
-                .withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
+        sendCountdownHud(server, players, true, START_COUNTDOWN_TICKS, START_COUNTDOWN_TICKS);
         playSound(ModSounds.ROUND_START, SoundSource.PLAYERS, 0.7F, 1.0F);
     }
 
@@ -1040,6 +1023,8 @@ public final class Arena {
         matchStartPersonalBest.clear();
         personalBestNotified.clear();
         for (UUID uuid : players) matchStartPersonalBest.put(uuid, PlayerStatsManager.getRecord(uuid).personalBest());
+        // Keep initial spawns away from the outer wall and spread players across distinct tiles.
+        Set<BlockPos> reservedStartTiles = new HashSet<>();
         // The lobby countdown has ended; players are teleported before the final countdown.
         for (UUID uuid : new ArrayList<>(alive)) {
             if (debugMode && uuid.equals(debugBotId)) continue;
@@ -1053,7 +1038,9 @@ public final class Arena {
             removeLobbyItemsFromInventory(player);
             player.getInventory().clearContent();
             player.setGameMode(GameType.ADVENTURE);
-            teleportToRandomFloorTile(player);
+            teleportToRandomFloorTile(player, reservedStartTiles);
+            // Reveal the client only after the server has issued the floor teleport.
+            PacketDistributor.sendToPlayer(player, new MatchTransitionPayload(false));
         }
         if (alive.isEmpty()) {
             declareWinner();
@@ -1070,18 +1057,11 @@ public final class Arena {
         // All matches use Minecraft time 16000 (night). Freeze it for the whole match
         // and restore the world's original time and gamerules when the match ends.
         teleportSunsetEndTime = dayStart + 16_000L;
-        if ("xmas".equals(id)) {
-            teleportSunsetStartTime = teleportSunsetEndTime;
-            level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, server);
-            level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, server);
-            level.setDayTime(teleportSunsetEndTime);
-        } else {
-            teleportSunsetStartTime = originalDayTime;
-            level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, server);
-            level.setDayTime(teleportSunsetStartTime);
-            level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, server);
-            level.setWeatherParameters(20 * 60 * 60, 0, false, false);
-        }
+        teleportSunsetStartTime = originalDayTime;
+        level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, server);
+        level.setDayTime(teleportSunsetStartTime);
+        level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, server);
+        level.setWeatherParameters(20 * 60 * 60, 0, false, false);
 
         hideLobbyLeaderboard();
         hideLobbyStatsSidebar(server);
@@ -1090,6 +1070,7 @@ public final class Arena {
         boolean daseduftOpening = "daseduft_i_luften".equals(selectedMusicTrackId);
         // The spoken-count-in track uses its own countdown and is scheduled separately.
         timerTicks = daseduftOpening ? 50 : TELEPORT_COUNTDOWN_TICKS;
+        sendCountdownHud(server, alive, true, timerTicks, timerTicks);
         if (daseduftOpening) {
             startDaseduftTeleportCountIn();
         } else {
@@ -1131,8 +1112,6 @@ public final class Arena {
 
     private void refreshWinnerPodium() {
         if (level == null || !lobbySet) return;
-        // Xmas has no winner podium. Also clean up any podium left by an older build.
-        if ("xmas".equals(id)) clearWinnerPodiumAtDjBooth();
         // Podium is hidden during waiting and gameplay; it is built at the DJ booth after a match.
         int centerX = (int) Math.floor(lobbyX);
         int floorY = (int) Math.floor(lobbyY) - 1;
@@ -1158,7 +1137,7 @@ public final class Arena {
     }
 
     private void buildWinnerPodiumAtDjBooth() {
-        if (level == null || !lobbySet || lastPodium.isEmpty() || "xmas".equals(id)) return;
+        if (level == null || !lobbySet || lastPodium.isEmpty()) return;
         podiumDisplayTicks = 0;
         int centerX = podiumCenter == null ? (int) Math.floor(lobbyX) : podiumCenter.getX();
         int floorY = podiumCenter == null ? (int) Math.floor(lobbyY) - 1 : podiumCenter.getY() - 1;
@@ -1227,7 +1206,7 @@ public final class Arena {
 
     /** Places each of the top three players on the matching physical podium block. */
     private void teleportPlayerToPodium(ServerPlayer player, int rank) {
-        if (player == null || level == null || !lobbySet || rank < 0 || rank >= 3 || "xmas".equals(id)) return;
+        if (player == null || level == null || !lobbySet || rank < 0 || rank >= 3) return;
         int[] podiumOffsets = {0, -2, 2};
         int[] podiumHeights = {2, 1, 1};
         int centerX = podiumCenter == null ? (int) Math.floor(lobbyX) : podiumCenter.getX();
@@ -1282,27 +1261,11 @@ public final class Arena {
         if (level == null || !lobbySet) return;
         if (manuallyConfigured && lobbyScreenCenter == null) return;
         String tag = "bp_dj_" + id;
-        boolean xmasScreen = "xmas".equals(id);
         List<Track> catalogue = MusicTrackManager.getTracks(id);
-        if (xmasScreen) {
-            // Redraw only when the phase, playlist, or vote state actually changes.
-            String signature = phase.name() + "|" + catalogue + "|" + musicVotes;
-            if (signature.equals(lastXmasDjScreenSignature)) return;
-            AABB fullMap = new AABB(lobbyX - 75, lobbyY - 30, lobbyZ - 125,
-                    lobbyX + 75, lobbyY + 45, lobbyZ + 45);
-            if (phase != Phase.WAITING && phase != Phase.COUNTDOWN) {
-                for (Display.TextDisplay old : level.getEntitiesOfClass(Display.TextDisplay.class, fullMap,
-                        entity -> entity.getTags().contains(tag)
-                                || entity.getTags().stream().anyMatch(t -> t.startsWith("bp_dj_" + id)))) old.discard();
-                lastXmasDjScreenSignature = signature;
-                return;
-            }
-        }
 
         boolean customScreen = lobbyScreenCenter != null;
         int centerX = customScreen ? lobbyScreenCenter.getX() : (int) Math.floor(lobbyX);
         int screenBaseY = customScreen ? lobbyScreenCenter.getY() : (int) Math.floor(lobbyY) + 9;
-        if (xmasScreen) screenBaseY += 4;
         int wallZ = customScreen ? lobbyScreenCenter.getZ() : (int) Math.floor(lobbyZ) + 35;
         float screenYaw = customScreen ? lobbyScreenYaw : 180.0F;
         BlockPos anchor = new BlockPos(centerX, screenBaseY, wallZ);
@@ -1364,9 +1327,6 @@ public final class Arena {
                             .withStyle(ChatFormatting.GRAY), 0.52F, tag);
         }
 
-        if (xmasScreen) {
-            lastXmasDjScreenSignature = phase.name() + "|" + catalogue + "|" + musicVotes;
-        }
     }
 
     private Track mostVotedTrack() {
@@ -1397,7 +1357,6 @@ public final class Arena {
                     // the Cloudflare timeline against this exact shared wall-clock instant.
                     long sharedStartAt = System.currentTimeMillis() + 6_000L;
                     sendMusicControl(MusicControlPayload.PLAY, sharedStartAt);
-                    LiveMusicSync.play(id, delayedTrack, sharedStartAt);
                     musicTicksRemaining = delayedTrack.durationTicks();
                     BlockPartyMod.LOGGER.info("Starting '{}' on the spoken count-in.", delayedTrack.name());
                 }
@@ -1411,7 +1370,6 @@ public final class Arena {
             Track track = MusicTrackManager.get(id, selectedMusicTrackId);
             if (track == null) {
                 sendMusicControl(MusicControlPayload.STOP);
-                LiveMusicSync.stop(id);
                 activeMusicId = null;
                 musicFinished = true;
                 musicPaused = false;
@@ -1478,7 +1436,7 @@ public final class Arena {
      * Its centre is persisted as displayCenter at the front face of the panel.
      */
     private boolean isInsideMainArenaScreenPanel(BlockPos pos) {
-        if (displayCenter == null || "xmas".equals(id)) return false;
+        if (displayCenter == null) return false;
         int arenaSize = Math.abs(pos2.getX() - pos1.getX()) + 1;
         int signWidth = Math.min(80, arenaSize + 12);
         int halfPanel = signWidth / 2 + 1;
@@ -1492,7 +1450,7 @@ public final class Arena {
 
     /** Repairs the fixed black screen surface if a previous build recoloured it. */
     private void restoreMainArenaScreenPanel() {
-        if (displayCenter == null || "xmas".equals(id)) return;
+        if (displayCenter == null) return;
         int arenaSize = Math.abs(pos2.getX() - pos1.getX()) + 1;
         int signWidth = Math.min(80, arenaSize + 12);
         int halfPanel = signWidth / 2 + 1;
@@ -1530,8 +1488,7 @@ public final class Arena {
     }
 
     private void updateArenaAccents(DyeColor color) {
-        // Xmas is a fixed white/neutral palette: never recolour its stained-glass walls or screen.
-        if (level == null || color == null || "xmas".equals(id) || !isGameInProgress()) return;
+        if (level == null || color == null || !isGameInProgress()) return;
         for (Map.Entry<BlockPos, BlockState> entry : originalArenaAccentSnapshot.entrySet()) {
             Block original = entry.getValue().getBlock();
             boolean stainedGlass = false;
@@ -1555,20 +1512,16 @@ public final class Arena {
         setDjLights(true);
     }
 
-    /** Updates the Xmas screen independently from the other arena variants. */
+    /** Updates the BlockParty arena target display. */
     private void updateArenaWelcomeDisplay() {
         if (level == null || displayCenter == null) return;
-        if ("xmas".equals(id)) {
-            refreshXmasArenaScreen();
-            return;
-        }
         String tag = "bp_target_" + id;
         String headingTag = tag + "_heading";
         AABB area = new AABB(displayCenter.getX() - 64, displayCenter.getY() - 16, displayCenter.getZ() - 8,
                 displayCenter.getX() + 64, displayCenter.getY() + 16, displayCenter.getZ() + 12);
         for (Display.TextDisplay old : level.getEntitiesOfClass(Display.TextDisplay.class, area,
                 entity -> entity.getTags().contains(tag) || entity.getTags().contains(headingTag))) old.discard();
-        boolean classicTarget = (gameMode == GameMode.CLASSIC || gameMode == GameMode.HARDCORE)
+        boolean classicTarget = (gameMode == GameMode.BLOCKPARTY || gameMode == GameMode.HARDCORE)
                 && (phase == Phase.PREPARE || phase == Phase.FALL) && targetColor != null;
         boolean memoryRevealTarget = gameMode == GameMode.MEMORY
                 && phase == Phase.MEMORY_REVEAL && targetColor != null;
@@ -1586,124 +1539,15 @@ public final class Arena {
         BlockPartyText.spawnTextDisplay(level, x, y, z, targetDisplayYaw, target, 16.0F, tag);
     }
 
-    /**
-     * Xmas-only renderer: centre the text on the white panel, put it one block
-     * in front of the panel, and face it toward the dancers. Recreate it if another
-     * refresh or chunk/entity reload has removed the Text Display.
-     */
-    private static Component createRainbowBlockPartyText() {
-        return blockPartyBrand();
-    }
+    
 
-    private void refreshXmasArenaScreen() {
-        if (level == null || pos1 == null || pos2 == null || !"xmas".equals(id)) return;
 
-        boolean showTarget = targetColor != null
-                && (((gameMode == GameMode.CLASSIC || gameMode == GameMode.HARDCORE)
-                        && (phase == Phase.WAITING_FOR_COLOR || phase == Phase.PREPARE || phase == Phase.FALL))
-                || (gameMode == GameMode.MEMORY && phase == Phase.MEMORY_REVEAL));
-        String text = showTarget ? getTargetDisplayComponent().getString() : null;
-        Component displayText = showTarget ? getTargetDisplayComponent() : null;
-
-        int minX = Math.min(pos1.getX(), pos2.getX());
-        int maxX = Math.max(pos1.getX(), pos2.getX());
-        int minZ = Math.min(pos1.getZ(), pos2.getZ());
-        int maxZ = Math.max(pos1.getZ(), pos2.getZ());
-        int floorY = pos1.getY();
-        double x = (minX + maxX + 1) / 2.0;
-        double y = floorY + 14.5;
-        double z = minZ - 1.5;
-        String tag = "bp_target_" + id;
-
-        // Find the display by its persistent entity tag and position. Do not depend
-        // on lastXmasScreenText: Arena instances can be reconstructed while the
-        // Text Display remains saved in the world.
-        AABB area = new AABB(minX - 32, level.getMinBuildHeight(), minZ - 32,
-                maxX + 32, level.getMaxBuildHeight(), maxZ + 32);
-        // Show the fixed BLOCKPARTY heading only while the arena is idle or the
-        // lobby countdown is running. Hide it as soon as beginMatch enters
-        // TELEPORT_COUNTDOWN, and restore it after endGame returns to WAITING.
-        String headingTag = "bp_target_" + id + "_heading";
-        boolean showHeading = phase == Phase.WAITING || phase == Phase.COUNTDOWN;
-        List<Display.TextDisplay> headings = level.getEntitiesOfClass(Display.TextDisplay.class, area,
-                entity -> entity.getTags().contains(headingTag));
-        if (!showHeading) {
-            for (Display.TextDisplay heading : headings) heading.discard();
-        } else if (headings.isEmpty()) {
-            BlockPartyText.spawnTextDisplay(level, x, y + 1.65, z, 0.0F,
-                    createRainbowBlockPartyText(), 16.0F, headingTag);
-            xmasHeadingUpdated = true;
-        } else {
-            // Existing worlds can contain the old rainbow title. Upgrade it once per
-            // Arena instance, then leave it alone to avoid per-refresh flicker.
-            if (!xmasHeadingUpdated) {
-                BlockPartyText.updateTextDisplay(headings.get(0), level, createRainbowBlockPartyText(), 16.0F);
-                xmasHeadingUpdated = true;
-            }
-            for (int i = 1; i < headings.size(); i++) headings.get(i).discard();
-        }
-
-        // The rainbow heading is the only idle/ lobby title. Do not create the
-        // legacy pink BLOCKPARTY / MEMORY MODE fallback underneath it.
-        if (!showTarget) {
-            // Remove any previous-version or pre-restart target display. This
-            // path runs only on an arena state event, never from a timer.
-            for (Display.TextDisplay old : level.getEntitiesOfClass(Display.TextDisplay.class, area,
-                    entity -> entity.getTags().contains(tag))) old.discard();
-            lastXmasScreenText = null;
-            return;
-        }
-
-        // Reuse the existing target display. Comparing serialized component JSON is
-        // not stable across Minecraft saves/loads and caused this method to discard
-        // and respawn the same BLOCKPARTY entity on every refresh.
-        List<Display.TextDisplay> existing = level.getEntitiesOfClass(Display.TextDisplay.class, area,
-                entity -> entity.getTags().contains(tag));
-        Display.TextDisplay keeper = null;
-        for (Display.TextDisplay display : existing) {
-            boolean correctlyPlaced = Math.abs(display.getX() - x) < 0.75
-                    && Math.abs(display.getY() - y) < 0.75
-                    && Math.abs(display.getZ() - z) < 0.75;
-            if (correctlyPlaced && keeper == null) {
-                keeper = display;
-            } else {
-                // Remove misplaced displays and duplicates left by earlier versions.
-                display.discard();
-            }
-        }
-
-        if (keeper != null) {
-            // Do absolutely nothing while the announced colour is unchanged.
-            // Updating the entity data repeatedly makes the client redraw the text
-            // and was the source of the periodic blinking.
-            if (!text.equals(lastXmasScreenText)) {
-                BlockPartyText.updateTextDisplay(keeper, level, displayText, 16.0F);
-                lastXmasScreenText = text;
-            }
-            return;
-        }
-
-        // Yaw 0 faces south (+Z), toward players standing on the dance floor.
-        Display.TextDisplay created = BlockPartyText.spawnTextDisplay(level, x, y, z, 0.0F,
-                displayText, 16.0F, tag);
-        if (created != null && created.isAddedToLevel()) {
-            lastXmasScreenText = text;
-            BlockPartyMod.LOGGER.info("Xmas arena screen '{}' created at ({}, {}, {}) facing south.",
-                    text, x, y, z);
-        } else {
-            BlockPartyMod.LOGGER.error("Could not add Xmas arena Text Display at ({}, {}, {}).", x, y, z);
-        }
-    }
 
     private void updateColorDisplay() {
         if (level == null) return;
-        if ("xmas".equals(id)) {
-            refreshXmasArenaScreen();
-            return;
-        }
         // Use the schematic generator's persisted white-board anchor and facing.
         // Do not derive a new position from the floor bounds; that places the text
-        // between the board and adjacent blocks on the Xmas variant.
+        // Keep the configured display anchor and facing.
         if (targetColor == null) return;
         if (displayCenter == null && pos1 != null && pos2 != null) {
             if (!customDisplayPosition) {
@@ -1809,8 +1653,6 @@ public final class Arena {
             frozenPlayers.put(uuid, new FreezeState(player.getX(), player.getY(), player.getZ(),
                     player.getYRot(), player.getXRot(), 40));
             player.setDeltaMovement(0.0D, 0.0D, 0.0D);
-            sendSystemMessage(player, Component.literal("FREEZE! Du er låst fast i 2 sekunder.")
-                    .withStyle(ChatFormatting.AQUA));
         } else if (powerUp == PowerUp.TNT) {
             // TNT launches the player sharply upward, making the landing and next
             // target-color positioning much harder without dealing direct damage.
@@ -1822,8 +1664,6 @@ public final class Arena {
             level.sendParticles(ParticleTypes.EXPLOSION, player.getX(), player.getY() + 0.2D,
                     player.getZ(), 1, 0.0D, 0.0D, 0.0D, 0.0D);
             player.playNotifySound(SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.8F, 1.0F);
-            sendSystemMessage(player, Component.literal("TNT! BOOM! Du ble sendt til himmels!")
-                    .withStyle(ChatFormatting.RED));
         } else if (powerUp == PowerUp.LEAP) {
             ItemStack feather = new ItemStack(Items.FEATHER);
             feather.set(DataComponents.CUSTOM_NAME, Component.literal("LEAP BOOST")
@@ -1837,8 +1677,6 @@ public final class Arena {
                 player.getInventory().setItem(0, feather);
                 player.getInventory().setChanged();
                 player.inventoryMenu.broadcastChanges();
-                sendSystemMessage(player, Component.literal("LEAP BOOST-fjæren er lagt i slot 1.")
-                        .withStyle(ChatFormatting.GREEN));
             }
         } else if (powerUp == PowerUp.COLOR_TELEPORTER) {
             List<BlockPos> safeTiles = new ArrayList<>();
@@ -1875,14 +1713,9 @@ public final class Arena {
         } else if (powerUp == PowerUp.COLOR_RAIN) {
             // Picking it up only schedules the effect; the current floor remains untouched.
             colorRainCharges = Math.min(3, colorRainCharges + 1);
-            sendSystemMessage(player, Component.literal(
-                    "COLOR RAIN aktivert! Fargede betongblokker regner ned på dansegulvet neste runde.")
-                    .withStyle(ChatFormatting.GREEN));
         } else if (powerUp == PowerUp.COTTON_PICKER) {
             cottonPickerPlayers.add(uuid);
             applyCottonPickerView(player);
-            sendSystemMessage(player, Component.literal("COTTON PICKER! Hele dansegulvet ser ut som hvit ull for deg denne runden!")
-                    .withStyle(ChatFormatting.RED));
         } else if (powerUp == PowerUp.COLOR_SCANNER) {
             scannerTicks.put(uuid, 60);
         } else if (powerUp == PowerUp.LUCKY_LANDING) {
@@ -1897,8 +1730,6 @@ public final class Arena {
                 DyeColor fakeColor = decoys.get(random.nextInt(decoys.size()));
                 fakeDisplayedColors.put(uuid, fakeColor);
                 setTargetColorItem(player, fakeColor);
-                sendSystemMessage(player, Component.literal("FAKE COLOR! Hotbar-blokken viser feil farge.")
-                        .withStyle(ChatFormatting.RED));
             }
         } else if (powerUp == PowerUp.PUMPKIN_VISION) {
             ItemStack pumpkinHelmet = new ItemStack(Items.CARVED_PUMPKIN);
@@ -1938,18 +1769,14 @@ public final class Arena {
             AchievementManager.record(player, "powerups", 1);
             AchievementManager.record(player, "powerup:" + powerUp.name(), 1);
             DailyChallengeManager.recordPowerup(level.getServer(), player);
-            boolean penalty = switch (powerUp) {
-                case SLOWNESS, COTTON_PICKER, BLACKOUT, FAKE_COLOR, PUMPKIN_VISION, PANIC_MODE, FULL_SOM_FAEN, FREEZE -> true;
-                default -> false;
-            };
-            // Announce every pickup with the player's permanent rank colour.
-            PlayerStatsManager.Rank playerRank = PlayerStatsManager.getRank(
-                    PlayerStatsManager.getRecord(uuid).points());
-            Component pickupAnnouncement = Component.literal(player.getName().getString())
-                    .withStyle(PlayerStatsManager.getRankColor(playerRank))
-                    .append(Component.literal(" plukket opp en ").withStyle(ChatFormatting.GRAY))
-                    .append(Component.literal(label + "!").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
-            broadcast(pickupAnnouncement);
+            // Pickup announcements belong in chat; keep the lower HUD area clear
+            // for gameplay cues such as COLOR INFECTION and the target-color tooltip.
+            Component pickupMessage = Component.literal(player.getName().getString())
+                    .withStyle(ChatFormatting.AQUA)
+                    .append(Component.literal(" plukket opp ").withStyle(ChatFormatting.GRAY))
+                    .append(Component.literal(label).withStyle(ChatFormatting.YELLOW))
+                    .append(Component.literal("!").withStyle(ChatFormatting.GRAY));
+            broadcast(pickupMessage);
         }
         if (activated) {
             level.sendParticles(player, ParticleTypes.HAPPY_VILLAGER, false,
@@ -1998,7 +1825,7 @@ public final class Arena {
         player.getInventory().setChanged();
         player.getInventory().selected = TARGET_BLOCK_SLOT;
         player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket(TARGET_BLOCK_SLOT));
-        sendSystemMessage(player, Component.literal("LEAP BOOST aktivert!").withStyle(ChatFormatting.GREEN));
+        sendMatchToast(player, "LEAP BOOST", "Hoppforsterkning aktivert!", 0x55FF55, 40);
         player.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.8F, 1.35F);
         return true;
     }
@@ -2045,8 +1872,8 @@ public final class Arena {
         }
         if (!chosenFloors.isEmpty()) {
             lastPowerupRound = round;
-            broadcast(Component.literal(chosenFloors.size() + " Power-Ups har spawnet. Finn dem!")
-                    .withStyle(ChatFormatting.GREEN));
+            broadcastMatchToast("POWER-UPS READY",
+                    chosenFloors.size() + " power-ups har spawnet. Finn dem!", 0x55FF55, 46);
             playSound(ModSounds.BEACON_SPAWN, SoundSource.PLAYERS, 0.65F, 1.0F);
         }
     }
@@ -2077,6 +1904,21 @@ public final class Arena {
         }
     }
 
+    /**
+     * Cotton Picker is a per-player fake block view. Right-clicking a masked floor
+     * tile must not expose its authoritative concrete state, including for operators.
+     */
+    public boolean handleCottonPickerBlockInteraction(ServerPlayer player, BlockPos pos) {
+        if (player == null || pos == null || level == null
+                || !cottonPickerPlayers.contains(player.getUUID())
+                || !player.serverLevel().dimension().equals(level.dimension())
+                || !floorSnapshot.containsKey(pos)) {
+            return false;
+        }
+        player.connection.send(new ClientboundBlockUpdatePacket(pos, Blocks.WHITE_WOOL.defaultBlockState()));
+        return true;
+    }
+
     private void tickPumpkinVision(MinecraftServer server) {
         if (pumpkinVisionExpiryTicks.isEmpty() || level == null) return;
         long now = level.getGameTime();
@@ -2096,11 +1938,18 @@ public final class Arena {
     }
 
     private void clearActivePowerUps(MinecraftServer server) {
-        // Restore each affected player's private Cotton Picker floor view.
-        for (UUID uuid : new HashSet<>(cottonPickerPlayers)) {
-            ServerPlayer player = server.getPlayerList().getPlayer(uuid);
-            if (player != null) restoreCottonPickerView(player);
-            else cottonPickerPlayers.remove(uuid);
+        clearActivePowerUps(server, false);
+    }
+
+    private void clearActivePowerUps(MinecraftServer server, boolean preserveCottonPickerView) {
+        // Cotton Picker remains active through FALL: survivors must not see which
+        // target-coloured tiles remain. finishRound() restores the real floor states.
+        if (!preserveCottonPickerView) {
+            for (UUID uuid : new HashSet<>(cottonPickerPlayers)) {
+                ServerPlayer player = server.getPlayerList().getPlayer(uuid);
+                if (player != null) restoreCottonPickerView(player);
+                else cottonPickerPlayers.remove(uuid);
+            }
         }
 
         // Normal effects end with the round. SPEED UPGRADE and SUPER JUMP are
@@ -2160,7 +2009,8 @@ public final class Arena {
         scannerTicks.clear();
         leapFallProtection.clear();
         // Freeze runs on its own timer and is not cancelled by unrelated pickups.
-        // Lucky Landing is intentionally retained until the FALL phase resolves.
+        // Lucky Landing is not round-scoped: keep it until it actually rescues the
+        // player, or the player's session is explicitly cleaned up.
         // LEAP BOOST feathers intentionally remain in inventory for a later round.
     }
 
@@ -2168,6 +2018,7 @@ public final class Arena {
     private void clearPlayerRoundPowerUps(ServerPlayer player) {
         UUID uuid = player.getUUID();
         PacketDistributor.sendToPlayer(player, new BlockPartyHudPayload(false));
+        matchBossbar.removePlayer(player);
         restoreCottonPickerView(player);
 
         Set<Holder<MobEffect>> effects = roundPowerupEffects.remove(uuid);
@@ -2274,7 +2125,6 @@ public final class Arena {
         musicPaused = false;
         musicStartDelayTicks = 0;
         musicScheduledStartAtEpochMillis = sharedStartAt;
-        LiveMusicSync.play(id, track, sharedStartAt);
         sendMusicControl(MusicControlPayload.PLAY, sharedStartAt);
     }
 
@@ -2282,11 +2132,10 @@ public final class Arena {
         stopMusic();
         Track track = selectedMusicTrackId == null ? null : MusicTrackManager.get(id, selectedMusicTrackId);
         if (track == null) return;
-        // Fallback starts use a short shared lead so the Worker never applies its
-        // six-second default preparation delay when the selected track starts late.
+        // Fallback starts use a short shared lead so audio starts in sync on all clients.
         long sharedStartAt = System.currentTimeMillis() + 750L;
         scheduleTrackPlayback(track, sharedStartAt);
-        BlockPartyMod.LOGGER.info("Starting client-controlled BlockParty track '{}' ({}) for {} player(s).",
+        BlockPartyMod.LOGGER.info("Starting built-in BlockParty track '{}' ({}) for {} player(s).",
                 track.name(), track.soundId(), players.size());
     }
 
@@ -2302,31 +2151,17 @@ public final class Arena {
                 track.name(), sharedStartAt);
     }
 
-    /** Display 1, 2 and 3 at the measured spoken syllable onsets in Dåseduft. */
+    /** Tracks the spoken count-in timing without adding competing HUD numbers or action-bar text. */
     private void tickDaseduftCountIn() {
         if (musicScheduledStartAtEpochMillis > 0L
                 && System.currentTimeMillis() < musicScheduledStartAtEpochMillis) return;
         daseduftCountdownElapsedTicks++;
-        int shownNumber = daseduftCountdownElapsedTicks == 4 ? 1
-                : daseduftCountdownElapsedTicks == 15 ? 2
-                : daseduftCountdownElapsedTicks == 26 ? 3 : 0;
-        if (shownNumber == 0) return;
-        for (UUID uuid : alive) {
-            ServerPlayer viewer = level.getServer().getPlayerList().getPlayer(uuid);
-            if (viewer == null) continue;
-            viewer.connection.send(new ClientboundSetTitlesAnimationPacket(0, 9, 1));
-            viewer.connection.send(new ClientboundSetTitleTextPacket(
-                    Component.literal(Integer.toString(shownNumber)).withStyle(ChatFormatting.GREEN)));
-            viewer.connection.send(new ClientboundSetSubtitleTextPacket(Component.empty()));
-        }
-        broadcastActionBar(Component.literal("NEDTELLING  " + shownNumber).withStyle(ChatFormatting.GREEN));
     }
 
     /** Pause the actual client audio channel; its OpenAL playback cursor is retained. */
     private void pauseMusic() {
         if (activeMusicId == null || musicPaused) return;
         musicPaused = true;
-        LiveMusicSync.pause(id);
         sendMusicControl(MusicControlPayload.PAUSE);
     }
 
@@ -2334,13 +2169,11 @@ public final class Arena {
     private void resumeMusic() {
         if (activeMusicId == null || !musicPaused) return;
         musicPaused = false;
-        LiveMusicSync.resume(id);
         sendMusicControl(MusicControlPayload.RESUME);
     }
 
     private void stopMusic() {
         if (activeMusicId != null) {
-            LiveMusicSync.stop(id);
             sendMusicControl(MusicControlPayload.STOP);
         }
         activeMusicId = null;
@@ -2364,7 +2197,9 @@ public final class Arena {
         if (level == null) return;
         ResourceLocation id = activeMusicId != null ? activeMusicId
                 : ResourceLocation.fromNamespaceAndPath(BlockPartyMod.MOD_ID, "music_control");
-        MusicControlPayload payload = new MusicControlPayload(id, action, startAtEpochMillis);
+        long startDelayMillis = startAtEpochMillis <= 0L ? 0L
+                : Math.max(0L, startAtEpochMillis - System.currentTimeMillis());
+        MusicControlPayload payload = new MusicControlPayload(id, action, startDelayMillis);
         for (UUID uuid : players) {
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(uuid);
             if (player != null) PacketDistributor.sendToPlayer(player, payload);
@@ -2618,7 +2453,6 @@ public final class Arena {
         musicVotingUnlocked.add(player.getUUID());
         giveMusicVotingBook(player);
         player.inventoryMenu.broadcastChanges();
-        sendLiveMusicLink(player);
     }
 
     /** True only while the player is physically inside this arena's lobby or arena footprint. */
@@ -2745,7 +2579,7 @@ public final class Arena {
     }
 
     public GameMode getPreferredGameMode(UUID playerId) {
-        return preferredGameModes.getOrDefault(playerId, GameMode.CLASSIC);
+        return preferredGameModes.getOrDefault(playerId, GameMode.BLOCKPARTY);
     }
 
     public boolean hasGameModeVote(UUID playerId) {
@@ -2756,17 +2590,17 @@ public final class Arena {
         return (int) preferredGameModes.values().stream().filter(mode::equals).count();
     }
 
-    private static GameMode selectWinningGameMode(long classic, long memory, long hardcore) {
-        if (hardcore > classic && hardcore > memory) return GameMode.HARDCORE;
-        if (memory > classic && memory > hardcore) return GameMode.MEMORY;
-        return GameMode.CLASSIC;
+    private static GameMode selectWinningGameMode(long BlockParty, long memory, long hardcore) {
+        if (hardcore > BlockParty && hardcore > memory) return GameMode.HARDCORE;
+        if (memory > BlockParty && memory > hardcore) return GameMode.MEMORY;
+        return GameMode.BLOCKPARTY;
     }
 
     private static String getGameModeName(GameMode mode) {
         return switch (mode) {
-            case MEMORY -> "Memory Mode";
-            case HARDCORE -> "Hardcore Mode";
-            default -> "Classic";
+            case MEMORY -> "Memory";
+            case HARDCORE -> "Hardcore";
+            default -> "Standard";
         };
     }
 
@@ -2777,20 +2611,17 @@ public final class Arena {
                     .withStyle(ChatFormatting.RED));
             return;
         }
-        GameMode mode = selected == null ? GameMode.CLASSIC : selected;
+        GameMode mode = selected == null ? GameMode.BLOCKPARTY : selected;
         preferredGameModes.put(player.getUUID(), mode);
 
         // A song vote may start the 10-second countdown; keep mode voting open
         // during that countdown and apply the latest majority before teleport.
         if (phase == Phase.COUNTDOWN) {
             long memory = players.stream().filter(uuid -> preferredGameModes.get(uuid) == GameMode.MEMORY).count();
-            long classic = players.stream().filter(uuid -> preferredGameModes.get(uuid) == GameMode.CLASSIC).count();
+            long BlockParty = players.stream().filter(uuid -> preferredGameModes.get(uuid) == GameMode.BLOCKPARTY).count();
             long hardcore = players.stream().filter(uuid -> preferredGameModes.get(uuid) == GameMode.HARDCORE).count();
-            gameMode = selectWinningGameMode(classic, memory, hardcore);
+            gameMode = selectWinningGameMode(BlockParty, memory, hardcore);
         }
-        broadcast(Component.literal(player.getGameProfile().getName() + " stemte på "
-                + getGameModeName(mode) + " for neste match.")
-                .withStyle(ChatFormatting.YELLOW));
         refreshOpenMusicVotingMenus();
         tryStartWhenEnoughPlayersHaveVotedForSongs(player.serverLevel().getServer());
     }
@@ -2822,7 +2653,7 @@ public final class Arena {
         }
         player.openMenu(new SimpleMenuProvider(
                 (containerId, inventory, menuPlayer) -> new MusicVotingMenu(containerId, inventory, this, (ServerPlayer) menuPlayer),
-                Component.literal("BlockParty – Sangvalg")));
+                Component.literal("Stem på en sang!")));
     }
 
     long getTrackVoteCount(String trackId) {
@@ -2906,13 +2737,17 @@ public final class Arena {
         musicVoteChanges.put(voterId, selectionsUsed);
 
         Track votedTrack = randomVote ? null : MusicTrackManager.get(id, vote);
-        String choiceText = randomVote || votedTrack == null
-                ? "en tilfeldig sang"
-                : votedTrack.name() + " av " + votedTrack.artist();
-        // Announce the actual selection once in chat; emphasize the song title and artist.
+        Component selectedSong;
+        if (randomVote || votedTrack == null) {
+            selectedSong = Component.literal("Random sang");
+        } else {
+            selectedSong = MusicTrackManager.displayNameComponent(votedTrack.name())
+                    .append(Component.literal(" av " + votedTrack.artist()));
+        }
+        // Announce the selected song once; use displayNameComponent so § in titles stays literal.
         Component voteAnnouncement = Component.literal(player.getGameProfile().getName() + " stemte på ")
                 .withStyle(ChatFormatting.GREEN)
-                .append(Component.literal(choiceText).withStyle(ChatFormatting.GREEN))
+                .append(selectedSong.copy().withStyle(ChatFormatting.GREEN))
                 .append(Component.literal("!").withStyle(ChatFormatting.GREEN));
         broadcast(voteAnnouncement);
 
@@ -2931,7 +2766,7 @@ public final class Arena {
     /**
      * Starts the ten-second lobby countdown once all but one active player
      * have voted for a song (with the normal minimum-player requirement).
-     * Game mode is optional and defaults to Classic.
+     * Game mode is optional and defaults to BlockParty.
      */
     private void tryStartWhenEnoughPlayersHaveVotedForSongs(MinecraftServer server) {
         if (phase != Phase.WAITING || players.size() < MIN_PLAYERS) return;
@@ -2958,10 +2793,6 @@ public final class Arena {
         int floorWidth = maxX - minX + 1;
         int floorDepth = maxZ - minZ + 1;
         long area = (long) floorWidth * floorDepth;
-        if ("xmas".equals(id) && (floorWidth != 40 || floorDepth != 40)) {
-            throw new IllegalStateException("Xmas-dansegulvet må være nøyaktig 40x40 blokker. Fant "
-                    + floorWidth + "x" + floorDepth + ".");
-        }
         if (area > MAX_FLOOR_BLOCKS) {
             throw new IllegalStateException("Gulvet er for stort. Maks størrelse er " + MAX_FLOOR_BLOCKS + " blokker.");
         }
@@ -2974,16 +2805,6 @@ public final class Arena {
             for (int z = minZ; z <= maxZ; z++) {
                 BlockPos pos = new BlockPos(x, floorY, z);
                 BlockState state = level.getBlockState(pos);
-                // Older Xmas builds reserved the leftmost column as a candy-cane
-                // border. Remove its old barriers and rejoin the row to the live floor.
-                if ("xmas".equals(id)) {
-                    if (level.getBlockState(pos.above()).is(Blocks.BARRIER)) {
-                        level.setBlock(pos.above(), Blocks.AIR.defaultBlockState(), 3);
-                    }
-                    if (level.getBlockState(pos.above(2)).is(Blocks.BARRIER)) {
-                        level.setBlock(pos.above(2), Blocks.AIR.defaultBlockState(), 3);
-                    }
-                }
                 DyeColor color = BlockPartyColors.getColor(state);
                 if (color == null || !BlockPartyColors.isConcrete(state)) {
                     originalFloorSnapshot.clear();
@@ -2998,41 +2819,14 @@ public final class Arena {
             }
         }
         if (palette.size() < 2) throw new IllegalStateException("Gulvet må inneholde minst to forskjellige farger.");
-        // Classic/Memory floors use the complete concrete palette, not only the
-        // colours that happened to be present in the builder's original layout.
-        // Xmas keeps its intentionally curated festive palette.
-        if (!"xmas".equals(id)) {
-            palette.clear();
-            palette.addAll(BlockPartyColors.allColors());
-        }
+        // Use the complete concrete palette for every BlockParty match.
+        palette.clear();
+        palette.addAll(BlockPartyColors.allColors());
         captureArenaAccents();
     }
 
  
-    private void ensureXmasPlayableEdges() {
-        if (level == null || pos1 == null || pos2 == null || !"xmas".equals(id)) return;
-        int minX = Math.min(pos1.getX(), pos2.getX());
-        int maxX = Math.max(pos1.getX(), pos2.getX());
-        int minZ = Math.min(pos1.getZ(), pos2.getZ());
-        int maxZ = Math.max(pos1.getZ(), pos2.getZ());
-        int y = pos1.getY();
 
-        // Every one of the 40x40 concrete tiles is playable, including all four
-        // perimeter rows. Older Xmas schematics left barrier blocks above an edge;
-        // clear those legacy blockers without changing the concrete floor itself.
-        for (int x = minX; x <= maxX; x++) {
-            for (int z = minZ; z <= maxZ; z++) {
-                if (x != minX && x != maxX && z != minZ && z != maxZ) continue;
-                BlockPos edge = new BlockPos(x, y, z);
-                if (level.getBlockState(edge.above()).is(Blocks.BARRIER)) {
-                    level.setBlock(edge.above(), Blocks.AIR.defaultBlockState(), 3);
-                }
-                if (level.getBlockState(edge.above(2)).is(Blocks.BARRIER)) {
-                    level.setBlock(edge.above(2), Blocks.AIR.defaultBlockState(), 3);
-                }
-            }
-        }
-    }
 
     private boolean isOutsidePlayableFloor(ServerPlayer player) {
         if (player == null || pos1 == null || pos2 == null) return false;
@@ -3055,22 +2849,7 @@ public final class Arena {
                 && player.getZ() >= minZ && player.getZ() < maxZ;
     }
 
-    private void tickXmasSnow(MinecraftServer server) {
-        if (level == null || pos1 == null || pos2 == null || server == null) return;
-        // Snowfall is limited to the outdoor dance floor and its immediate surroundings.
-        // Lobby visitors never receive snow particles; all effects are particles only.
-        double minX = Math.min(pos1.getX(), pos2.getX()) - 10.0;
-        double maxX = Math.max(pos1.getX(), pos2.getX()) + 11.0;
-        double minZ = Math.min(pos1.getZ(), pos2.getZ()) - 10.0;
-        double maxZ = Math.max(pos1.getZ(), pos2.getZ()) + 11.0;
-        for (int i = 0; i < 42; i++) {
-            double x = minX + random.nextDouble() * (maxX - minX);
-            double y = pos1.getY() + 3.0 + random.nextDouble() * 18.0;
-            double z = minZ + random.nextDouble() * (maxZ - minZ);
-            level.sendParticles(ParticleTypes.SNOWFLAKE, x, y, z, 1,
-                    0.05, 0.10, 0.05, 0.003);
-        }
-    }
+
 
     /** Sends Color Scanner particles only to the player who collected that scanner. */
     private void tickColorScanners(MinecraftServer server) {
@@ -3126,7 +2905,7 @@ public final class Arena {
         // by explicit generation commands or normal gameplay mechanics.
         return;
         /*
-        if (level == null || !lobbySet || manuallyConfigured || "xmas".equals(id) || (phase != Phase.WAITING && phase != Phase.COUNTDOWN)) return;
+        if (level == null || !lobbySet || manuallyConfigured || (phase != Phase.WAITING && phase != Phase.COUNTDOWN)) return;
         int frame = (scoreboardTick / 20) % 6;
         if (frame == lastDancePattern) return;
         lastDancePattern = frame;
@@ -3167,8 +2946,7 @@ public final class Arena {
             if (state.ticksLeft() <= 1) {
                 frozenPlayers.remove(uuid);
                 player.playNotifySound(SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.PLAYERS, 0.55F, 1.45F);
-                sendSystemMessage(player, Component.literal("FREEZE er over!")
-                        .withStyle(ChatFormatting.GREEN));
+                sendMatchToast(player, "FREEZE", "Du kan bevege deg igjen.", 0x55FFFF, 36);
             } else frozenPlayers.put(uuid, state.tick());
         }
     }
@@ -3187,7 +2965,6 @@ public final class Arena {
             refreshActiveLobbyStatsSidebars(server);
             refreshLobbyStatsSidebarForNearbyVisitors(server);
         }
-        if ("xmas".equals(id) && lobbySet && scoreboardTick % 4 == 0) tickXmasSnow(server);
         enforceBlockPartyNeeds(server);
         if (scoreboardTick % 5 == 0) {
             for (UUID uuid : new HashSet<>(players)) {
@@ -3206,7 +2983,6 @@ public final class Arena {
         }
         if (scoreboardTick % 20 == 0) {
             removeMobsFromProtectedArea();
-            if ("xmas".equals(id)) ensureXmasPlayableEdges();
         }
         // Players are intentionally standing in the lobby during COUNTDOWN, and are
         // being moved onto the floor during TELEPORT_COUNTDOWN. Neither phase may run
@@ -3229,7 +3005,7 @@ public final class Arena {
                     rescueWithLuckyLanding(active);
                     continue;
                 }
-                double fallThreshold = "xmas".equals(id) ? pos1.getY() : pos1.getY() - 3.0;
+                double fallThreshold = pos1.getY() - 3.0;
                 if (isOutsidePlayableFloor(active) || active.getY() <= fallThreshold) {
                     eliminate(active);
                 }
@@ -3237,7 +3013,6 @@ public final class Arena {
         }
         if (phase == Phase.PREPARE || phase == Phase.FALL || phase == Phase.MEMORY_FIND) recordTargetContacts(server);
         if (phase == Phase.WAITING && scoreboardTick % 100 == 0) refreshLobbyLeaderboard();
-        // Xmas arena text is event-driven only; never poll/refresh it on a timer.
         tickMusicEffects();
         // Update the music-driven light envelope every server tick (20 Hz),
         // giving fast tracks a 50 ms control resolution instead of 100 ms.
@@ -3273,21 +3048,21 @@ public final class Arena {
                     break;
                 }
                 timerTicks--;
-                if (timerTicks > 0 && timerTicks % 20 == 0) {
-                    int secondsLeft = timerTicks / 20;
-                    broadcastActionBar(Component.literal("SPILLET STARTER OM  " + secondsLeft + "  SEKUNDER")
-                            .withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
-                    if (secondsLeft <= 3) {
-                        for (UUID uuid : players) {
-                            ServerPlayer countdownPlayer = server.getPlayerList().getPlayer(uuid);
-                            if (countdownPlayer == null) continue;
-                            countdownPlayer.connection.send(new ClientboundSetTitlesAnimationPacket(0, 18, 2));
-                            countdownPlayer.connection.send(new ClientboundSetTitleTextPacket(Component.literal(Integer.toString(secondsLeft))
-                                    .withStyle(ChatFormatting.YELLOW)));
-                            countdownPlayer.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal("GJØR DEG KLAR!")
-                                    .withStyle(ChatFormatting.WHITE)));
+                // Fade smoothly to black over the final three seconds before teleporting.
+                if (timerTicks == 60) {
+                    Track introTrack = selectedMusicTrackId == null ? null : MusicTrackManager.get(id, selectedMusicTrackId);
+                    String introTitle = introTrack == null ? "" : introTrack.name();
+                    String introArtist = introTrack == null ? "" : introTrack.artist();
+                    for (UUID uuid : alive) {
+                        ServerPlayer countdownPlayer = server.getPlayerList().getPlayer(uuid);
+                        if (countdownPlayer != null) {
+                            PacketDistributor.sendToPlayer(countdownPlayer,
+                                    new MatchTransitionPayload(true, introTitle, introArtist));
                         }
                     }
+                }
+                if (timerTicks > 0 && timerTicks % 2 == 0) {
+                    sendCountdownHud(server, players, true, START_COUNTDOWN_TICKS, timerTicks);
                 }
                 if (timerTicks <= 0) beginMatch(server);
             }
@@ -3313,24 +3088,11 @@ public final class Arena {
                     ServerPlayer viewer = server.getPlayerList().getPlayer(uuid);
                     if (viewer != null) viewer.connection.send(timePacket);
                 }
-                if (!"daseduft_i_luften".equals(selectedMusicTrackId)
-                        && timerTicks > 0 && timerTicks % 20 == 0) {
-                    int secondsLeft = timerTicks / 20;
-                    for (UUID uuid : alive) {
-                        ServerPlayer countdownPlayer = server.getPlayerList().getPlayer(uuid);
-                        if (countdownPlayer == null) continue;
-                        countdownPlayer.connection.send(new ClientboundSetTitlesAnimationPacket(0, 18, 2));
-                        countdownPlayer.connection.send(new ClientboundSetTitleTextPacket(Component.literal(Integer.toString(secondsLeft))
-                                .withStyle(ChatFormatting.GREEN)));
-                    }
-                    broadcastActionBar(Component.literal("MATCH STARTER OM  " + secondsLeft + "  SEKUNDER")
-                            .withStyle(ChatFormatting.GREEN));
+                if (timerTicks > 0 && timerTicks % 2 == 0) {
+                    sendCountdownHud(server, alive, true, (int) countdownDuration, timerTicks);
                 }
                 if (timerTicks <= 0) {
-                    Track nowPlaying = selectedMusicTrackId == null ? null : MusicTrackManager.get(id, selectedMusicTrackId);
-                    if (nowPlaying != null) {
-                        broadcastNowPlaying(nowPlaying);
-                    }
+                    sendCountdownHud(server, alive, false, 0, 0);
                     beginRound(server);
                 }
             }
@@ -3347,6 +3109,7 @@ public final class Arena {
                     playSound(SoundEvents.NOTE_BLOCK_HARP, SoundSource.PLAYERS, 0.9F, pitch);
                 }
                 if (timerTicks <= 0) {
+                    hideMatchBossbar();
                     rememberTargetContacts(server);
                     resolveRound();
                 }
@@ -3396,10 +3159,6 @@ public final class Arena {
             case WAITING_FOR_COLOR -> {
                 tickColorRain();
                 timerTicks--;
-                if (timerTicks > 0 && timerTicks % 20 == 0) {
-                    broadcastActionBar(Component.literal("VENTER PÅ NESTE RUNDE...")
-                            .withStyle(ChatFormatting.YELLOW));
-                }
                 if (timerTicks <= 0) {
                     if (gameMode == GameMode.MEMORY) startMemoryReveal(server);
                     else startRoundCountdown(server);
@@ -3608,8 +3367,6 @@ public final class Arena {
             timerTicks = WAITING_FOR_COLOR_TICKS;
             // Replace the previous round's title immediately with the next target colour.
             updateArenaWelcomeDisplay();
-            broadcastActionBar(Component.literal("VENTER PÅ NESTE RUNDE...")
-                    .withStyle(ChatFormatting.YELLOW));
             updateScoreboard(server);
         }
     }
@@ -3708,52 +3465,57 @@ public final class Arena {
     private void announceRoundEvent(MinecraftServer server) {
         if (activeRoundEvent == RoundEvent.NONE) return;
         String title = switch (activeRoundEvent) {
-            case COLOR_CHAOS -> "COLOR CHAOS!";
-            case BLACKOUT -> "BLACKOUT ROUND!";
-            case RAINBOW_RUSH -> "RAINBOW RUSH!";
-            case SLIPPERY_FLOOR -> "SLIPPERY FLOOR!";
-            case INVISIBLE_COLORS -> "INVISIBLE COLORS!";
-            case COLOR_HUNT -> "COLOR HUNT!";
-            case BLIZZARD -> "BLIZZARD!";
-            case COLOR_INFECTION -> "COLOR INFECTION!";
-            case TNT_RAIN -> "TNT RAIN!";
+            case COLOR_CHAOS -> "COLOR CHAOS";
+            case BLACKOUT -> "BLACKOUT";
+            case RAINBOW_RUSH -> "RAINBOW RUSH";
+            case SLIPPERY_FLOOR -> "SLIPPERY FLOOR";
+            case INVISIBLE_COLORS -> "INVISIBLE COLORS";
+            case COLOR_HUNT -> "COLOR HUNT";
+            case BLIZZARD -> "BLIZZARD";
+            case COLOR_INFECTION -> "COLOR INFECTION";
+            case TNT_RAIN -> "TNT RAIN";
             default -> "";
         };
         String subtitle = switch (activeRoundEvent) {
             case COLOR_CHAOS -> "To farger er trygge denne runden!";
             case BLACKOUT -> "Lysene går ut – finn målfargen!";
-            case RAINBOW_RUSH -> "Alle fargene ruller i 2 sekunder før én blir valgt!";
+            case RAINBOW_RUSH -> "Fargene ruller før én blir valgt!";
             case SLIPPERY_FLOOR -> "Gulvet blir glatt!";
             case INVISIBLE_COLORS -> "Husk hvor målfargen ligger!";
-            case COLOR_HUNT -> "Se på fargen – husk den!";
+            case COLOR_HUNT -> targetColor == null ? "Se på fargen – husk den!"
+                    : "HUSK DENNE FARGEN: " + BlockPartyColors.displayName(targetColor).toUpperCase(Locale.ROOT);
             case BLIZZARD -> "Snøstormen varer i to runder!";
             case COLOR_INFECTION -> "Infeksjonen sprer seg over gulvet!";
             case TNT_RAIN -> "Pass deg for TNT-regnet!";
             default -> "";
         };
-        broadcast(Component.literal("✦ SPESIALRUNDE: " + title + " " + subtitle)
-                .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
-        for (UUID uuid : alive) {
+        int accentColor = switch (activeRoundEvent) {
+            case COLOR_CHAOS -> 0x55FFFF;
+            case BLACKOUT -> 0xA0A0B0;
+            case RAINBOW_RUSH -> 0xD879FF;
+            case SLIPPERY_FLOOR -> 0x73C8FF;
+            case INVISIBLE_COLORS -> 0xB58CFF;
+            case COLOR_HUNT -> targetColor == null ? 0xFFE45A : targetColor.getFireworkColor();
+            case BLIZZARD -> 0x8EEBFF;
+            case COLOR_INFECTION -> 0x55FF55;
+            case TNT_RAIN -> 0xFF5555;
+            default -> 0x55FFFF;
+        };
+
+        // One consistent, compact intro replaces the oversized title and chat line.
+        RoundEventIntroPayload intro = new RoundEventIntroPayload(title, subtitle, accentColor, 52);
+        for (UUID uuid : players) {
             ServerPlayer player = server.getPlayerList().getPlayer(uuid);
-            if (player == null) continue;
-            if (activeRoundEvent == RoundEvent.COLOR_HUNT && targetColor != null) {
-                // A large, colour-coded target is much faster to recognize than reading
-                // a sentence while moving. Keep it visible for the full five-second clue.
-                player.connection.send(new ClientboundSetTitlesAnimationPacket(2, 40, 8));
-                player.connection.send(new ClientboundSetTitleTextPacket(
-                        Component.literal(BlockPartyColors.displayName(targetColor).toUpperCase(Locale.ROOT))
-                                .withStyle(getTargetChatFormatting(targetColor), ChatFormatting.BOLD)));
-                player.connection.send(new ClientboundSetSubtitleTextPacket(
-                        Component.literal("HUSK DENNE FARGEN!").withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD)));
-            } else {
-                player.connection.send(new ClientboundSetTitlesAnimationPacket(5, 45, 10));
-                player.connection.send(new ClientboundSetTitleTextPacket(
-                        Component.literal(title).withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)));
-                player.connection.send(new ClientboundSetSubtitleTextPacket(
-                        Component.literal(subtitle).withStyle(ChatFormatting.WHITE)));
-            }
-            if (activeRoundEvent == RoundEvent.BLACKOUT) {
-                player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 200, 0, false, false, false));
+            if (player != null) PacketDistributor.sendToPlayer(player, intro);
+        }
+
+        // BLACKOUT's actual gameplay effect still applies only to active dancers.
+        if (activeRoundEvent == RoundEvent.BLACKOUT) {
+            for (UUID uuid : alive) {
+                ServerPlayer player = server.getPlayerList().getPlayer(uuid);
+                if (player != null) {
+                    player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 200, 0, false, false, false));
+                }
             }
         }
         playSound(ModSounds.COLOR_REVEAL, SoundSource.PLAYERS, 0.9F, 0.78F);
@@ -3982,7 +3744,7 @@ public final class Arena {
     private void startMemoryReveal(MinecraftServer server) {
         phase = Phase.MEMORY_REVEAL;
         timerTicks = getMemoryRevealDurationTicks(round);
-        // Clear any target-name hologram left by a previous Classic match.
+        // Clear any target-name hologram left by a previous BlockParty match.
         if (displayCenter != null) {
             AABB targetArea = new AABB(displayCenter.getX() - 64, displayCenter.getY() - 16, displayCenter.getZ() - 8,
                     displayCenter.getX() + 64, displayCenter.getY() + 16, displayCenter.getZ() + 12);
@@ -4119,22 +3881,40 @@ public final class Arena {
     }
 
     private void broadcastTargetHud() {
-        if (targetColor == null || level == null) return;
-        ChatFormatting color = getTargetChatFormatting(targetColor);
-        int remainingSeconds = Math.max(1, Math.min(10, (timerTicks + 19) / 20));
-        String filled = "■".repeat(remainingSeconds);
-        String empty = "■".repeat(10 - remainingSeconds);
-        MutableComponent hud = Component.literal("      ");
+        if (targetColor == null || level == null) {
+            if (level != null) hideMatchBossbar();
+            return;
+        }
+
+        // HARDCORE and the hidden COLOR HUNT clue must never disclose the target colour.
+        boolean hiddenTarget = gameMode == GameMode.HARDCORE
+                || (activeRoundEvent == RoundEvent.COLOR_HUNT && colorHuntClueHidden);
+        MutableComponent title = Component.empty();
         if (gameMode != GameMode.HARDCORE) {
-            hud.append(getTargetDisplayComponent()).append(Component.literal("  "));
+            title.append(getTargetDisplayComponent())
+                    .append(Component.literal("  ·  ").withStyle(ChatFormatting.DARK_GRAY));
         }
-        hud.append(Component.literal(formatSeconds(Math.max(0, timerTicks)) + "s  ").withStyle(ChatFormatting.WHITE))
-                .append(Component.literal(filled).withStyle(color))
-                .append(Component.literal(empty).withStyle(ChatFormatting.DARK_GRAY));
-        for (UUID uuid : players) {
-            ServerPlayer player = level.getServer().getPlayerList().getPlayer(uuid);
-            if (player != null) player.displayClientMessage(hud, true);
-        }
+        title.append(Component.literal(formatSeconds(Math.max(0, timerTicks)) + "s")
+                .withStyle(ChatFormatting.WHITE));
+
+        int roundDurationTicks = Math.max(1, getRoundDurationTicks(round));
+        float progress = Math.max(0.0F, Math.min(1.0F,
+                timerTicks / (float) roundDurationTicks));
+        BossBarColor barColor = hiddenTarget ? BossBarColor.YELLOW : getVanillaBossBarColor(targetColor);
+        sendMatchBossbar(level.getServer(), alive, true, title, barColor, progress);
+    }
+
+    /** Maps Minecraft's full dye palette to the closest colour available in the vanilla bossbar. */
+    private static BossBarColor getVanillaBossBarColor(DyeColor color) {
+        return switch (color) {
+            case WHITE, LIGHT_GRAY, GRAY -> BossBarColor.WHITE;
+            case ORANGE, YELLOW -> BossBarColor.YELLOW;
+            case MAGENTA, PURPLE, BLACK -> BossBarColor.PURPLE;
+            case LIGHT_BLUE, CYAN, BLUE -> BossBarColor.BLUE;
+            case LIME, GREEN -> BossBarColor.GREEN;
+            case PINK -> BossBarColor.PINK;
+            case BROWN, RED -> BossBarColor.RED;
+        };
     }
 
     private void refreshActiveLobbyStatsSidebars(MinecraftServer server) {
@@ -4335,21 +4115,26 @@ public final class Arena {
         Component roundLine = Component.literal("Round: ").withStyle(ChatFormatting.GRAY)
                 .append(Component.literal(Integer.toString(round)).withStyle(ChatFormatting.WHITE))
                 .append(Component.literal(" / ").withStyle(ChatFormatting.GRAY))
-                .append(Component.literal(Integer.toString(getMatchRoundLimit())).withStyle(ChatFormatting.GRAY));
+                .append(Component.literal(Integer.toString(getMatchRoundLimit())).withStyle(ChatFormatting.WHITE));
         Component speedLine = Component.literal("Round Speed: ").withStyle(ChatFormatting.GRAY)
-                .append(Component.literal(roundSpeed).withStyle(ChatFormatting.GRAY));
+                .append(Component.literal(roundSpeed).withStyle(ChatFormatting.WHITE));
         Component findLine = Component.literal("Find: ").withStyle(ChatFormatting.YELLOW)
                 .append(targetColor == null ? Component.literal("—") : getTargetDisplayComponent());
         Component pointsLine = Component.literal("Points: ").withStyle(ChatFormatting.GRAY)
-                .append(Component.literal(Integer.toString(matchPoints)).withStyle(ChatFormatting.GRAY));
+                .append(Component.literal(Integer.toString(matchPoints)).withStyle(ChatFormatting.WHITE));
         Component powerupsLine = Component.literal("Power-Ups: ").withStyle(ChatFormatting.GRAY)
-                .append(Component.literal(Integer.toString(personalPowerups)).withStyle(ChatFormatting.GRAY));
+                .append(Component.literal(Integer.toString(personalPowerups)).withStyle(ChatFormatting.WHITE));
+        boolean singleDancer = alive.size() == 1;
+        Component dancersLeftHeading = Component.literal(singleDancer ? "Dancer Left" : "Dancers Left")
+                .withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
+        Component dancersLeftCount = Component.literal(alive.size() + (singleDancer ? " Dancer" : " Dancers"))
+                .withStyle(ChatFormatting.WHITE);
 
         Component[] lines = gameMode == GameMode.MEMORY
                 ? new Component[] {
                     Component.literal(" "),
-                    Component.literal("Dancers Left").withStyle(ChatFormatting.RED, ChatFormatting.BOLD),
-                    Component.literal(alive.size() + " Dancers").withStyle(ChatFormatting.GRAY),
+                    dancersLeftHeading,
+                    dancersLeftCount,
                     Component.literal(" "),
                     Component.literal("Game Info").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
                     findLine,
@@ -4360,8 +4145,8 @@ public final class Arena {
                 }
                 : new Component[] {
                     Component.literal(" "),
-                    Component.literal("Dancers Left").withStyle(ChatFormatting.RED, ChatFormatting.BOLD),
-                    Component.literal(alive.size() + " Dancers").withStyle(ChatFormatting.GRAY),
+                    dancersLeftHeading,
+                    dancersLeftCount,
                     Component.literal(" "),
                     Component.literal("Game Info").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
                     roundLine,
@@ -4414,28 +4199,14 @@ public final class Arena {
         int depth = Math.abs(pos2.getZ() - pos1.getZ()) + 1;
         int centerX = width / 2;
         int centerZ = depth / 2;
-        // Main starts with readable shapes, then progressively unlocks denser,
-        // more irregular layouts. The wider pools prevent the same few easy designs
-        // from dominating the 25-round match. Xmas keeps its existing progression.
-        int minPattern = "xmas".equals(id)
-                ? (round <= 5 ? 0 : round <= 10 ? 4 : round <= 15 ? 8 : round <= 20 ? 12 : 16)
-                : (round <= 5 ? 0 : round <= 10 ? 6 : round <= 15 ? 12 : round <= 20 ? 19 : 24);
-        int maxPattern = "xmas".equals(id)
-                ? (round <= 5 ? 11 : round <= 10 ? 19 : round <= 15 ? 25 : round <= 20 ? 29 : 31)
-                : (round <= 5 ? 12 : round <= 10 ? 22 : round <= 15 ? 35 : round <= 20 ? 51 : 67);
+        // Progressively unlock denser, more irregular layouts across the match.
+        int minPattern = round <= 5 ? 0 : round <= 10 ? 6 : round <= 15 ? 12 : round <= 20 ? 19 : 24;
+        int maxPattern = round <= 5 ? 12 : round <= 10 ? 22 : round <= 15 ? 35 : round <= 20 ? 51 : 67;
         int patternCount = maxPattern - minPattern + 1;
-        int pattern;
-        // Xmas occasionally gets a dedicated festive pixel-art motif instead of
-        // the normal geometric pattern. Keep the regular patterns in rotation too.
-        if ("xmas".equals(id) && random.nextInt(3) == 0) {
-            pattern = 32 + random.nextInt(19);
-        } else {
-            pattern = minPattern + random.nextInt(patternCount);
-        }
+        int pattern = minPattern + random.nextInt(patternCount);
         int rerolls = 0;
         while (recentPatterns.contains(pattern) && rerolls++ < 18) {
-            if ("xmas".equals(id) && random.nextInt(3) == 0) pattern = 32 + random.nextInt(19);
-            else pattern = minPattern + random.nextInt(patternCount);
+            pattern = minPattern + random.nextInt(patternCount);
         }
         previousPattern = pattern;
         recentPatterns.add(pattern);
@@ -4745,10 +4516,7 @@ public final class Arena {
                     index = gx * 17 + gz * 23 + gx * gz * 3 + ((gx ^ gz) % 5) * 7 + twist;
                 } // dense interlocking micro-grid
             }
-            DyeColor festiveColor = "xmas".equals(id) && pattern >= 32
-                    ? getChristmasPatternColor(pattern, x, z, dx, dz) : null;
-            DyeColor color = festiveColor != null
-                    ? festiveColor : colors.get(Math.floorMod(index + offset, colors.size()));
+            DyeColor color = colors.get(Math.floorMod(index + offset, colors.size()));
             BlockState newState = BlockPartyColors.getConcrete(color).defaultBlockState();
             level.setBlock(pos, newState, 3);
             floorSnapshot.put(pos, newState);
@@ -4757,199 +4525,7 @@ public final class Arena {
         return used;
     }
 
-    /**
-     * Six deterministic 40x40 Christmas pixel-art motifs. They use only concrete
-     * colours already present in the Xmas palette, so every patterned tile remains
-     * a normal playable BlockParty tile.
-     */
-    private DyeColor getChristmasPatternColor(int pattern, int x, int z, int dx, int dz) {
-        int ax = Math.abs(dx), az = Math.abs(dz);
-        return switch (pattern) {
-            case 32 -> { // Christmas tree, star, baubles and trunk
-                if (az <= 2 && dz >= 13 && ax <= 2) yield DyeColor.BROWN;
-                if (dz <= -16 && ax <= 2) yield DyeColor.YELLOW;
-                int halfWidth = Math.max(1, (16 - dz) / 2);
-                if (dz >= -14 && dz <= 13 && ax <= halfWidth) {
-                    if ((ax == 0 && dz == -13) || (ax == 1 && dz == -12)
-                            || (ax == 0 && dz == -5) || (ax == 2 && dz == 2)
-                            || (ax == 1 && dz == 9)) yield DyeColor.YELLOW;
-                    if ((x * 7 + z * 11) % 17 == 0) yield DyeColor.RED;
-                    if ((x * 5 + z * 3) % 23 == 0) yield DyeColor.WHITE;
-                    yield DyeColor.GREEN;
-                }
-                yield DyeColor.WHITE;
-            }
-            case 33 -> { // Candy-cane diagonal stripes with green edging
-                if (ax >= 17 || az >= 17) yield DyeColor.GREEN;
-                yield Math.floorMod(x + z, 6) < 3 ? DyeColor.RED : DyeColor.WHITE;
-            }
-            case 34 -> { // Large five-point star
-                double angle = Math.atan2(dz, dx);
-                double radius = Math.hypot(dx, dz);
-                double boundary = 15.0 * (0.38 + 0.62 * Math.pow(
-                        (1.0 + Math.cos(angle * 5.0)) / 2.0, 1.15));
-                if (radius <= boundary) yield DyeColor.YELLOW;
-                if (radius <= boundary + 2.0) yield DyeColor.WHITE;
-                yield DyeColor.BLUE;
-            }
-            case 35 -> { // Snowflake with six arms and branching details
-                boolean arm = ax <= 1 || az <= 1 || ax == az;
-                boolean branch = (ax >= 4 && ax <= 12 && (ax + az) % 6 == 0
-                        && (ax == az + 3 || az == ax + 3));
-                if (arm || branch) yield DyeColor.WHITE;
-                if (Math.max(ax, az) <= 15) yield DyeColor.LIGHT_BLUE;
-                yield DyeColor.BLUE;
-            }
-            case 36 -> { // Repeating present boxes with ribbons and bows
-                int lx = Math.floorMod(x, 10), lz = Math.floorMod(z, 10);
-                if (lx == 0 || lx == 5 || lz == 0 || lz == 5) yield DyeColor.WHITE;
-                if (lx == 4 || lz == 4 || (lx == 3 && lz == 3)) yield DyeColor.YELLOW;
-                yield ((x / 10 + z / 10) % 2 == 0) ? DyeColor.RED : DyeColor.GREEN;
-            }
-            case 37 -> { // Wreath ring, berries and a golden bow
-                double radius = Math.hypot(dx, dz);
-                if (radius >= 10 && radius <= 15) {
-                    if ((ax == 10 && az % 5 <= 1) || (az == 10 && ax % 5 <= 1))
-                        yield DyeColor.RED;
-                    yield DyeColor.GREEN;
-                }
-                if (az >= 13 && az <= 17 && ax <= (az - 12) / 2) yield DyeColor.YELLOW;
-                if (radius < 8) yield DyeColor.WHITE;
-                yield DyeColor.BLUE;
-            }
-            case 38 -> { // Santa hat with white brim and pom-pom
-                if (dz <= -10 && ax <= 2) yield DyeColor.WHITE;
-                if (dz >= -12 && dz <= 11 && ax <= (dz + 14) / 2) yield DyeColor.RED;
-                if (Math.abs(dz - 12) <= 1 && ax <= 14) yield DyeColor.WHITE;
-                yield DyeColor.BLUE;
-            }
-            case 39 -> { // Reindeer face, antlers, muzzle and bright nose
-                boolean antler = (az >= 8 && az <= 17 && (ax == 5 || ax == 11))
-                        || (az >= 12 && az <= 17 && (ax == 3 || ax == 13));
-                if (antler) yield DyeColor.YELLOW;
-                if (ax <= 13 && az <= 11) {
-                    if ((ax == 6 || ax == 7) && az <= 2) yield DyeColor.BLACK;
-                    if (ax <= 3 && az >= 5 && az <= 9) yield DyeColor.RED;
-                    yield DyeColor.BROWN;
-                }
-                yield DyeColor.WHITE;
-            }
-            case 40 -> { // Gingerbread house with icing roof, windows and door
-                if (dz <= -7 && dz >= -16 && ax <= (16 + dz) * 2 / 3) yield DyeColor.RED;
-                if (dz <= -5 && dz >= -17 && (ax + dz + 17) % 4 == 0) yield DyeColor.WHITE;
-                if (ax <= 12 && dz >= -4 && dz <= 14) {
-                    if ((ax >= 7 && dz <= 2) || (ax <= 2 && dz >= 5 && dz <= 9))
-                        yield DyeColor.LIGHT_BLUE;
-                    if (ax <= 3 && dz >= 8) yield DyeColor.BROWN;
-                    yield DyeColor.ORANGE;
-                }
-                yield DyeColor.GREEN;
-            }
-            case 41 -> { // Golden bells with red ribbons
-                double bellRadius = Math.hypot(ax, dz + 2);
-                if (bellRadius <= 12 && dz >= -8 && dz <= 13) {
-                    if (Math.floorMod(ax + dz, 7) == 0) yield DyeColor.RED;
-                    if (dz >= 7 && ax <= 2) yield DyeColor.RED;
-                    yield DyeColor.YELLOW;
-                }
-                if (az >= 13 && az <= 16 && ax <= 5) yield DyeColor.RED;
-                yield DyeColor.BLUE;
-            }
-            case 42 -> { // Ornament baubles with caps and decorative highlights
-                double ornamentA = Math.hypot(dx + 10, dz);
-                double ornamentB = Math.hypot(dx, dz);
-                double ornamentC = Math.hypot(dx - 10, dz);
-                double nearest = Math.min(ornamentA, Math.min(ornamentB, ornamentC));
-                if (nearest <= 7) {
-                    if (nearest >= 6) yield DyeColor.YELLOW;
-                    if ((ax + az) % 7 == 0) yield DyeColor.WHITE;
-                    yield ornamentA <= ornamentB && ornamentA <= ornamentC ? DyeColor.RED
-                            : ornamentB <= ornamentC ? DyeColor.GREEN : DyeColor.LIGHT_BLUE;
-                }
-                if (az >= 8 && az <= 14 && ax % 10 <= 1) yield DyeColor.YELLOW;
-                yield DyeColor.BLUE;
-            }
-            case 43 -> { // Sleigh silhouette with runners and gift cargo
-                if (dz >= 7 && dz <= 11 && ax <= 15) yield DyeColor.RED;
-                if (dz >= 12 && dz <= 14 && ax <= 16) yield DyeColor.YELLOW;
-                if (dz >= -5 && dz <= 6 && ax <= 11) {
-                    if (Math.floorMod(ax + dz, 6) <= 1) yield DyeColor.WHITE;
-                    yield DyeColor.RED;
-                }
-                if (dz >= 0 && dz <= 5 && ax >= 4 && ax <= 9) yield DyeColor.GREEN;
-                yield DyeColor.BLUE;
-            }
-            case 44 -> { // Holly sprig with red berries and branching leaves
-                boolean stem = ax <= 1 && az <= 15;
-                boolean leaf = (az >= 4 && az <= 15 && ax <= (az - 2) * 2
-                        && Math.floorMod(ax + az, 4) != 0);
-                if (stem) yield DyeColor.YELLOW;
-                if (leaf) yield DyeColor.GREEN;
-                if (Math.hypot(dx - 4, dz + 4) <= 2 || Math.hypot(dx + 4, dz - 4) <= 2)
-                    yield DyeColor.RED;
-                yield DyeColor.WHITE;
-            }
-            case 45 -> { // Snowman with hat, scarf, buttons and carrot nose
-                double body = Math.hypot(dx, dz - 5);
-                double head = Math.hypot(dx, dz + 8);
-                if (head <= 7 || body <= 11) {
-                    if (dz <= -14 && ax <= 6) yield DyeColor.BLACK;
-                    if (dz >= -3 && dz <= 0 && ax <= 7) yield DyeColor.RED;
-                    if (ax == 0 && dz >= -10 && dz <= -7) yield DyeColor.ORANGE;
-                    if ((ax == 3 && dz >= -10 && dz <= -7) || (ax == 4 && dz >= 2 && dz <= 5))
-                        yield DyeColor.BLACK;
-                    yield DyeColor.WHITE;
-                }
-                yield DyeColor.LIGHT_BLUE;
-            }
-            case 46 -> { // Ornament garland
-                double left = Math.hypot(dx + 10, dz + 1);
-                double centre = Math.hypot(dx, dz - 3);
-                double right = Math.hypot(dx - 10, dz + 1);
-                double nearest = Math.min(left, Math.min(centre, right));
-                if (az >= 10 && az <= 17 && ax <= 1) yield DyeColor.GREEN;
-                if (nearest <= 7) {
-                    if (nearest >= 6) yield DyeColor.YELLOW;
-                    if (Math.floorMod(x + z, 9) == 0) yield DyeColor.WHITE;
-                    yield left <= centre && left <= right ? DyeColor.RED
-                            : centre <= right ? DyeColor.LIGHT_BLUE : DyeColor.GREEN;
-                }
-                yield DyeColor.BLUE;
-            }
-            case 47 -> { // Wrapped present with ribbon
-                int lx = Math.floorMod(x, 18), lz = Math.floorMod(z, 18);
-                if (lx <= 1 || lx >= 16 || lz <= 1 || lz >= 16) yield DyeColor.GREEN;
-                if ((lx >= 8 && lx <= 9) || (lz >= 8 && lz <= 9)) yield DyeColor.YELLOW;
-                if ((lx == 7 || lx == 10) && (lz <= 5 || lz >= 12)) yield DyeColor.WHITE;
-                yield DyeColor.RED;
-            }
-            case 48 -> { // Eight-point icy star
-                boolean ray = ax <= 1 || az <= 1 || Math.abs(ax - az) <= 1;
-                if (ray && Math.max(ax, az) <= 15) yield DyeColor.WHITE;
-                if (Math.max(ax, az) <= 17) yield DyeColor.LIGHT_BLUE;
-                yield DyeColor.BLUE;
-            }
-            case 49 -> { // Candy-cane spiral
-                double radius = Math.hypot(dx, dz);
-                double angle = Math.atan2(dz, dx);
-                int stripe = (int) Math.floor(radius + angle * 3.5);
-                if (radius <= 15) yield Math.floorMod(stripe, 8) < 4 ? DyeColor.RED : DyeColor.WHITE;
-                yield DyeColor.GREEN;
-            }
-            case 50 -> { // Festive wreath with berries and golden ribbon
-                double radius = Math.hypot(dx, dz);
-                if (radius >= 9 && radius <= 15) {
-                    if (Math.floorMod(x * 3 + z * 5, 13) == 0) yield DyeColor.RED;
-                    if (ax <= 1 && dz <= -11) yield DyeColor.YELLOW;
-                    yield DyeColor.GREEN;
-                }
-                if (radius < 7) yield DyeColor.WHITE;
-                if (az >= 15 && ax <= 4) yield DyeColor.YELLOW;
-                yield DyeColor.BLUE;
-            }
-            default -> null;
-        };
-    }
+    
 
     /**
      * Memory Mode must tell every dancer which colour to memorize. Put a named
@@ -5160,12 +4736,13 @@ public final class Arena {
 
     private void resolveRound() {
         pendingEliminations.clear();
+        hideMatchBossbar();
         // A rehearsal has no physical dancers to eliminate. Keep its virtual survivor
         // alive so the normal FALL/round-transition pipeline can run to completion.
         if (debugMode) {
             playSound(ModSounds.ROUND_END, SoundSource.PLAYERS, 0.65F, 1.0F);
             removeActiveBeacon();
-            clearActivePowerUps(level.getServer());
+            clearActivePowerUps(level.getServer(), true);
             for (Map.Entry<BlockPos, BlockState> entry : floorSnapshot.entrySet()) {
                 DyeColor color = BlockPartyColors.getColor(entry.getValue());
                 if (infectedFloorBlocks.contains(entry.getKey())
@@ -5207,7 +4784,7 @@ public final class Arena {
         }
         playSound(ModSounds.ROUND_END, SoundSource.PLAYERS, 0.65F, 1.0F);
         removeActiveBeacon();
-        clearActivePowerUps(level.getServer());
+        clearActivePowerUps(level.getServer(), true);
 
         // Remove every tile except the announced color. The arena generator leaves a fall pit below.
         for (Map.Entry<BlockPos, BlockState> entry : floorSnapshot.entrySet()) {
@@ -5291,7 +4868,7 @@ public final class Arena {
 
     private void finishRound() {
         // Match score still tracks rounds survived. Permanent progression points use
-        // a separate reward: one per round in Classic/Memory, two in Hardcore,
+        // a separate reward: one per round in BlockParty/Memory, two in Hardcore,
         // plus a milestone bonus every fifth round.
         int pointsPerRound = gameMode == GameMode.HARDCORE ? 2 : 1;
         boolean milestoneRound = round % 5 == 0;
@@ -5307,17 +4884,15 @@ public final class Arena {
                 int displayedBonus = (milestoneRound ? milestoneBonus : pointsPerRound)
                         * (PlayerStatsManager.isDoubleXpEnabled() ? 2 : 1);
                 String rewardText = "+" + displayedBonus + " poeng";
-                Component pointNotice = Component.literal(rewardText).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD);
-                player.sendSystemMessage(blockPartyPrefix().append(pointNotice));
+                sendMatchToast(player, "ROUND BONUS", rewardText, 0x55FFFF, 34);
                 PlayerStatsManager.recordRoundSurvived(level.getServer(), player, round, permanentReward);
                 AchievementManager.record(player, "rounds", 1);
                 DailyChallengeManager.recordRound(level.getServer(), player);
             }
         }
         clearActivePowerUps(level.getServer());
-        // Lucky Landing must survive the FALL phase so it can rescue a player who drops
-        // below the arena. Any unused rescue expires once that fall window has resolved.
-        luckyLanding.clear();
+        // Lucky Landing remains banked across round transitions. It is consumed only
+        // by rescueWithLuckyLanding(), never merely because a round has finished.
         removeActiveBeacon();
 
         // Restore the next floor right away, then show WAITING FOR COLOR for one second.
@@ -5337,55 +4912,13 @@ public final class Arena {
         updateScoreboard(level.getServer());
     }
 
-    private void broadcastNowPlaying(Track track) {
-        if (level == null || track == null) return;
-        String title = track.name();
-        String artist = track.artist();
-
-        // Green rules on both sides, with unformatted gaps around the heading.
-        // Explicitly disable strikethrough on the heading so no line crosses its letters.
-        final int topStrokesPerSide = 15;
-        final int dividerWidthPixels = topStrokesPerSide * 8 + 8 + minecraftTextWidth("NÅ SPILLES");
-        final int bottomStrokes = 49;
-        Component heading = Component.literal(" ".repeat(topStrokesPerSide))
-                .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH)
-                .append(Component.literal(" ").withStyle(ChatFormatting.GREEN))
-                .append(Component.literal("NÅ SPILLES")
-                        .withStyle(style -> style.withColor(ChatFormatting.WHITE)
-                                .withBold(true).withStrikethrough(false)))
-                .append(Component.literal(" ").withStyle(ChatFormatting.GREEN))
-                .append(Component.literal(" ".repeat(topStrokesPerSide))
-                        .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH));
-        Component bottom = Component.literal(" ".repeat(bottomStrokes))
-                .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH);
-        Component songTitle = MusicTrackManager.displayNameComponent(title)
-                .copy().withStyle(style -> style.withColor(ChatFormatting.AQUA).withBold(false).withItalic(false));
-        Component artistLine = Component.literal(artist).withStyle(ChatFormatting.GRAY);
-
-        for (UUID uuid : players) {
-            ServerPlayer viewer = level.getServer().getPlayerList().getPlayer(uuid);
-            if (viewer == null) continue;
-            viewer.sendSystemMessage(Component.empty());
-            viewer.sendSystemMessage(heading);
-            viewer.sendSystemMessage(Component.empty());
-            viewer.sendSystemMessage(centerWithinDivider(songTitle, title, dividerWidthPixels));
-            viewer.sendSystemMessage(centerWithinDivider(artistLine, artist, dividerWidthPixels));
-            viewer.sendSystemMessage(Component.empty());
-            viewer.sendSystemMessage(bottom);
-            viewer.sendSystemMessage(Component.empty());
-        }
-    }
-
     private static Component centerWithinDivider(Component line, String plainText, int dividerWidthPixels) {
         int textWidth = minecraftTextWidth(plainText);
         int leftSpaces = Math.max(0, (dividerWidthPixels - textWidth) / 8);
         return Component.literal(" ".repeat(leftSpaces)).append(line);
     }
 
-    /**
-     * Centers legacy match-result announcements in the available chat width.
-     * The Now Playing block uses its own compact left-anchored layout.
-     */
+    /** Centers match-result announcements in the available chat width. */
     private static Component centerMatchResultLine(Component line, String plainText) {
         final int chatLineWidth = 320;
         int pixelWidth = minecraftTextWidth(plainText);
@@ -5395,6 +4928,7 @@ public final class Arena {
 
     private void declareWinner() {
         if (phase == Phase.FINISHING) return;
+        hideMatchBossbar();
         if (debugMode) {
             stopMusic();
             colorRainCharges = 0;
@@ -5439,7 +4973,8 @@ public final class Arena {
         lastPodium.clear();
         lastPodiumPlayers.clear();
         UUID winnerUuid = winner == null ? null : winner.getUUID();
-        List<UUID> podiumOrder = new ArrayList<>(players);
+        boolean soloElimination = soloMode && winner == null;
+        List<UUID> podiumOrder = soloElimination ? new ArrayList<>() : new ArrayList<>(players);
         podiumOrder.sort((first, second) -> {
             if (winnerUuid != null) {
                 if (first.equals(winnerUuid)) return -1;
@@ -5521,11 +5056,12 @@ public final class Arena {
             if (participant == null) continue;
             boolean isWinner = winner != null && uuid.equals(winner.getUUID());
             int placement = lastPodiumPlayers.indexOf(uuid) + 1;
-            String placeText = placement > 0 ? placement + ". plass" : "Fullført";
+            String placeText = soloElimination
+                    ? "Eliminert"
+                    : (placement > 0 ? placement + ". plass" : "Fullført");
             // Match-finished card: compact green heading and a centered result block.
             final int headingStrokesPerSide = 13;
             final int headingWidth = headingStrokesPerSide * 8 + 8 + minecraftTextWidth("MATCH FERDIG");
-            final int bottomStrokes = 48;
             Component resultHeading = Component.literal(" ".repeat(headingStrokesPerSide))
                     .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH)
                     .append(Component.literal(" ").withStyle(ChatFormatting.GREEN))
@@ -5553,20 +5089,22 @@ public final class Arena {
                     Component.literal("Power-Ups samlet: ").withStyle(ChatFormatting.GRAY)
                             .append(Component.literal(Integer.toString(powerupsCollected.getOrDefault(uuid, 0))).withStyle(ChatFormatting.GREEN)),
                     powerUpsText, headingWidth));
+            ChatFormatting placementColor = soloElimination ? ChatFormatting.RED
+                    : placement == 1 ? ChatFormatting.GOLD : ChatFormatting.YELLOW;
             participant.sendSystemMessage(centerWithinDivider(
                     Component.literal("Plassering: ").withStyle(ChatFormatting.GRAY)
-                            .append(Component.literal(placeText).withStyle(placement == 1 ? ChatFormatting.GOLD : ChatFormatting.YELLOW)),
+                            .append(Component.literal(placeText).withStyle(placementColor)),
                     placementText, headingWidth));
             participant.sendSystemMessage(centerWithinDivider(
                     Component.literal(timeText).withStyle(ChatFormatting.GRAY), timeText, headingWidth));
             participant.sendSystemMessage(Component.empty());
             participant.sendSystemMessage(centerWithinDivider(
-                    Component.literal(winnerText).withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD),
+                    Component.literal(winnerText).withStyle(
+                            winner == null ? ChatFormatting.RED : ChatFormatting.GREEN, ChatFormatting.BOLD),
                     winnerText, headingWidth));
             participant.sendSystemMessage(Component.empty());
-            participant.sendSystemMessage(Component.literal(" ".repeat(bottomStrokes))
+            participant.sendSystemMessage(Component.literal(" ".repeat(48))
                     .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH));
-            participant.sendSystemMessage(Component.empty());
         }
         Podium2Manager.publishResults(level.getServer(), lastPodiumPlayers);
         phase = Phase.FINISHING;
@@ -5582,6 +5120,7 @@ public final class Arena {
     private void endGame(MinecraftServer server) {
         stopMusic();
         hideScoreboard(server);
+        hideMatchBossbar();
         for (UUID uuid : players) {
             ServerPlayer player = server.getPlayerList().getPlayer(uuid);
             if (player != null) player.displayClientMessage(Component.empty(), true);
@@ -5610,9 +5149,6 @@ public final class Arena {
             player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket(4));
             teleportToLobby(player);
             showLobbyStatsSidebar(player);
-            if ("xmas".equals(id)) {
-                sendMusicControl(player, XMAS_AMBIENT_SOUND, MusicControlPayload.LOOP);
-            }
             player.inventoryMenu.broadcastChanges();
             sendSystemMessage(player, Component.literal("Takk for at du spilte BlockParty!")
                     .withStyle(ChatFormatting.GREEN));
@@ -5663,7 +5199,7 @@ public final class Arena {
         pendingTntRainBombs.clear();
         slipperyMomentum.clear();
         colorHuntColors.clear();
-        gameMode = GameMode.CLASSIC;
+        gameMode = GameMode.BLOCKPARTY;
         matchStartTick = 0L;
         phase = Phase.WAITING;
         timerTicks = 0;
@@ -5749,103 +5285,12 @@ public final class Arena {
         int minZ = Math.min(pos1.getZ(), pos2.getZ());
         int maxZ = Math.max(pos1.getZ(), pos2.getZ());
 
-        if ("xmas".equals(id)) {
-            // Xmas spectator houses are built around the outside of the dance floor.
-            // Search the full side/front perimeter and require a real roof above a
-            // supported, two-block-high interior. The lobby volume is explicitly excluded.
-            BlockPos best = null;
-            int bestScore = Integer.MIN_VALUE;
-            int floorY = pos1.getY();
-            for (int y = floorY + 1; y <= floorY + 24; y++) {
-                for (int x = minX - 20; x <= maxX + 20; x++) {
-                    for (int z = minZ - 20; z <= maxZ + 20; z++) {
-                        // Never select the indoor lobby as a spectator destination.
-                        if (Math.abs(x - lobbyX) <= 22
-                                && z >= lobbyZ - 18 && z <= lobbyZ + 38) continue;
-                        boolean outsideFloor = x < minX - 1 || x > maxX + 1
-                                || z < minZ - 1 || z > maxZ + 1;
-                        if (!outsideFloor) continue;
-                        BlockPos feet = new BlockPos(x, y, z);
-                        BlockPos below = feet.below();
-                        if (!level.hasChunkAt(feet)
-                                || !level.getBlockState(below).isFaceSturdy(level, below, Direction.UP)
-                                || !level.getBlockState(feet).getCollisionShape(level, feet).isEmpty()
-                                || !level.getBlockState(feet.above()).getCollisionShape(level, feet.above()).isEmpty()) continue;
-
-                        int roofDistance = 0;
-                        for (int dy = 2; dy <= 6; dy++) {
-                            BlockPos roof = feet.above(dy);
-                            if (level.getBlockState(roof).isFaceSturdy(level, roof, Direction.DOWN)) {
-                                roofDistance = dy;
-                                break;
-                            }
-                        }
-                        if (roofDistance == 0) continue;
-
-                        int walls = 0;
-                        for (Direction dir : Direction.Plane.HORIZONTAL) {
-                            BlockPos side = feet.relative(dir);
-                            if (!level.getBlockState(side).getCollisionShape(level, side).isEmpty()
-                                    || !level.getBlockState(side.above()).getCollisionShape(level, side.above()).isEmpty()) walls++;
-                        }
-                        if (walls < 1) continue;
-
-                        // Prefer enclosed spectator houses close to the floor perimeter,
-                        // with a normal-height ceiling and away from the lobby.
-                        int edgeDistance = Math.min(Math.min(Math.abs(x - minX), Math.abs(x - maxX)),
-                                Math.min(Math.abs(z - minZ), Math.abs(z - maxZ)));
-                        int score = walls * 100 - Math.abs(roofDistance - 3) * 12
-                                - Math.abs(edgeDistance - 5) * 5
-                                - Math.abs(y - (floorY + 5)) * 2;
-                        if (score > bestScore) {
-                            bestScore = score;
-                            best = feet;
-                        }
-                    }
-                }
-            }
-
-            if (best == null) {
-                // Do not silently dump eliminated players into the lobby. Pick a safe
-                // supported point on the outside perimeter as a last resort.
-                double bestDistance = Double.MAX_VALUE;
-                for (int y = floorY + 1; y <= floorY + 12; y++) {
-                    for (int x = minX - 18; x <= maxX + 18; x++) {
-                        for (int z = minZ - 18; z <= maxZ + 18; z++) {
-                            if (Math.abs(x - lobbyX) <= 22 && z >= lobbyZ - 18 && z <= lobbyZ + 38) continue;
-                            if (!(x < minX - 1 || x > maxX + 1 || z < minZ - 1 || z > maxZ + 1)) continue;
-                            BlockPos feet = new BlockPos(x, y, z), below = feet.below();
-                            if (!level.hasChunkAt(feet)
-                                    || !level.getBlockState(below).isFaceSturdy(level, below, Direction.UP)
-                                    || !level.getBlockState(feet).getCollisionShape(level, feet).isEmpty()
-                                    || !level.getBlockState(feet.above()).getCollisionShape(level, feet.above()).isEmpty()) continue;
-                            double distance = Math.abs(x - (minX + maxX) / 2.0)
-                                    + Math.abs(z - (minZ + maxZ) / 2.0) + Math.abs(y - (floorY + 4)) * 2.0;
-                            if (distance < bestDistance) { bestDistance = distance; best = feet; }
-                        }
-                    }
-                }
-                if (best == null) {
-                    BlockPartyMod.LOGGER.error("Fant ingen trygg spectatorplass utenfor Xmas-dansegulvet.");
-                    return;
-                }
-                BlockPartyMod.LOGGER.warn("Fant ikke et hus-interiør i Xmas-arenaen; bruker trygg plass på utsiden av gulvet.");
-            }
-
-            float facing = (float) (Math.toDegrees(Math.atan2(
-                    (minZ + maxZ) / 2.0 - (best.getZ() + 0.5),
-                    (minX + maxX) / 2.0 - (best.getX() + 0.5))) - 90.0);
-            player.teleportTo(level, best.getX() + 0.5, best.getY(), best.getZ() + 0.5, facing, 0.0F);
-            player.setDeltaMovement(0.0, 0.0, 0.0);
-            player.fallDistance = 0.0F;
-            return;
-        }
 
         int centerX = minX + (maxX - minX + 1) / 2;
         int centerZ = minZ + (maxZ - minZ + 1) / 2;
         int x;
         int z;
-        // Classic arena uses its purpose-built raised spectator ring.
+        // Standard BlockParty arenas use the raised spectator ring.
         if (Math.abs(player.getX() - centerX) > Math.abs(player.getZ() - centerZ)) {
             x = player.getX() < centerX ? minX - 6 : maxX + 6;
             z = Math.max(minZ - 2, Math.min(maxZ + 2, player.blockPosition().getZ()));
@@ -5876,7 +5321,7 @@ public final class Arena {
         double minX = lobbyX - 70.0;
         double maxX = lobbyX + 70.0;
         double minZ = lobbyZ - 110.0;
-        double maxZ = lobbyZ + ("xmas".equals(id) ? 145.0 : 75.0);
+        double maxZ = lobbyZ + 75.0;
         double minY = lobbyY - 30.0;
         double maxY = lobbyY + 55.0;
         if (leaderboardCenter != null) {
@@ -5914,30 +5359,23 @@ public final class Arena {
     private void refreshLobbyLeaderboard() {
         if (level == null || !lobbySet) return;
         if (manuallyConfigured && leaderboardCenter == null) return;
-        // Xmas uses its left black wall exclusively for the music-voting display.
-        // Remove legacy leaderboard/command holograms there and never recreate them.
-        if ("xmas".equals(id)) {
-            hideLobbyLeaderboard();
-            return;
-        }
         if (phase == Phase.COUNTDOWN || phase == Phase.TELEPORT_COUNTDOWN || phase == Phase.PREPARE || phase == Phase.FALL
                 || phase == Phase.WAITING_FOR_COLOR || phase == Phase.FINISHING) {
             hideLobbyLeaderboard();
             return;
         }
         hideLobbyLeaderboard();
-        boolean xmasLobby = "xmas".equals(id);
         boolean customBoard = leaderboardCenter != null;
         // The builder can place the leaderboard on any wall and rotate the complete
         // two-panel layout without mirroring or locking its text to one compass side.
-        double boardX = customBoard ? leaderboardCenter.getX() + 0.5 : (xmasLobby ? lobbyX - 22.0 : lobbyX + 30.0);
+        double boardX = customBoard ? leaderboardCenter.getX() + 0.5 : (lobbyX + 30.0);
         double boardY = customBoard ? leaderboardCenter.getY() + 0.5 : lobbyY + 8.0;
-        double boardZ = customBoard ? leaderboardCenter.getZ() + 0.5 : (xmasLobby ? lobbyZ - 1.0 : lobbyZ + 18.5);
-        float boardYaw = customBoard ? leaderboardYaw : (xmasLobby ? -90.0F : 90.0F);
+        double boardZ = customBoard ? leaderboardCenter.getZ() + 0.5 : (lobbyZ + 18.5);
+        float boardYaw = customBoard ? leaderboardYaw : 90.0F;
         double rightX = -Math.cos(Math.toRadians(boardYaw));
         double rightZ = -Math.sin(Math.toRadians(boardYaw));
-        double commandsX = customBoard ? boardX + rightX * 17.0 : (xmasLobby ? lobbyX + 22.0 : boardX);
-        double commandsZ = customBoard ? boardZ + rightZ * 17.0 : (xmasLobby ? lobbyZ - 1.0 : lobbyZ - 6.5);
+        double commandsX = customBoard ? boardX + rightX * 17.0 : boardX;
+        double commandsZ = customBoard ? boardZ + rightZ * 17.0 : (lobbyZ - 6.5);
         BlockPos anchor = BlockPos.containing(boardX, boardY, boardZ);
         if (!level.hasChunkAt(anchor)) return;
 
@@ -5947,7 +5385,7 @@ public final class Arena {
                 ? new AABB(Math.min(boardX, commandsX) - 8.0, boardY - 12.0, Math.min(boardZ, commandsZ) - 8.0,
                         Math.max(boardX, commandsX) + 8.0, boardY + 12.0, Math.max(boardZ, commandsZ) + 8.0)
                 : new AABB(Math.min(boardX, commandsX) - 5.0, lobbyY - 1.0, lobbyZ - 24.0,
-                        Math.max(boardX, commandsX) + 5.0, lobbyY + 16.0, lobbyZ + ("xmas".equals(id) ? 100.0 : 32.0));
+                        Math.max(boardX, commandsX) + 5.0, lobbyY + 16.0, lobbyZ + 32.0);
         for (Display.TextDisplay old : level.getEntitiesOfClass(Display.TextDisplay.class, area,
                 display -> display.getTags().contains(tag))) old.discard();
         for (ArmorStand old : level.getEntitiesOfClass(ArmorStand.class, area,
@@ -6007,7 +5445,7 @@ public final class Arena {
         if (level != null && lobbySet) player.teleportTo(level, lobbyX, lobbyY, lobbyZ, lobbyYaw, lobbyPitch);
     }
 
-    private void teleportToRandomFloorTile(ServerPlayer player) {
+    private void teleportToRandomFloorTile(ServerPlayer player, Set<BlockPos> reservedSpawnTiles) {
         if (level == null || pos1 == null || pos2 == null) {
             sendSystemMessage(player, Component.literal("Kunne ikke starte matchen: arenaen mangler gyldige gulvposisjoner.")
                     .withStyle(ChatFormatting.RED));
@@ -6018,18 +5456,43 @@ public final class Arena {
         int minZ = Math.min(pos1.getZ(), pos2.getZ());
         int maxZ = Math.max(pos1.getZ(), pos2.getZ());
         int floorY = pos1.getY();
+        int floorWidth = maxX - minX + 1;
+        int floorDepth = maxZ - minZ + 1;
+
+        // Spawn inside the dancefloor rather than directly beside the outer wall.
+        // Keep a small safety margin on normal-sized arenas; tiny floors retain their full area.
+        int insetX = floorWidth >= 8 ? Math.max(1, floorWidth / 8) : 0;
+        int insetZ = floorDepth >= 8 ? Math.max(1, floorDepth / 8) : 0;
+        int innerMinX = minX + insetX;
+        int innerMaxX = maxX - insetX;
+        int innerMinZ = minZ + insetZ;
+        int innerMaxZ = maxZ - insetZ;
 
         // Light blocks and other non-colliding utility blocks above the dancefloor
         // must not make a valid spawn tile appear occupied.
         List<BlockPos> safeTiles = floorSnapshot.keySet().stream()
                 .filter(pos -> pos.getY() == floorY
-                        && pos.getX() >= minX && pos.getX() <= maxX
-                        && pos.getZ() >= minZ && pos.getZ() <= maxZ
+                        && pos.getX() >= innerMinX && pos.getX() <= innerMaxX
+                        && pos.getZ() >= innerMinZ && pos.getZ() <= innerMaxZ
                         && level.getBlockState(pos).isSolid()
                         && BlockPartyColors.isConcrete(level.getBlockState(pos))
                         && level.getBlockState(pos.above()).getCollisionShape(level, pos.above()).isEmpty()
                         && level.getBlockState(pos.above(2)).getCollisionShape(level, pos.above(2)).isEmpty())
                 .toList();
+
+        // If the configured dancefloor is too small or its inner area has no clear tile,
+        // fall back to the complete floor while retaining the normal collision checks.
+        if (safeTiles.isEmpty()) {
+            safeTiles = floorSnapshot.keySet().stream()
+                    .filter(pos -> pos.getY() == floorY
+                            && pos.getX() >= minX && pos.getX() <= maxX
+                            && pos.getZ() >= minZ && pos.getZ() <= maxZ
+                            && level.getBlockState(pos).isSolid()
+                            && BlockPartyColors.isConcrete(level.getBlockState(pos))
+                            && level.getBlockState(pos.above()).getCollisionShape(level, pos.above()).isEmpty()
+                            && level.getBlockState(pos.above(2)).getCollisionShape(level, pos.above(2)).isEmpty())
+                    .toList();
+        }
 
         // Last-resort fallback: choose any concrete tile with clear player space.
         // Never throw from match startup; a bad arena configuration must not crash the server.
@@ -6049,14 +5512,43 @@ public final class Arena {
             return;
         }
 
+        // Keep players from appearing on the same block or directly beside one another.
+        List<BlockPos> unusedTiles = safeTiles.stream()
+                .filter(tile -> !reservedSpawnTiles.contains(tile))
+                .toList();
+        if (!unusedTiles.isEmpty()) safeTiles = unusedTiles;
+
+        List<BlockPos> separatedTiles = safeTiles.stream()
+                .filter(tile -> reservedSpawnTiles.stream().allMatch(used -> {
+                    int dx = tile.getX() - used.getX();
+                    int dz = tile.getZ() - used.getZ();
+                    return dx * dx + dz * dz >= 9;
+                }))
+                .toList();
+        if (!separatedTiles.isEmpty()) safeTiles = separatedTiles;
+
         BlockPos tile = safeTiles.get(random.nextInt(safeTiles.size()));
+        reservedSpawnTiles.add(tile.immutable());
+
         double x = tile.getX() + 0.5;
         double y = tile.getY() + 1.01;
         double z = tile.getZ() + 0.5;
+
+        // Face the central arena display instead of preserving the lobby's old camera yaw.
+        double lookX = displayCenter != null
+                ? displayCenter.getX() + 0.5D
+                : (minX + maxX + 1.0D) / 2.0D;
+        double lookZ = displayCenter != null
+                ? displayCenter.getZ() + 0.5D
+                : (minZ + maxZ + 1.0D) / 2.0D;
+        double lookDeltaX = lookX - x;
+        double lookDeltaZ = lookZ - z;
+        float spawnYaw = (float) (Math.toDegrees(Math.atan2(lookDeltaZ, lookDeltaX)) - 90.0D);
+
         player.stopRiding();
         player.setDeltaMovement(0.0, 0.0, 0.0);
         player.fallDistance = 0.0F;
-        player.teleportTo(level, x, y, z, player.getYRot(), 0.0F);
+        player.teleportTo(level, x, y, z, spawnYaw, 0.0F);
         player.setDeltaMovement(0.0, 0.0, 0.0);
         player.fallDistance = 0.0F;
         player.setOnGround(true);
@@ -6066,6 +5558,62 @@ public final class Arena {
         return phase == Phase.COUNTDOWN || phase == Phase.TELEPORT_COUNTDOWN || phase == Phase.PREPARE || phase == Phase.FALL
                 || phase == Phase.WAITING_FOR_COLOR || phase == Phase.MEMORY_REVEAL
                 || phase == Phase.MEMORY_FIND || phase == Phase.FINISHING;
+    }
+
+    private void sendCountdownHud(MinecraftServer server, Iterable<UUID> recipients,
+                                   boolean visible, int totalTicks, int remainingTicks) {
+        if (!visible) {
+            hideMatchBossbar();
+            return;
+        }
+
+        int safeTotal = Math.max(1, totalTicks);
+        int safeRemaining = Math.max(0, Math.min(safeTotal, remainingTicks));
+        float progress = Math.max(0.0F, Math.min(1.0F, safeRemaining / (float) safeTotal));
+        Component title = Component.literal("MATCH STARTER")
+                .withStyle(ChatFormatting.YELLOW)
+                .append(Component.literal("  ·  " + formatSeconds(safeRemaining) + "s")
+                        .withStyle(ChatFormatting.WHITE));
+        sendMatchBossbar(server, recipients, true, title, BossBarColor.YELLOW, progress);
+    }
+
+    /**
+     * Shows the native Minecraft bossbar only to the intended recipients.
+     * NOTCHED_10 and vanilla's compact bossbar dimensions replace the old oversized custom HUD.
+     */
+    private void sendMatchBossbar(MinecraftServer server, Iterable<UUID> recipients,
+                                  boolean visible, Component title,
+                                  BossBarColor color, float progress) {
+        if (!visible) {
+            hideMatchBossbar();
+            return;
+        }
+
+        matchBossbar.setName(title);
+        matchBossbar.setColor(color);
+        matchBossbar.setOverlay(BossBarOverlay.NOTCHED_10);
+        matchBossbar.setProgress(Math.max(0.0F, Math.min(1.0F, progress)));
+
+        Set<UUID> desiredPlayers = new HashSet<>();
+        for (UUID uuid : recipients) {
+            ServerPlayer player = server.getPlayerList().getPlayer(uuid);
+            if (player == null) continue;
+            desiredPlayers.add(player.getUUID());
+            matchBossbar.addPlayer(player);
+        }
+
+        // Remove spectators or participants who left this recipient set.
+        for (ServerPlayer current : new ArrayList<>(matchBossbar.getPlayers())) {
+            if (!desiredPlayers.contains(current.getUUID())) {
+                matchBossbar.removePlayer(current);
+            }
+        }
+        matchBossbar.setVisible(true);
+    }
+
+    private void hideMatchBossbar() {
+        matchBossbar.setVisible(false);
+        matchBossbar.removeAllPlayers();
     }
 
     private static String formatSeconds(int ticks) {
@@ -6098,6 +5646,23 @@ public final class Arena {
 
     private static void sendSystemMessage(ServerPlayer player, Component message) {
         if (player != null) player.sendSystemMessage(withBlockPartyPrefix(message));
+    }
+
+    private static void sendMatchToast(ServerPlayer player, String heading, String message,
+                                       int accentColor, int durationTicks) {
+        if (player != null) {
+            PacketDistributor.sendToPlayer(player,
+                    new MatchToastPayload(heading, message, accentColor, durationTicks));
+        }
+    }
+
+    private void broadcastMatchToast(String heading, String message, int accentColor, int durationTicks) {
+        if (level == null) return;
+        MatchToastPayload payload = new MatchToastPayload(heading, message, accentColor, durationTicks);
+        for (UUID uuid : players) {
+            ServerPlayer player = level.getServer().getPlayerList().getPlayer(uuid);
+            if (player != null) PacketDistributor.sendToPlayer(player, payload);
+        }
     }
 
     private static void sendCenteredSystemMessage(ServerPlayer player, Component message, String plainText) {

@@ -44,7 +44,7 @@ final class BlockPartyHubMenu extends ChestMenu {
         add(13, Items.MUSIC_DISC_CAT, "MUSIKKAVSTEMNING", "Velg hvilken låt som skal spilles.");
         add(15, Items.GOLDEN_HELMET, "TOPPLISTE", "Se de 5 beste spillerne i BlockParty.");
         add(29, Items.CLOCK, "DAGLIGE UTFORDRINGER", "Tre daglige oppgaver med personlige poengbelønninger.");
-        add(31, Items.COMPASS, "SPILLMODUS", "Velg Classic eller Memory Mode for neste match.");
+        add(31, Items.COMPASS, "SPILLMODUS", "Velg BlockParty eller Memory Mode for neste match.");
         add(49, Items.LIME_CONCRETE, "MELD DEG PÅ NESTE MATCH", "Registrer deg til neste BlockParty-match.");
     }
 

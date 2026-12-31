@@ -17,7 +17,6 @@ import no.bangerfabrikken.blockparty.arena.ArenaGenerator;
 import no.bangerfabrikken.blockparty.arena.ArenaManager;
 import no.bangerfabrikken.blockparty.arena.PlayerStatsManager;
 import no.bangerfabrikken.blockparty.arena.MusicTrackManager;
-import no.bangerfabrikken.blockparty.arena.SchematicArenaGenerator;
 import no.bangerfabrikken.blockparty.podium.Podium2Manager;
 
 public final class BlockPartyCommands {
@@ -32,7 +31,7 @@ public final class BlockPartyCommands {
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> root(String name) {
         return Commands.literal(name)
                 .executes(context -> quickJoin(context.getSource()))
-                .then(Commands.literal("main").executes(context -> join(context.getSource(), "main")))
+                .then(Commands.literal("new").executes(context -> join(context.getSource(), "new")))
                 .then(Commands.literal("2xp")
                         .requires(source -> source.hasPermission(2))
                         .executes(context -> toggleDoubleXp(context.getSource())))
@@ -42,13 +41,6 @@ public final class BlockPartyCommands {
                                 .executes(context -> generate(context.getSource(), StringArgumentType.getString(context, "id"), ArenaGenerator.DEFAULT_SIZE))
                                 .then(Commands.argument("size", IntegerArgumentType.integer(ArenaGenerator.MIN_SIZE, ArenaGenerator.MAX_SIZE))
                                         .executes(context -> generate(context.getSource(), StringArgumentType.getString(context, "id"), IntegerArgumentType.getInteger(context, "size"))))))
-                .then(Commands.literal("xmas").executes(context -> join(context.getSource(), "xmas"))
-                        .then(Commands.literal("generate").requires(source -> source.hasPermission(2))
-                                .executes(context -> generateXmas(context.getSource(), context.getSource().getPlayerOrException())))
-                        .then(Commands.literal("repair-floor").requires(source -> source.hasPermission(2))
-                                .executes(context -> repairXmasFloor(context.getSource()))))
-                .then(Commands.literal("generate-xmas").requires(source -> source.hasPermission(2))
-                        .executes(context -> generateXmas(context.getSource(), context.getSource().getPlayerOrException())))
                 .then(Commands.literal("arenas")
                         .executes(context -> publicArenaList(context.getSource())))
                 .then(Commands.literal("create")
@@ -219,17 +211,11 @@ public final class BlockPartyCommands {
     }
 
     private static int quickJoin(CommandSourceStack source) throws CommandSyntaxException {
-        ServerPlayer player = source.getPlayerOrException();
-        player.openMenu(new net.minecraft.world.SimpleMenuProvider(
-                (containerId, inventory, viewer) -> new no.bangerfabrikken.blockparty.arena.MapSelectionMenu(
-                        containerId, inventory, (ServerPlayer) viewer),
-                Component.literal("Velg BlockParty-kart")));
-        return 1;
+        return join(source, "new");
     }
 
     private static int generate(CommandSourceStack source, String id, int size) throws CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();
-        if ("xmas".equalsIgnoreCase(id)) return generateXmas(source, player);
         if (!id.toLowerCase(java.util.Locale.ROOT).matches("[a-z0-9_-]{1,32}")) {
             source.sendFailure(Component.literal("Arena-ID må inneholde 1–32 tegn: a-z, 0-9, _ eller -."));
             return 0;
@@ -267,68 +253,6 @@ public final class BlockPartyCommands {
         }
     }
 
-
-    private static int repairXmasFloor(CommandSourceStack source) throws CommandSyntaxException {
-        Arena arena = ArenaManager.get().get("xmas");
-        if (arena == null || arena.getPos1() == null || arena.getPos2() == null) {
-            source.sendFailure(Component.literal("Fant ikke en ferdig konfigurert Xmas-arena. Reparasjonen endrer ingenting."));
-            return 0;
-        }
-        if (arena.getLevel() != source.getLevel()) {
-            source.sendFailure(Component.literal("Du må stå i samme dimensjon som Xmas-arenaen."));
-            return 0;
-        }
-        if (arena.isRunning() || arena.getPlayerCount() > 0) {
-            source.sendFailure(Component.literal("Tøm og stopp Xmas-arenaen før gulvet repareres."));
-            return 0;
-        }
-        BlockPos a = arena.getPos1();
-        BlockPos b = arena.getPos2();
-        if (a.getY() != b.getY()
-                || Math.abs(a.getX() - b.getX()) + 1 != 40
-                || Math.abs(a.getZ() - b.getZ()) + 1 != 40) {
-            source.sendFailure(Component.literal("Xmas-arenaens registrerte gulv er ikke nøyaktig 40x40. Ingen blokker ble endret."));
-            return 0;
-        }
-        BlockPos first = new BlockPos(Math.min(a.getX(), b.getX()), a.getY(), Math.min(a.getZ(), b.getZ()));
-        try {
-            SchematicArenaGenerator.repairXmasBlockPartyFloor(arena.getLevel(), first);
-            source.sendSuccess(() -> Component.literal("Xmas-gulvet er reparert! Kun de 40x40 gulvblokkene ble endret; resten av arenaen er urørt.")
-                    .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), true);
-            return 1;
-        } catch (IllegalArgumentException | IllegalStateException exception) {
-            source.sendFailure(Component.literal("Kunne ikke reparere Xmas-gulvet: " + exception.getMessage()));
-            return 0;
-        }
-    }
-
-    private static int generateXmas(CommandSourceStack source, ServerPlayer player) {
-        ArenaManager manager = ArenaManager.get();
-        Arena existing = manager.get("xmas");
-        if (existing != null) {
-            source.sendFailure(Component.literal("Xmas-arenaen finnes allerede. For å beskytte dekorasjonene dine kan den ikke genereres på nytt. En vanlig BlockParty-oppdatering krever ikke regenerering. /bp demolish xmas sletter hele området, inkludert egne bygg og dekorasjoner."));
-            return 0;
-        }
-        try {
-            source.sendSuccess(() -> Component.literal("Genererer BlockParty Xmas ...").withStyle(ChatFormatting.YELLOW), true);
-            SchematicArenaGenerator.Result layout = SchematicArenaGenerator.generate(player.serverLevel(), player.blockPosition());
-            if (existing != null) manager.remove("xmas");
-            Arena arena = manager.create("xmas", player);
-            arena.setCorner(1, layout.floorFirst());
-            arena.setCorner(2, layout.floorSecond());
-            arena.setTargetDisplay(layout.displayCenter(), layout.displayYaw());
-            arena.setLobbyScreen(layout.lobbyScreenCenter(), layout.lobbyScreenYaw());
-            arena.setLobby(player.serverLevel(), layout.lobbyX(), layout.lobbyY(), layout.lobbyZ(), layout.lobbyYaw(), layout.lobbyPitch());
-            manager.save(source.getServer());
-            player.teleportTo(player.serverLevel(), layout.lobbyX(), layout.lobbyY(), layout.lobbyZ(), layout.lobbyYaw(), layout.lobbyPitch());
-            arena.ensureLobbyItems(player);
-            source.sendSuccess(() -> Component.literal("Xmas er generert! Bruk /bp xmas for å gå inn.").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), true);
-            return 1;
-        } catch (Exception exception) {
-            source.sendFailure(Component.literal("Kunne ikke generere Xmas: " + exception.getMessage()));
-            return 0;
-        }
-    }
 
     private static int publicArenaList(CommandSourceStack source) {
         var arenas = ArenaManager.get().getAll();
@@ -783,8 +707,7 @@ public final class BlockPartyCommands {
             return 0;
         }
         try {
-            if ("xmas".equalsIgnoreCase(id)) SchematicArenaGenerator.demolish(arena.getLevel(), arena.getPos1());
-            else ArenaGenerator.demolish(arena.getLevel(), arena.getPos1(), arena.getPos2(), arena.getLobbyX(), arena.getLobbyZ());
+            ArenaGenerator.demolish(arena.getLevel(), arena.getPos1(), arena.getPos2(), arena.getLobbyX(), arena.getLobbyZ());
         } catch (Exception exception) {
             source.sendFailure(Component.literal("Kunne ikke rive hele arenaen: " + exception.getMessage()));
             return 0;
@@ -896,9 +819,9 @@ public final class BlockPartyCommands {
 
     private static int help(CommandSourceStack source) {
         source.sendSuccess(() -> Component.literal("BlockParty-kommandoer:").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
-        source.sendSuccess(() -> Component.literal("/bp generate <id> [størrelse] – bygg en ny Classic-arena | /bp xmas generate – bygg en ny Xmas-arena (admin)"), false);
+        source.sendSuccess(() -> Component.literal("/bp generate <id> [størrelse] – bygg en ny BlockParty-arena (admin)"), false);
         source.sendSuccess(() -> Component.literal("Eksisterende arenaer regenereres ikke, slik at egne dekorasjoner bevares. /bp demolish <id> sletter hele området permanent."), false);
-        source.sendSuccess(() -> Component.literal("/bp – åpne kartvelgeren | /bp main eller /bp xmas – gå direkte til en lobby | /bp join <id> – velg arena"), false);
+        source.sendSuccess(() -> Component.literal("/bp – gå til BlockParty | /bp new – gå direkte til lobbyen | /bp join <id> – gå til en annen arena"), false);
         source.sendSuccess(() -> Component.literal("/bp 2xp – slå 2XP-event av/på (admin). Dobler poeng fra overlevde runder og lagres ved omstart."), false);
         source.sendSuccess(() -> Component.literal("/bp create <id> – opprett en tom, manuelt konfigurert arena"), false);
         source.sendSuccess(() -> Component.literal("/bp pos1 <id> og /bp pos2 <id> – velg gulvets motsatte hjørner"), false);

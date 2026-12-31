@@ -110,7 +110,7 @@ final class LiveMusicSync {
     }
 
     private static String normalizeArena(String arenaId) {
-        return "xmas".equalsIgnoreCase(arenaId) ? "xmas" : "new";
+        return "new";
     }
 
     private static void send(JsonObject body, String action, String arenaId, String trackId) {

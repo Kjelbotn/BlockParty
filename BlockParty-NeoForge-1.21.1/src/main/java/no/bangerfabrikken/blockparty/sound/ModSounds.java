@@ -13,10 +13,8 @@ public final class ModSounds {
     public static final DeferredRegister<SoundEvent> SOUND_EVENTS =
             DeferredRegister.create(BuiltInRegistries.SOUND_EVENT, BlockPartyMod.MOD_ID);
 
-    /** Separate built-in event namespace; audio files remain packaged in this mod JAR. */
-    public static final String MUSIC_NAMESPACE = "blockparty_music";
-    public static final DeferredRegister<SoundEvent> MUSIC_SOUND_EVENTS =
-            DeferredRegister.create(BuiltInRegistries.SOUND_EVENT, MUSIC_NAMESPACE);
+    /** Music events use BlockParty's normal mod namespace and sound registry. */
+    public static final String MUSIC_NAMESPACE = BlockPartyMod.MOD_ID;
 
     public static final DeferredHolder<SoundEvent, SoundEvent> ROUND_START = sound("round_start");
     public static final DeferredHolder<SoundEvent, SoundEvent> ROUND_END = sound("round_end");
@@ -58,37 +56,14 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_VENGABOYS_WE_LIKE_TO_PARTY = musicSound("music_vengaboys_we_like_to_party");
     public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_FATTERN_BADEKARET_TIL_PELLE = musicSound("music_fattern_badekaret_til_pelle");
     public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_CALCUTTA = musicSound("music_calcutta");
-    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_XMAS_OSLO_GOSPELKOR_EN_STJERNE = musicSound("music_oslo_gospelkor_en_stjerne_skinner_i_natt");
-    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_XMAS_TRAVELLIN_STRAWBERRIES_STOVEL_DANCE = musicSound("music_travellin_strawberries_the_stovel_dance");
-    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_XMAS_SOLVGUTTENE_DEILIG_ER_JORDEN = musicSound("music_solvguttene_deilig_er_jorden");
-    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_XMAS_AMBIENT = musicSound("ambient_christmas");
-    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_XMAS_ANDY_MOST_WONDERFUL = musicSound("music_andy_most_wonderful");
-    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_XMAS_MARIAH_ALL_I_WANT = musicSound("music_mariah_all_i_want");
-    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_XMAS_PREBZ_NISSEN = musicSound("music_prebz_nissen_skarpe");
-    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_XMAS_PREBZ_LA_DET_SNO = musicSound("music_prebz_la_det_sno");
-    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_XMAS_WHAM_LAST_CHRISTMAS = musicSound("music_wham_last_christmas");
-    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_XMAS_BOBBY_JINGLE_BELL = musicSound("music_bobby_jingle_bell_rock");
-    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_XMAS_TRAVELLIN_SPIKK = musicSound("music_travellin_spikk_a_bitte_little");
-    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_XMAS_PER_ASPLIN_SPIKKE = musicSound("music_per_asplin_spikke_sage_lime_banke");
-    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_XMAS_ODIN_JUL = musicSound("music_odin_jul");
-    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_XMAS_SVINGENSONGEN = musicSound("music_svingensongen");
-    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_XMAS_MAMSEN_OG_LILLEGUTT = musicSound("music_mamsen_og_lillegutt");
-    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_XMAS_DEN_LURE_NISSEN = musicSound("music_den_lure_nissen");
-    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_XMAS_JULEKVELDSVISA = musicSound("music_julekveldsvisa");
-    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_XMAS_ROCKIN_AROUND_THE_CHRISTMAS_TREE = musicSound("music_rockin_around_the_christmas_tree");
-    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_XMAS_VARRES_JUL = musicSound("music_varres_jul");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_KONFLIKTPARTIET_ORIGINAL_REMASTER = musicSound("music_konfliktpartiet_original_remaster");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_ODIN_ER_EN_ALKIS_ORIGINAL_REMASTER = musicSound("music_odin_er_en_alkis_original_remaster");
 
-    /** Eight pre-registered extension slots. Add tracks through music_playlist.json without touching Java. */
-    public static final java.util.List<DeferredHolder<SoundEvent, SoundEvent>> CUSTOM_MUSIC_SOUNDS =
-            java.util.stream.IntStream.rangeClosed(1, 8)
-                    .mapToObj(index -> musicSound("music_custom_" + index))
-                    .toList();
 
-    private ModSounds() { }
 
     private static DeferredHolder<SoundEvent, SoundEvent> musicSound(String name) {
         ResourceLocation id = ResourceLocation.fromNamespaceAndPath(MUSIC_NAMESPACE, name);
-        return MUSIC_SOUND_EVENTS.register(name, () -> SoundEvent.createVariableRangeEvent(id));
+        return SOUND_EVENTS.register(name, () -> SoundEvent.createVariableRangeEvent(id));
     }
 
     private static DeferredHolder<SoundEvent, SoundEvent> sound(String name) {
@@ -98,6 +73,5 @@ public final class ModSounds {
 
     public static void register(IEventBus modEventBus) {
         SOUND_EVENTS.register(modEventBus);
-        MUSIC_SOUND_EVENTS.register(modEventBus);
     }
 }

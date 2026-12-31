@@ -4,9 +4,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.fml.common.EventBusSubscriber;
 import no.bangerfabrikken.blockparty.BlockPartyMod;
 import no.bangerfabrikken.blockparty.network.BlockPartyHudPayload;
@@ -27,6 +30,14 @@ public final class BlockPartyHudController {
 
     public static void handle(BlockPartyHudPayload payload) {
         active = payload.active();
+    }
+
+    /** The custom timed list replaces vanilla's duplicate potion-effect icons during a match. */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onRenderGuiLayer(RenderGuiLayerEvent.Pre event) {
+        if (active && VanillaGuiLayers.EFFECTS.equals(event.getName())) {
+            event.setCanceled(true);
+        }
     }
 
     @SubscribeEvent

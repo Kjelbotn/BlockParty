@@ -65,8 +65,7 @@ public final class AchievementManager {
         add("music_10", "Musikksmak", "Stem på 10 sanger", "music_votes", 10);
         add("memory_1", "Husk dette", "Spill en Memory Mode-match", "mode:MEMORY", 1);
         add("hardcore_1", "Ingen nåde", "Spill en Hardcore Mode-match", "mode:HARDCORE", 1);
-        add("classic_10", "Klassisk danser", "Spill 10 Classic-matcher", "mode:CLASSIC", 10);
-        add("xmas_1", "Julefest", "Spill en match på XMAS-banen", "map:xmas", 1);
+        add("blockparty_10", "BlockParty-danser", "Spill 10 BlockParty-matcher", "mode:BLOCKPARTY", 10);
         add("first_round_out", "Rett ut igjen", "Bli eliminert i første runde", "first_round_elims", 1);
         add("leap_1", "Hopp i det", "Bruk LEAP BOOST", "powerup:LEAP", 1);
     }
@@ -91,9 +90,12 @@ public final class AchievementManager {
                 Map<String,Long> dates = new HashMap<>();
                 for (Achievement a : CATALOGUE.values()) {
                     String prefix = "player." + uuid + ".";
-                    int value = parseInt(p.getProperty(prefix + "progress." + a.id(), "0"));
+                    String legacyId = "blockparty_10".equals(a.id()) ? "classic_10" : a.id();
+                    int value = parseInt(p.getProperty(prefix + "progress." + a.id(),
+                            p.getProperty(prefix + "progress." + legacyId, "0")));
                     if (value > 0) values.merge(a.stat(), value, Math::max);
-                    long completed = parseLong(p.getProperty(prefix + "completed." + a.id(), "0"));
+                    long completed = parseLong(p.getProperty(prefix + "completed." + a.id(),
+                            p.getProperty(prefix + "completed." + legacyId, "0")));
                     if (completed > 0) dates.put(a.id(), completed);
                 }
                 PROGRESS.put(uuid, values); COMPLETED.put(uuid, dates);
