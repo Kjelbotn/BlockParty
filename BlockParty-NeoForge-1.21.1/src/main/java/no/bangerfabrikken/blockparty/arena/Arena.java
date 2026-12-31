@@ -451,8 +451,8 @@ public final class Arena {
 
     /** Match sidebar is visible only to enrolled players physically inside this arena during a live match. */
     public boolean shouldShowMatchSidebarTo(ServerPlayer player) {
-        return player != null && sidebarObjective != null && isGameInProgress()
-                && players.contains(player.getUUID());
+        return player != null && sidebarObjective != null && phase != Phase.FINISHING
+                && isGameInProgress() && players.contains(player.getUUID());
     }
 
     public void sendMatchSidebarTo(ServerPlayer player) {
@@ -1935,11 +1935,18 @@ public final class Arena {
     }
 
     private void clearActivePowerUps(MinecraftServer server) {
-        // Restore each affected player's private Cotton Picker floor view.
-        for (UUID uuid : new HashSet<>(cottonPickerPlayers)) {
-            ServerPlayer player = server.getPlayerList().getPlayer(uuid);
-            if (player != null) restoreCottonPickerView(player);
-            else cottonPickerPlayers.remove(uuid);
+        clearActivePowerUps(server, false);
+    }
+
+    private void clearActivePowerUps(MinecraftServer server, boolean preserveCottonPickerView) {
+        // Cotton Picker remains active through FALL: survivors must not see which
+        // target-coloured tiles remain. finishRound() restores the real floor states.
+        if (!preserveCottonPickerView) {
+            for (UUID uuid : new HashSet<>(cottonPickerPlayers)) {
+                ServerPlayer player = server.getPlayerList().getPlayer(uuid);
+                if (player != null) restoreCottonPickerView(player);
+                else cottonPickerPlayers.remove(uuid);
+            }
         }
 
         // Normal effects end with the round. SPEED UPGRADE and SUPER JUMP are
@@ -3085,10 +3092,6 @@ public final class Arena {
                 }
                 if (timerTicks <= 0) {
                     sendCountdownHud(server, alive, false, 0, 0);
-                    Track nowPlaying = selectedMusicTrackId == null ? null : MusicTrackManager.get(id, selectedMusicTrackId);
-                    if (nowPlaying != null) {
-                        broadcastNowPlaying(nowPlaying);
-                    }
                     beginRound(server);
                 }
             }
@@ -4093,20 +4096,20 @@ public final class Arena {
         Component roundLine = Component.literal("Round: ").withStyle(ChatFormatting.GRAY)
                 .append(Component.literal(Integer.toString(round)).withStyle(ChatFormatting.WHITE))
                 .append(Component.literal(" / ").withStyle(ChatFormatting.GRAY))
-                .append(Component.literal(Integer.toString(getMatchRoundLimit())).withStyle(ChatFormatting.GRAY));
+                .append(Component.literal(Integer.toString(getMatchRoundLimit())).withStyle(ChatFormatting.WHITE));
         Component speedLine = Component.literal("Round Speed: ").withStyle(ChatFormatting.GRAY)
-                .append(Component.literal(roundSpeed).withStyle(ChatFormatting.GRAY));
+                .append(Component.literal(roundSpeed).withStyle(ChatFormatting.WHITE));
         Component findLine = Component.literal("Find: ").withStyle(ChatFormatting.YELLOW)
                 .append(targetColor == null ? Component.literal("—") : getTargetDisplayComponent());
         Component pointsLine = Component.literal("Points: ").withStyle(ChatFormatting.GRAY)
-                .append(Component.literal(Integer.toString(matchPoints)).withStyle(ChatFormatting.GRAY));
+                .append(Component.literal(Integer.toString(matchPoints)).withStyle(ChatFormatting.WHITE));
         Component powerupsLine = Component.literal("Power-Ups: ").withStyle(ChatFormatting.GRAY)
-                .append(Component.literal(Integer.toString(personalPowerups)).withStyle(ChatFormatting.GRAY));
+                .append(Component.literal(Integer.toString(personalPowerups)).withStyle(ChatFormatting.WHITE));
         boolean singleDancer = alive.size() == 1;
         Component dancersLeftHeading = Component.literal(singleDancer ? "Dancer Left" : "Dancers Left")
                 .withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
         Component dancersLeftCount = Component.literal(alive.size() + (singleDancer ? " Dancer" : " Dancers"))
-                .withStyle(ChatFormatting.GRAY);
+                .withStyle(ChatFormatting.WHITE);
 
         Component[] lines = gameMode == GameMode.MEMORY
                 ? new Component[] {
@@ -4719,7 +4722,7 @@ public final class Arena {
         if (debugMode) {
             playSound(ModSounds.ROUND_END, SoundSource.PLAYERS, 0.65F, 1.0F);
             removeActiveBeacon();
-            clearActivePowerUps(level.getServer());
+            clearActivePowerUps(level.getServer(), true);
             for (Map.Entry<BlockPos, BlockState> entry : floorSnapshot.entrySet()) {
                 DyeColor color = BlockPartyColors.getColor(entry.getValue());
                 if (infectedFloorBlocks.contains(entry.getKey())
@@ -4761,7 +4764,7 @@ public final class Arena {
         }
         playSound(ModSounds.ROUND_END, SoundSource.PLAYERS, 0.65F, 1.0F);
         removeActiveBeacon();
-        clearActivePowerUps(level.getServer());
+        clearActivePowerUps(level.getServer(), true);
 
         // Remove every tile except the announced color. The arena generator leaves a fall pit below.
         for (Map.Entry<BlockPos, BlockState> entry : floorSnapshot.entrySet()) {
@@ -4891,55 +4894,13 @@ public final class Arena {
         updateScoreboard(level.getServer());
     }
 
-    private void broadcastNowPlaying(Track track) {
-        if (level == null || track == null) return;
-        String title = track.name();
-        String artist = track.artist();
-
-        // Green rules on both sides, with unformatted gaps around the heading.
-        // Explicitly disable strikethrough on the heading so no line crosses its letters.
-        final int topStrokesPerSide = 15;
-        final int dividerWidthPixels = topStrokesPerSide * 8 + 8 + minecraftTextWidth("NÅ SPILLES");
-        final int bottomStrokes = 49;
-        Component heading = Component.literal(" ".repeat(topStrokesPerSide))
-                .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH)
-                .append(Component.literal(" ").withStyle(ChatFormatting.GREEN))
-                .append(Component.literal("NÅ SPILLES")
-                        .withStyle(style -> style.withColor(ChatFormatting.WHITE)
-                                .withBold(true).withStrikethrough(false)))
-                .append(Component.literal(" ").withStyle(ChatFormatting.GREEN))
-                .append(Component.literal(" ".repeat(topStrokesPerSide))
-                        .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH));
-        Component bottom = Component.literal(" ".repeat(bottomStrokes))
-                .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH);
-        Component songTitle = MusicTrackManager.displayNameComponent(title)
-                .copy().withStyle(style -> style.withColor(ChatFormatting.AQUA).withBold(false).withItalic(false));
-        Component artistLine = Component.literal(artist).withStyle(ChatFormatting.GRAY);
-
-        for (UUID uuid : players) {
-            ServerPlayer viewer = level.getServer().getPlayerList().getPlayer(uuid);
-            if (viewer == null) continue;
-            viewer.sendSystemMessage(Component.empty());
-            viewer.sendSystemMessage(heading);
-            viewer.sendSystemMessage(Component.empty());
-            viewer.sendSystemMessage(centerWithinDivider(songTitle, title, dividerWidthPixels));
-            viewer.sendSystemMessage(centerWithinDivider(artistLine, artist, dividerWidthPixels));
-            viewer.sendSystemMessage(Component.empty());
-            viewer.sendSystemMessage(bottom);
-            viewer.sendSystemMessage(Component.empty());
-        }
-    }
-
     private static Component centerWithinDivider(Component line, String plainText, int dividerWidthPixels) {
         int textWidth = minecraftTextWidth(plainText);
         int leftSpaces = Math.max(0, (dividerWidthPixels - textWidth) / 8);
         return Component.literal(" ".repeat(leftSpaces)).append(line);
     }
 
-    /**
-     * Centers legacy match-result announcements in the available chat width.
-     * The Now Playing block uses its own compact left-anchored layout.
-     */
+    /** Centers match-result announcements in the available chat width. */
     private static Component centerMatchResultLine(Component line, String plainText) {
         final int chatLineWidth = 320;
         int pixelWidth = minecraftTextWidth(plainText);
@@ -4993,7 +4954,7 @@ public final class Arena {
         lastPodium.clear();
         lastPodiumPlayers.clear();
         UUID winnerUuid = winner == null ? null : winner.getUUID();
-        List<UUID> podiumOrder = new ArrayList<>(players);
+        List<UUID> podiumOrder = winner == null ? List.of() : new ArrayList<>(players);
         podiumOrder.sort((first, second) -> {
             if (winnerUuid != null) {
                 if (first.equals(winnerUuid)) return -1;
@@ -5075,7 +5036,9 @@ public final class Arena {
             if (participant == null) continue;
             boolean isWinner = winner != null && uuid.equals(winner.getUUID());
             int placement = lastPodiumPlayers.indexOf(uuid) + 1;
-            String placeText = placement > 0 ? placement + ". plass" : "Fullført";
+            String placeText = winner == null
+                    ? (alive.isEmpty() ? "Eliminert" : "Fullført")
+                    : (placement > 0 ? placement + ". plass" : "Fullført");
             // Match-finished card: compact green heading and a centered result block.
             final int headingStrokesPerSide = 13;
             final int headingWidth = headingStrokesPerSide * 8 + 8 + minecraftTextWidth("MATCH FERDIG");
@@ -5106,9 +5069,11 @@ public final class Arena {
                     Component.literal("Power-Ups samlet: ").withStyle(ChatFormatting.GRAY)
                             .append(Component.literal(Integer.toString(powerupsCollected.getOrDefault(uuid, 0))).withStyle(ChatFormatting.GREEN)),
                     powerUpsText, headingWidth));
+            ChatFormatting placementColor = winner == null ? ChatFormatting.RED
+                    : placement == 1 ? ChatFormatting.GOLD : ChatFormatting.YELLOW;
             participant.sendSystemMessage(centerWithinDivider(
                     Component.literal("Plassering: ").withStyle(ChatFormatting.GRAY)
-                            .append(Component.literal(placeText).withStyle(placement == 1 ? ChatFormatting.GOLD : ChatFormatting.YELLOW)),
+                            .append(Component.literal(placeText).withStyle(placementColor)),
                     placementText, headingWidth));
             participant.sendSystemMessage(centerWithinDivider(
                     Component.literal(timeText).withStyle(ChatFormatting.GRAY), timeText, headingWidth));
