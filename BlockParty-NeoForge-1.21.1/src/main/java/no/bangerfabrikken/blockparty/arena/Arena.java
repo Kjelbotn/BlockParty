@@ -4102,12 +4102,17 @@ public final class Arena {
                 .append(Component.literal(Integer.toString(matchPoints)).withStyle(ChatFormatting.GRAY));
         Component powerupsLine = Component.literal("Power-Ups: ").withStyle(ChatFormatting.GRAY)
                 .append(Component.literal(Integer.toString(personalPowerups)).withStyle(ChatFormatting.GRAY));
+        boolean singleDancer = alive.size() == 1;
+        Component dancersLeftHeading = Component.literal(singleDancer ? "Dancer Left" : "Dancers Left")
+                .withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
+        Component dancersLeftCount = Component.literal(alive.size() + (singleDancer ? " Dancer" : " Dancers"))
+                .withStyle(ChatFormatting.GRAY);
 
         Component[] lines = gameMode == GameMode.MEMORY
                 ? new Component[] {
                     Component.literal(" "),
-                    Component.literal("Dancers Left").withStyle(ChatFormatting.RED, ChatFormatting.BOLD),
-                    Component.literal(alive.size() + " Dancers").withStyle(ChatFormatting.GRAY),
+                    dancersLeftHeading,
+                    dancersLeftCount,
                     Component.literal(" "),
                     Component.literal("Game Info").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
                     findLine,
@@ -4118,8 +4123,8 @@ public final class Arena {
                 }
                 : new Component[] {
                     Component.literal(" "),
-                    Component.literal("Dancers Left").withStyle(ChatFormatting.RED, ChatFormatting.BOLD),
-                    Component.literal(alive.size() + " Dancers").withStyle(ChatFormatting.GRAY),
+                    dancersLeftHeading,
+                    dancersLeftCount,
                     Component.literal(" "),
                     Component.literal("Game Info").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
                     roundLine,
