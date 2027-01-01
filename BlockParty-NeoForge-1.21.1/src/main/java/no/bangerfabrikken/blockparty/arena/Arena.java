@@ -136,6 +136,11 @@ public final class Arena {
     private static final int WAITING_FOR_COLOR_TICKS = 20; // One-second floor reveal between rounds
     private static final int MEMORY_REVEAL_TICKS = 100; // Starts at 5 seconds; shortens as the match progresses
     private static final int MEMORY_FIND_START_TICKS = 160; // First round: 8 seconds to find the colour before the floor falls
+    private static final int SPLEEF_RING_COLOR_INTERVAL_TICKS = 200; // Change ring colour every 10 seconds.
+    private static final DyeColor[] SPLEEF_RING_COLORS = {
+            DyeColor.CYAN, DyeColor.LIGHT_BLUE, DyeColor.BLUE,
+            DyeColor.PURPLE, DyeColor.MAGENTA, DyeColor.PINK
+    };
 
     private int getMemoryRevealDurationTicks(int roundNumber) {
         return Math.max(40, MEMORY_REVEAL_TICKS - Math.max(0, roundNumber - 1) * 2);
@@ -263,6 +268,9 @@ public final class Arena {
     private final Map<UUID, String> spleefOriginalTeams = new HashMap<>();
     private final Map<UUID, String> spleefTeamPlayerNames = new HashMap<>();
     private String spleefCollisionTeamName;
+    private int spleefElapsedTicks;
+    private int spleefRingColorIndex = -1;
+    private boolean spleefBrandTransitioned;
     private final Set<DyeColor> palette = EnumSet.noneOf(DyeColor.class);
     private final Random random = new Random();
 
@@ -324,6 +332,10 @@ public final class Arena {
     private boolean selectedMusicWasRandom;
     private Objective sidebarObjective;
     private Objective previousSidebarObjective;
+    /** Private sidebar objectives let each Spleef player see their own Snow Dug count. */
+    private final Map<UUID, Objective> spleefSidebarObjectives = new HashMap<>();
+    private final Map<UUID, String> spleefSidebarStateCache = new HashMap<>();
+    private final Set<UUID> spleefSidebarObjectivesKnownByClient = new HashSet<>();
     private static final Map<UUID, Objective> lobbyStatsObjectives = new HashMap<>();
     private static final Set<UUID> lobbyStatsObjectivesKnownByClient = new HashSet<>();
     private static final Set<UUID> ACTIVE_LOBBY_STATS_VIEWERS = new HashSet<>();
@@ -466,15 +478,23 @@ public final class Arena {
     public boolean hasReturnLocation(UUID playerId) { return returnLocations.containsKey(playerId); }
 
     /** Match sidebar is visible only to enrolled players physically inside this arena during a live match. */
+    private Objective getMatchSidebarObjective(UUID playerId) {
+        return gameMode == GameMode.SPLEEF
+                ? spleefSidebarObjectives.get(playerId) : sidebarObjective;
+    }
+
     public boolean shouldShowMatchSidebarTo(ServerPlayer player) {
-        return player != null && sidebarObjective != null && phase != Phase.FINISHING
+        if (player == null) return false;
+        return getMatchSidebarObjective(player.getUUID()) != null && phase != Phase.FINISHING
                 && isGameInProgress() && players.contains(player.getUUID());
     }
 
     public void sendMatchSidebarTo(ServerPlayer player) {
-        if (player != null && sidebarObjective != null) {
+        if (player == null) return;
+        Objective objective = getMatchSidebarObjective(player.getUUID());
+        if (objective != null) {
             player.connection.send(new ClientboundSetDisplayObjectivePacket(
-                    DisplaySlot.SIDEBAR, sidebarObjective));
+                    DisplaySlot.SIDEBAR, objective));
         }
     }
 
@@ -882,6 +902,8 @@ public final class Arena {
 
     public void handleLogout(ServerPlayer player) {
         lobbyStatsObjectivesKnownByClient.remove(player.getUUID());
+        spleefSidebarObjectivesKnownByClient.remove(player.getUUID());
+        spleefSidebarStateCache.remove(player.getUUID());
         ACTIVE_LOBBY_STATS_VIEWERS.remove(player.getUUID());
         podiumFreezeTicks.remove(player.getUUID());
         podiumFreezePositions.remove(player.getUUID());
@@ -1517,6 +1539,16 @@ public final class Arena {
         }
     }
 
+    private void updateSpleefRingColor() {
+        if (level == null || gameMode != GameMode.SPLEEF || phase != Phase.SPLEEF
+                || originalArenaAccentSnapshot.isEmpty()) return;
+        int colorIndex = (spleefElapsedTicks / SPLEEF_RING_COLOR_INTERVAL_TICKS)
+                % SPLEEF_RING_COLORS.length;
+        if (colorIndex == spleefRingColorIndex) return;
+        spleefRingColorIndex = colorIndex;
+        updateArenaAccents(SPLEEF_RING_COLORS[colorIndex]);
+    }
+
     private void restoreOriginalArenaAccents() {
         if (level == null) return;
         // Keep the white indicator positions cached between matches. Clearing
@@ -1542,7 +1574,7 @@ public final class Arena {
         boolean memoryRevealTarget = gameMode == GameMode.MEMORY
                 && phase == Phase.MEMORY_REVEAL && targetColor != null;
         boolean spleefBrandVisible = gameMode == GameMode.SPLEEF
-                && (phase == Phase.SPLEEF || phase == Phase.FINISHING);
+                && (phase == Phase.SPLEEF || phase == Phase.FINISHING || spleefBrandTransitioned);
         double x = displayCenter.getX() + 0.5 + getTargetDisplayFrontX();
         double y = displayCenter.getY() + 2.2;
         double z = displayCenter.getZ() + 0.5 + getTargetDisplayFrontZ();
@@ -3081,11 +3113,19 @@ public final class Arena {
                     phase = Phase.WAITING;
                     timerTicks = 0;
                     stopMusic();
+                    if (spleefBrandTransitioned) {
+                        spleefBrandTransitioned = false;
+                        updateArenaWelcomeDisplay();
+                    }
                     break;
                 }
                 timerTicks--;
                 // Fade smoothly to black over the final three seconds before teleporting.
                 if (timerTicks == 60) {
+                    if (gameMode == GameMode.SPLEEF) {
+                        spleefBrandTransitioned = true;
+                        updateArenaWelcomeDisplay();
+                    }
                     Track introTrack = selectedMusicTrackId == null ? null : MusicTrackManager.get(id, selectedMusicTrackId);
                     String introTitle = introTrack == null ? "" : introTrack.name();
                     String introArtist = introTrack == null ? "" : introTrack.artist();
@@ -3135,6 +3175,8 @@ public final class Arena {
                 }
             }
             case SPLEEF -> {
+                spleefElapsedTicks++;
+                updateSpleefRingColor();
                 if (soloMode ? alive.isEmpty() : alive.size() <= 1) declareWinner();
             }
             case PREPARE -> {
@@ -3349,6 +3391,9 @@ public final class Arena {
         round = 0;
         phase = Phase.SPLEEF;
         timerTicks = 0;
+        spleefElapsedTicks = 0;
+        spleefRingColorIndex = -1;
+        updateSpleefRingColor();
         updateArenaWelcomeDisplay();
         broadcast(Component.literal("SPLEEF STARTET! Grav snøen under motstanderne – siste spiller igjen vinner!")
                 .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
@@ -4222,6 +4267,13 @@ public final class Arena {
     }
 
     private void showScoreboard(MinecraftServer server) {
+        if (gameMode == GameMode.SPLEEF) {
+            sidebarObjective = null;
+            previousSidebarObjective = null;
+            spleefSidebarStateCache.clear();
+            updateScoreboard(server);
+            return;
+        }
         Scoreboard scoreboard = server.getScoreboard();
         Objective current = scoreboard.getObjective("bp_match");
         if (current == null) {
@@ -4242,6 +4294,10 @@ public final class Arena {
     }
 
     private void updateScoreboard(MinecraftServer server) {
+        if (gameMode == GameMode.SPLEEF) {
+            updateSpleefScoreboards(server);
+            return;
+        }
         if (sidebarObjective == null) return;
         sidebarObjective.setDisplayName(arenaBrand());
         Scoreboard scoreboard = server.getScoreboard();
@@ -4334,7 +4390,89 @@ public final class Arena {
         }
     }
 
+    private void updateSpleefScoreboards(MinecraftServer server) {
+        Scoreboard scoreboard = server.getScoreboard();
+        String arenaToken = Integer.toUnsignedString(id.hashCode(), 36);
+        if (arenaToken.length() > 4) arenaToken = arenaToken.substring(0, 4);
+
+        for (UUID uuid : players) {
+            ServerPlayer viewer = server.getPlayerList().getPlayer(uuid);
+            if (viewer == null) continue;
+
+            Objective objective = spleefSidebarObjectives.get(uuid);
+            if (objective == null) {
+                String uuidHex = uuid.toString().replace("-", "");
+                String objectiveId = "bps" + arenaToken + uuidHex.substring(0, 8);
+                objective = scoreboard.getObjective(objectiveId);
+                if (objective == null) {
+                    objective = scoreboard.addObjective(objectiveId, ObjectiveCriteria.DUMMY,
+                            arenaBrand(), ObjectiveCriteria.RenderType.INTEGER, false, null);
+                }
+                spleefSidebarObjectives.put(uuid, objective);
+            }
+
+            Component title = arenaBrand();
+            objective.setDisplayName(title);
+            int blocksDug = spleefBlocksBroken.getOrDefault(uuid, 0);
+            String state = title.getString() + "|" + alive.size() + "|" + blocksDug;
+            boolean knownByClient = spleefSidebarObjectivesKnownByClient.contains(uuid);
+            if (!knownByClient) {
+                viewer.connection.send(new ClientboundSetObjectivePacket(
+                        objective, ClientboundSetObjectivePacket.METHOD_ADD));
+                spleefSidebarObjectivesKnownByClient.add(uuid);
+            } else if (!state.equals(spleefSidebarStateCache.get(uuid))) {
+                viewer.connection.send(new ClientboundSetObjectivePacket(
+                        objective, ClientboundSetObjectivePacket.METHOD_CHANGE));
+            }
+
+            if (!state.equals(spleefSidebarStateCache.get(uuid))) {
+                Component[] lines = {
+                        Component.literal(" "),
+                        Component.literal("Players Alive").withStyle(ChatFormatting.RED, ChatFormatting.BOLD),
+                        Component.literal(alive.size() + (alive.size() == 1 ? " Player" : " Players"))
+                                .withStyle(ChatFormatting.WHITE),
+                        Component.literal(" "),
+                        Component.literal("Snow Dug:").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
+                        Component.literal(blocksDug + " Blocks").withStyle(ChatFormatting.WHITE)
+                };
+
+                String uuidHex = uuid.toString().replace("-", "").substring(0, 16);
+                for (int i = 0; i < lines.length; i++) {
+                    StringBuilder hiddenEntry = new StringBuilder();
+                    for (int n = 0; n < uuidHex.length(); n++) {
+                        hiddenEntry.append('\u00A7').append(uuidHex.charAt(n));
+                    }
+                    hiddenEntry.append('\u00A7').append("0123456789abcdef".charAt(i));
+                    String entryName = hiddenEntry.toString();
+                    int scoreValue = lines.length - i;
+                    ScoreAccess score = scoreboard.getOrCreatePlayerScore(
+                            ScoreHolder.forNameOnly(entryName), objective);
+                    score.set(scoreValue);
+                    score.display(lines[i]);
+                    score.numberFormatOverride(BlankFormat.INSTANCE);
+                    viewer.connection.send(new ClientboundSetScorePacket(entryName, objective.getName(),
+                            scoreValue, Optional.of(lines[i]), Optional.of(BlankFormat.INSTANCE)));
+                }
+                spleefSidebarStateCache.put(uuid, state);
+            }
+
+            viewer.connection.send(new ClientboundSetDisplayObjectivePacket(DisplaySlot.SIDEBAR, objective));
+        }
+    }
+
     private void hideScoreboard(MinecraftServer server) {
+        if (gameMode == GameMode.SPLEEF) {
+            for (UUID uuid : players) {
+                ServerPlayer participant = server.getPlayerList().getPlayer(uuid);
+                if (participant == null) continue;
+                Objective lobbyObjective = ACTIVE_LOBBY_STATS_VIEWERS.contains(uuid)
+                        ? lobbyStatsObjectives.get(uuid) : null;
+                participant.connection.send(new ClientboundSetDisplayObjectivePacket(
+                        DisplaySlot.SIDEBAR, lobbyObjective));
+                spleefSidebarStateCache.remove(uuid);
+            }
+            return;
+        }
         if (sidebarObjective == null) return;
         // Clear the match sidebar only for this arena's participants. Other arenas
         // manage their own participants and must not have their sidebar cleared here.
@@ -5110,6 +5248,7 @@ public final class Arena {
             lastPodiumPlayers.clear();
             broadcast(Component.literal("DEBUG MODE fullført: " + round + " runder testet. Ingen spillerstatistikk ble endret.")
                     .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
+            if (gameMode == GameMode.SPLEEF) spleefBrandTransitioned = false;
             phase = Phase.FINISHING;
             timerTicks = 120;
             if (gameMode == GameMode.SPLEEF) updateArenaWelcomeDisplay();
@@ -5320,6 +5459,7 @@ public final class Arena {
                     .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH));
         }
         Podium2Manager.publishResults(level.getServer(), lastPodiumPlayers);
+        if (gameMode == GameMode.SPLEEF) spleefBrandTransitioned = false;
         phase = Phase.FINISHING;
         timerTicks = 120;
         if (gameMode == GameMode.SPLEEF) updateArenaWelcomeDisplay();
@@ -5417,6 +5557,10 @@ public final class Arena {
         slipperyMomentum.clear();
         colorHuntColors.clear();
         gameMode = GameMode.BLOCKPARTY;
+        spleefBrandTransitioned = false;
+        spleefElapsedTicks = 0;
+        spleefRingColorIndex = -1;
+        spleefSidebarStateCache.clear();
         matchStartTick = 0L;
         phase = Phase.WAITING;
         timerTicks = 0;
@@ -5840,7 +5984,7 @@ public final class Arena {
 
     /** Same six-colour brand treatment, switching to Spleef only during its live match. */
     private MutableComponent arenaBrand() {
-        if (gameMode == GameMode.SPLEEF && phase == Phase.SPLEEF) {
+        if (gameMode == GameMode.SPLEEF && (phase == Phase.SPLEEF || spleefBrandTransitioned)) {
             return Component.literal("S").withStyle(ChatFormatting.AQUA)
                     .append(Component.literal("p").withStyle(ChatFormatting.GREEN))
                     .append(Component.literal("l").withStyle(ChatFormatting.YELLOW))
