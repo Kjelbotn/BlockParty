@@ -161,7 +161,7 @@ public final class MusicVotingMenu extends AbstractContainerMenu {
         boolean hasModeVote = arena.hasGameModeVote(viewerId);
         addModeVote(MEMORY_MODE_SLOT, Items.BOOK, "Memory",
                 Arena.GameMode.MEMORY, selectedMode, hasModeVote);
-        addModeVote(SPLEEF_MODE_SLOT, Items.SNOWBALL, "Spleef",
+        addModeVote(SPLEEF_MODE_SLOT, Items.NETHERITE_SHOVEL, "Spleef",
                 Arena.GameMode.SPLEEF, selectedMode, hasModeVote);
         addModeVote(BLOCKPARTY_MODE_SLOT, Items.NETHER_STAR, "Standard",
                 Arena.GameMode.BLOCKPARTY, selectedMode, hasModeVote);

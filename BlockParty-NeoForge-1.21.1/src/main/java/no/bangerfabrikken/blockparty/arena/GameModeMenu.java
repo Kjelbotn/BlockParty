@@ -48,7 +48,7 @@ final class GameModeMenu extends ChestMenu {
                 "Flest stemmer vinner. Stemmer nullstilles etter hver match.");
         add(10, Items.BOOK, (hasVoted && current == Arena.GameMode.MEMORY ? "✓ " : "") + "Memory",
                 "Husk riktig farge før gulvet blir grått. Tiden blir kortere utover i matchen. Stemmer: " + memoryVotes + ".");
-        add(12, Items.SNOWBALL, (hasVoted && current == Arena.GameMode.SPLEEF ? "✓ " : "") + "Spleef",
+        add(12, Items.NETHERITE_SHOVEL, (hasVoted && current == Arena.GameMode.SPLEEF ? "✓ " : "") + "Spleef",
                 "Grav snøblokker under motstanderne. Siste spiller igjen vinner! Stemmer: " + spleefVotes + ".");
         add(14, Items.NETHER_STAR, (hasVoted && current == Arena.GameMode.BLOCKPARTY ? "✓ " : "") + "Standard",
                 "BlockParty med målblokk i hånden. Stemmer: " + blockPartyVotes + ".");
