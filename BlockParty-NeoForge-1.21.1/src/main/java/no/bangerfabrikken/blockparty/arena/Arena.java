@@ -3404,8 +3404,7 @@ public final class Arena {
         updateSpleefRingColor();
         updateArenaWelcomeDisplay();
         showScoreboard(server);
-        broadcast(Component.literal("SPLEEF STARTET! Grav snøen under motstanderne – siste spiller igjen vinner!")
-                .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+        broadcast(Component.literal("Lykke til!").withStyle(ChatFormatting.WHITE));
         updateScoreboard(server);
     }
 
@@ -5403,6 +5402,10 @@ public final class Arena {
             ServerPlayer participant = level.getServer().getPlayerList().getPlayer(participantId);
             if (participant != null) {
                 PlayerStatsManager.recordMatchPlayed(level.getServer(), participant, lastPodiumPlayers.contains(participantId));
+                if (gameMode == GameMode.SPLEEF) {
+                    int spleefReward = winner != null && participantId.equals(winner.getUUID()) ? 100 : 25;
+                    PlayerStatsManager.addPoints(level.getServer(), participant, spleefReward);
+                }
                 AchievementManager.record(participant, "matches", 1);
                 if (winner == null || !participantId.equals(winner.getUUID())) {
                     AchievementManager.record(participant, "losses", 1);
@@ -5506,6 +5509,12 @@ public final class Arena {
                         Component.literal("Snow Dug: ").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
                                 .append(Component.literal(blocksDug + " Blocks").withStyle(ChatFormatting.WHITE)),
                         snowDugText, headingWidth));
+                int spleefReward = winner != null && uuid.equals(winner.getUUID()) ? 100 : 25;
+                String rewardText = "Points Earned: +" + spleefReward;
+                participant.sendSystemMessage(centerWithinDivider(
+                        Component.literal("Points Earned: ").withStyle(ChatFormatting.GRAY)
+                                .append(Component.literal("+" + spleefReward).withStyle(ChatFormatting.GREEN)),
+                        rewardText, headingWidth));
             } else {
                 participant.sendSystemMessage(centerWithinDivider(
                         Component.literal("Runder overlevd: ").withStyle(ChatFormatting.GRAY)
@@ -6057,15 +6066,20 @@ public final class Arena {
         return String.format(Locale.ROOT, "%.1f", ticks / 20.0);
     }
 
+    /** Six-colour Spleef brand shared by the physical sign and Spleef chat messages. */
+    private static MutableComponent spleefBrand() {
+        return Component.literal("S").withStyle(ChatFormatting.AQUA)
+                .append(Component.literal("p").withStyle(ChatFormatting.GREEN))
+                .append(Component.literal("l").withStyle(ChatFormatting.YELLOW))
+                .append(Component.literal("e").withStyle(ChatFormatting.GOLD))
+                .append(Component.literal("e").withStyle(ChatFormatting.RED))
+                .append(Component.literal("f").withStyle(ChatFormatting.DARK_AQUA));
+    }
+
     /** Same six-colour brand treatment, switching to Spleef only during its live match. */
     private MutableComponent arenaBrand() {
         if (gameMode == GameMode.SPLEEF && (phase == Phase.SPLEEF || spleefBrandTransitioned)) {
-            return Component.literal("S").withStyle(ChatFormatting.AQUA)
-                    .append(Component.literal("p").withStyle(ChatFormatting.GREEN))
-                    .append(Component.literal("l").withStyle(ChatFormatting.YELLOW))
-                    .append(Component.literal("e").withStyle(ChatFormatting.GOLD))
-                    .append(Component.literal("e").withStyle(ChatFormatting.RED))
-                    .append(Component.literal("f").withStyle(ChatFormatting.DARK_AQUA));
+            return spleefBrand();
         }
         return blockPartyBrand();
     }
@@ -6120,11 +6134,18 @@ public final class Arena {
         }
     }
 
+    private Component withArenaMessagePrefix(Component message) {
+        if (gameMode != GameMode.SPLEEF) return withBlockPartyPrefix(message);
+        return spleefBrand()
+                .append(Component.literal(" | ").withStyle(ChatFormatting.DARK_GRAY))
+                .append(message);
+    }
+
     public void broadcast(Component message) {
         if (level == null) return;
         for (UUID uuid : players) {
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(uuid);
-            if (player != null) player.sendSystemMessage(withBlockPartyPrefix(message));
+            if (player != null) player.sendSystemMessage(withArenaMessagePrefix(message));
         }
     }
 
