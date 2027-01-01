@@ -536,7 +536,7 @@ public final class Arena {
     public boolean handleOutOfBoundsDeath(ServerPlayer player) {
         if (player == null || level == null || player.serverLevel() != level || !alive.contains(player.getUUID())
                 || !isGameInProgress() || pos1 == null) return false;
-        double eliminationY = pos1.getY() - 3.0;
+        double eliminationY = pos1.getY() - (gameMode == GameMode.SPLEEF ? 1.0 : 3.0);
         // Lucky Landing is strictly a fall rescue: never consume it for ordinary
         // eliminations, wrong-colour tiles, or death checks while still above the pit.
         if (player.getY() > eliminationY) return false;
@@ -3029,7 +3029,7 @@ public final class Arena {
                     rescueWithLuckyLanding(active);
                     continue;
                 }
-                double fallThreshold = pos1.getY() - 3.0;
+                double fallThreshold = pos1.getY() - (gameMode == GameMode.SPLEEF ? 1.0 : 3.0);
                 if (gameMode == GameMode.SPLEEF
                         ? active.getY() <= fallThreshold
                         : (isOutsidePlayableFloor(active) || active.getY() <= fallThreshold)) {
