@@ -4525,7 +4525,7 @@ public final class Arena {
                         Component.literal(alive.size() + (alive.size() == 1 ? " Player" : " Players"))
                                 .withStyle(ChatFormatting.WHITE),
                         Component.literal(" "),
-                        Component.literal("Snøblokker gravd:").withStyle(ChatFormatting.AQUA),
+                        Component.literal("Blokker Gravd").withStyle(style -> style.withColor(ChatFormatting.AQUA).withBold(false).withItalic(false)),
                         Component.literal(blocksDug + " blokker").withStyle(ChatFormatting.WHITE)
                 };
 
