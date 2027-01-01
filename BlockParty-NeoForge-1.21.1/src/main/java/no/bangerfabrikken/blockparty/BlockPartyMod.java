@@ -403,7 +403,9 @@ public final class BlockPartyMod {
         if (!protectedLobbyControl && !protectedMatchItem) return;
 
         if (inActiveMatch) {
-            if (no.bangerfabrikken.blockparty.arena.Arena.isTargetColorBlock(stack) || concreteDuringMatch) {
+            if (matchArena.isActiveSpleefPlayer(player) && matchArena.isSpleefShovel(stack)) {
+                matchArena.restoreSpleefShovel(player);
+            } else if (no.bangerfabrikken.blockparty.arena.Arena.isTargetColorBlock(stack) || concreteDuringMatch) {
                 // Keep the target block in its fixed centre hotbar slot, never slot 1.
                 matchArena.restoreTossedTargetBlock(player, stack);
             }

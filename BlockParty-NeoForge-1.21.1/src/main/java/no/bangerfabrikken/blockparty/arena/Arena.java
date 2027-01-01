@@ -1107,7 +1107,7 @@ public final class Arena {
 
         hideLobbyLeaderboard();
         hideLobbyStatsSidebar(server);
-        showScoreboard(server);
+        if (gameMode != GameMode.SPLEEF) showScoreboard(server);
         phase = Phase.TELEPORT_COUNTDOWN;
         boolean daseduftOpening = "daseduft_i_luften".equals(selectedMusicTrackId);
         // The spoken-count-in track uses its own countdown and is scheduled separately.
@@ -1457,11 +1457,10 @@ public final class Arena {
             return;
         }
 
-        // Only the two specified world-height courses are colour indicators.
-        // A block is eligible only if it is WHITE_CONCRETE at capture time.
-        // Every other height and every non-white block is left completely alone.
+        // The configured cuboid is the authority for the indicator ring. Scan its
+        // full Y range; fixed world heights missed rings built higher or lower.
         for (int x = ringMinX; x <= ringMaxX; x++) {
-            for (int y : new int[]{249, 250}) {
+            for (int y = ringMinY; y <= ringMaxY; y++) {
                 for (int z = ringMinZ; z <= ringMaxZ; z++) {
                     BlockPos ringBlock = new BlockPos(x, y, z);
                     BlockState ringState = level.getBlockState(ringBlock);
@@ -3179,6 +3178,10 @@ public final class Arena {
                 }
             }
             case SPLEEF -> {
+                for (UUID uuid : new ArrayList<>(alive)) {
+                    ServerPlayer participant = server.getPlayerList().getPlayer(uuid);
+                    if (participant != null) enforceSpleefShovel(participant);
+                }
                 spleefElapsedTicks++;
                 updateSpleefRingColor();
                 if (soloMode ? alive.isEmpty() : alive.size() <= 1) declareWinner();
@@ -3379,12 +3382,7 @@ public final class Arena {
             ServerPlayer player = server.getPlayerList().getPlayer(uuid);
             if (player == null) continue;
             player.getInventory().clearContent();
-            ItemStack shovel = new ItemStack(Items.NETHERITE_SHOVEL);
-            shovel.set(DataComponents.CUSTOM_NAME, Component.literal("Spleef-spade")
-                    .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
-            shovel.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
-                    .getOrThrow(Enchantments.EFFICIENCY), 5);
-            player.getInventory().setItem(0, shovel);
+            player.getInventory().setItem(0, createSpleefShovel());
             player.getInventory().selected = 0;
             PacketDistributor.sendToPlayer(player, new BlockPartyHudPayload(false));
             player.setGameMode(GameType.SURVIVAL);
@@ -3397,11 +3395,84 @@ public final class Arena {
         timerTicks = 0;
         spleefElapsedTicks = 0;
         spleefRingColorIndex = -1;
+        captureArenaAccents();
+        if (originalArenaAccentSnapshot.isEmpty()) {
+            BlockPartyMod.LOGGER.warn("Spleef ring animation has no captured white-concrete blocks for arena '{}'. "
+                    + "Check the configured colour-ring corners ({} to {}).",
+                    id, colorRingPos1, colorRingPos2);
+        }
         updateSpleefRingColor();
         updateArenaWelcomeDisplay();
+        showScoreboard(server);
         broadcast(Component.literal("SPLEEF STARTET! Grav snøen under motstanderne – siste spiller igjen vinner!")
                 .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
         updateScoreboard(server);
+    }
+
+    private ItemStack createSpleefShovel() {
+        ItemStack shovel = new ItemStack(Items.NETHERITE_SHOVEL);
+        shovel.set(DataComponents.CUSTOM_NAME, Component.literal("Spleef-spade")
+                .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+        shovel.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .getOrThrow(Enchantments.EFFICIENCY), 5);
+        return shovel;
+    }
+
+    public boolean isSpleefShovel(ItemStack stack) {
+        return stack != null && !stack.isEmpty() && stack.is(Items.NETHERITE_SHOVEL)
+                && stack.has(DataComponents.CUSTOM_NAME)
+                && "Spleef-spade".equals(stack.getHoverName().getString());
+    }
+
+    public boolean isActiveSpleefPlayer(ServerPlayer player) {
+        return player != null && gameMode == GameMode.SPLEEF && phase == Phase.SPLEEF
+                && alive.contains(player.getUUID()) && players.contains(player.getUUID())
+                && player.serverLevel() == level;
+    }
+
+    public void restoreSpleefShovel(ServerPlayer player) {
+        enforceSpleefShovel(player);
+    }
+
+    /** Recover the match-owned shovel from any inventory/container slot or cursor. */
+    private void enforceSpleefShovel(ServerPlayer player) {
+        if (!isActiveSpleefPlayer(player)) return;
+        ItemStack shovel = player.getInventory().getItem(0);
+        boolean found = isSpleefShovel(shovel);
+        boolean changed = false;
+
+        if (player.containerMenu != null) {
+            ItemStack carried = player.containerMenu.getCarried();
+            if (isSpleefShovel(carried)) {
+                if (!found) { shovel = carried.copy(); found = true; }
+                player.containerMenu.setCarried(ItemStack.EMPTY);
+                changed = true;
+            }
+            for (net.minecraft.world.inventory.Slot slot : player.containerMenu.slots) {
+                ItemStack candidate = slot.getItem();
+                if (!isSpleefShovel(candidate) || (found && candidate == shovel)) continue;
+                if (!found) { shovel = candidate.copy(); found = true; }
+                slot.set(ItemStack.EMPTY);
+                slot.setChanged();
+                changed = true;
+            }
+        }
+
+        if (!found) { shovel = createSpleefShovel(); changed = true; }
+        if (player.getInventory().getItem(0) != shovel) {
+            player.getInventory().setItem(0, shovel);
+            changed = true;
+        }
+        if (player.getInventory().selected != 0) {
+            player.getInventory().selected = 0;
+            player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket(0));
+            changed = true;
+        }
+        if (changed) {
+            player.getInventory().setChanged();
+            if (player.containerMenu != null) player.containerMenu.broadcastChanges();
+            if (player.inventoryMenu != player.containerMenu) player.inventoryMenu.broadcastChanges();
+        }
     }
 
     /**
