@@ -63,6 +63,7 @@ import net.minecraft.world.scores.ScoreAccess;
 import net.minecraft.world.scores.ScoreHolder;
 import net.minecraft.world.scores.Scoreboard;
 import net.minecraft.world.scores.PlayerTeam;
+import net.minecraft.world.scores.Team;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RedstoneLampBlock;
@@ -3355,13 +3356,13 @@ public final class Arena {
         Scoreboard scoreboard = server.getScoreboard();
         if (spleefCollisionTeamName == null) {
             String base = "bpSpleef" + Integer.toUnsignedString(id.hashCode(), 36);
-            spleefCollisionTeamName = base.length() <= 16 ? base : base.substring(0, 16);
+            String candidate = base.substring(0, Math.min(16, base.length()));
             int suffix = 1;
-            while (scoreboard.getPlayerTeam(spleefCollisionTeamName) != null
-                    && !scoreboard.getPlayerTeam(spleefCollisionTeamName).getName().equals(spleefCollisionTeamName)) {
+            while (scoreboard.getPlayerTeam(candidate) != null) {
                 String tail = Integer.toString(suffix++, 36);
-                spleefCollisionTeamName = base.substring(0, Math.min(base.length(), 16 - tail.length())) + tail;
+                candidate = base.substring(0, Math.min(base.length(), 16 - tail.length())) + tail;
             }
+            spleefCollisionTeamName = candidate;
         }
         PlayerTeam noCollisionTeam = scoreboard.getPlayerTeam(spleefCollisionTeamName);
         if (noCollisionTeam == null) noCollisionTeam = scoreboard.addPlayerTeam(spleefCollisionTeamName);
