@@ -484,9 +484,14 @@ public final class Arena {
     }
 
     public boolean shouldShowMatchSidebarTo(ServerPlayer player) {
-        if (player == null) return false;
-        return getMatchSidebarObjective(player.getUUID()) != null && phase != Phase.FINISHING
-                && isGameInProgress() && players.contains(player.getUUID());
+        if (player == null || !players.contains(player.getUUID())) return false;
+        // Spleef has no scoreboard during the post-vote lobby countdown or the
+        // teleport/music transition. Its personal sidebar begins only when the
+        // actual Spleef match phase starts.
+        if (gameMode == GameMode.SPLEEF) {
+            return phase == Phase.SPLEEF && spleefSidebarObjectives.get(player.getUUID()) != null;
+        }
+        return sidebarObjective != null && phase != Phase.FINISHING && isGameInProgress();
     }
 
     public void sendMatchSidebarTo(ServerPlayer player) {
@@ -3404,7 +3409,7 @@ public final class Arena {
         updateSpleefRingColor();
         updateArenaWelcomeDisplay();
         showScoreboard(server);
-        broadcast(Component.literal("Lykke til!").withStyle(ChatFormatting.WHITE));
+        broadcast(Component.literal("Lykke til!").withStyle(ChatFormatting.GREEN));
         updateScoreboard(server);
     }
 
@@ -5510,9 +5515,9 @@ public final class Arena {
                                 .append(Component.literal(blocksDug + " Blocks").withStyle(ChatFormatting.WHITE)),
                         snowDugText, headingWidth));
                 int spleefReward = winner != null && uuid.equals(winner.getUUID()) ? 100 : 25;
-                String rewardText = "Points Earned: +" + spleefReward;
+                String rewardText = "Poeng opptjent: +" + spleefReward;
                 participant.sendSystemMessage(centerWithinDivider(
-                        Component.literal("Points Earned: ").withStyle(ChatFormatting.GRAY)
+                        Component.literal("Poeng opptjent: ").withStyle(ChatFormatting.GRAY)
                                 .append(Component.literal("+" + spleefReward).withStyle(ChatFormatting.GREEN)),
                         rewardText, headingWidth));
             } else {
@@ -5589,10 +5594,13 @@ public final class Arena {
             teleportToLobby(player);
             showLobbyStatsSidebar(player);
             player.inventoryMenu.broadcastChanges();
-            sendSystemMessage(player, Component.literal("Takk for at du spilte BlockParty!")
-                    .withStyle(ChatFormatting.GREEN));
-            sendSystemMessage(player, Component.literal("Trykk på stjernen for å bli med på neste runde!")
-                    .withStyle(ChatFormatting.GREEN));
+            String thankYou = gameMode == GameMode.SPLEEF
+                    ? "Takk for at du spilte Spleef!" : "Takk for at du spilte BlockParty!";
+            String nextMatch = gameMode == GameMode.SPLEEF
+                    ? "Trykk på stjernen for å bli med på neste Spleef-match!"
+                    : "Trykk på stjernen for å bli med på neste runde!";
+            sendSystemMessage(player, Component.literal(thankYou).withStyle(ChatFormatting.GREEN));
+            sendSystemMessage(player, Component.literal(nextMatch).withStyle(ChatFormatting.GREEN));
         }
 
         // The legacy physical winner podium is retired. Everyone stays in the lobby;
@@ -6107,8 +6115,8 @@ public final class Arena {
         return blockPartyPrefix().append(message);
     }
 
-    private static void sendSystemMessage(ServerPlayer player, Component message) {
-        if (player != null) player.sendSystemMessage(withBlockPartyPrefix(message));
+    private void sendSystemMessage(ServerPlayer player, Component message) {
+        if (player != null) player.sendSystemMessage(withArenaMessagePrefix(message));
     }
 
     private static void sendMatchToast(ServerPlayer player, String heading, String message,
