@@ -5654,7 +5654,7 @@ public final class Arena {
     private boolean isGameInProgress() {
         return phase == Phase.COUNTDOWN || phase == Phase.TELEPORT_COUNTDOWN || phase == Phase.PREPARE || phase == Phase.FALL
                 || phase == Phase.WAITING_FOR_COLOR || phase == Phase.MEMORY_REVEAL
-                || phase == Phase.MEMORY_FIND || phase == Phase.FINISHING;
+                || phase == Phase.MEMORY_FIND || phase == Phase.SPLEEF || phase == Phase.FINISHING;
     }
 
     private void sendCountdownHud(MinecraftServer server, Iterable<UUID> recipients,
