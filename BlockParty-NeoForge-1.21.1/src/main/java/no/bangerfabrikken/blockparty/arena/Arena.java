@@ -4431,7 +4431,7 @@ public final class Arena {
         int spleefBlocks = spleefBlocksBroken.getOrDefault(
                 profilePlayer == null ? new UUID(0L, 0L) : profilePlayer.getUUID(), 0);
         Component snowDugLine = Component.literal("Blokker gravd: ")
-                .withStyle(ChatFormatting.AQUA)
+                .withStyle(style -> style.withColor(ChatFormatting.AQUA).withBold(true).withItalic(false))
                 .append(Component.literal(spleefBlocks + " blokker")
                         .withStyle(ChatFormatting.WHITE));
 
@@ -4525,7 +4525,8 @@ public final class Arena {
                         Component.literal(alive.size() + (alive.size() == 1 ? " Player" : " Players"))
                                 .withStyle(ChatFormatting.WHITE),
                         Component.literal(" "),
-                        Component.literal("Blokker Gravd").withStyle(ChatFormatting.AQUA),
+                        Component.literal("Blokker Gravd")
+                                .withStyle(style -> style.withColor(ChatFormatting.AQUA).withBold(true).withItalic(false)),
                         Component.literal(blocksDug + " blokker").withStyle(ChatFormatting.WHITE)
                 };
 
@@ -5525,8 +5526,10 @@ public final class Arena {
             if (gameMode == GameMode.SPLEEF) {
                 String snowDugText = "Blokker gravd: " + blocksDug + " blokker";
                 participant.sendSystemMessage(centerWithinDivider(
-                        Component.literal("Blokker gravd: ").withStyle(ChatFormatting.GREEN)
-                                .append(Component.literal(blocksDug + " blokker").withStyle(ChatFormatting.WHITE)),
+                        Component.literal("Blokker gravd: ")
+                                .withStyle(style -> style.withColor(ChatFormatting.GREEN).withBold(true).withItalic(false))
+                                .append(Component.literal(blocksDug + " blokker")
+                                        .withStyle(style -> style.withColor(ChatFormatting.GREEN).withBold(false).withItalic(false))),
                         snowDugText, headingWidth));
                 int baseSpleefReward = winner != null && uuid.equals(winner.getUUID()) ? 100 : 25;
                 int blockMilestoneBonus = (blocksDug / 50) * 10;
