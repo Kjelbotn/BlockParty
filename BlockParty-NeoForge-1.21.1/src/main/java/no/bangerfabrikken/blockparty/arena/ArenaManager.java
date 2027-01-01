@@ -211,6 +211,15 @@ public final class ArenaManager {
         return false;
     }
 
+    /** Allow and count only valid snow-floor breaks made by active Spleef players. */
+    public boolean handleSpleefBlockBreak(ServerPlayer player, net.minecraft.core.BlockPos pos,
+                                          net.minecraft.world.level.block.state.BlockState state) {
+        for (Arena arena : arenas.values()) {
+            if (arena.handleSpleefBlockBreak(player, pos, state)) return true;
+        }
+        return false;
+    }
+
     /** Whether a location belongs to any configured BlockParty arena/lobby footprint. */
     public boolean isProtectedMobLocation(ServerLevel level, double x, double y, double z) {
         for (Arena arena : arenas.values()) {
