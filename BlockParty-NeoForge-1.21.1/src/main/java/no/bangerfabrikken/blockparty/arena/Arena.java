@@ -3547,7 +3547,12 @@ public final class Arena {
                 || !state.is(Blocks.SNOW_BLOCK) || pos.getY() != pos1.getY()
                 || !originalFloorSnapshot.containsKey(pos)
                 || !player.getMainHandItem().is(Items.NETHERITE_SHOVEL)) return false;
-        spleefBlocksBroken.merge(player.getUUID(), 1, Integer::sum);
+        int blocksDug = spleefBlocksBroken.merge(player.getUUID(), 1, Integer::sum);
+        if (!debugMode && blocksDug % 50 == 0) {
+            PlayerStatsManager.addPoints(level.getServer(), player, 10);
+            player.sendSystemMessage(withArenaMessagePrefix(
+                    Component.literal("50 blokker gravd! +10 poeng").withStyle(ChatFormatting.GREEN)));
+        }
         return true;
     }
 
@@ -4380,6 +4385,7 @@ public final class Arena {
 
     private void updateScoreboard(MinecraftServer server) {
         if (gameMode == GameMode.SPLEEF) {
+            if (phase != Phase.SPLEEF) return;
             updateSpleefScoreboards(server);
             return;
         }
@@ -4476,6 +4482,8 @@ public final class Arena {
     }
 
     private void updateSpleefScoreboards(MinecraftServer server) {
+        // Defense in depth: never send/re-show the personal Spleef sidebar outside live play.
+        if (phase != Phase.SPLEEF) return;
         Scoreboard scoreboard = server.getScoreboard();
         String arenaToken = Integer.toUnsignedString(id.hashCode(), 36);
         if (arenaToken.length() > 4) arenaToken = arenaToken.substring(0, 4);
@@ -5520,7 +5528,9 @@ public final class Arena {
                         Component.literal("Snow Dug: ").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
                                 .append(Component.literal(blocksDug + " Blocks").withStyle(ChatFormatting.WHITE)),
                         snowDugText, headingWidth));
-                int spleefReward = winner != null && uuid.equals(winner.getUUID()) ? 100 : 25;
+                int baseSpleefReward = winner != null && uuid.equals(winner.getUUID()) ? 100 : 25;
+                int blockMilestoneBonus = (blocksDug / 50) * 10;
+                int spleefReward = baseSpleefReward + blockMilestoneBonus;
                 String rewardText = "Poeng opptjent: +" + spleefReward;
                 participant.sendSystemMessage(centerWithinDivider(
                         Component.literal("Poeng opptjent: ").withStyle(ChatFormatting.GRAY)
