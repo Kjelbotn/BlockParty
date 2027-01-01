@@ -4430,7 +4430,7 @@ public final class Arena {
                 .withStyle(ChatFormatting.WHITE);
         int spleefBlocks = spleefBlocksBroken.getOrDefault(
                 profilePlayer == null ? new UUID(0L, 0L) : profilePlayer.getUUID(), 0);
-        Component snowDugLine = Component.literal("Snøblokker gravd: ")
+        Component snowDugLine = Component.literal("Blokker gravd: ")
                 .withStyle(ChatFormatting.AQUA)
                 .append(Component.literal(spleefBlocks + " blokker")
                         .withStyle(ChatFormatting.WHITE));
@@ -4525,7 +4525,7 @@ public final class Arena {
                         Component.literal(alive.size() + (alive.size() == 1 ? " Player" : " Players"))
                                 .withStyle(ChatFormatting.WHITE),
                         Component.literal(" "),
-                        Component.literal("Blokker Gravd").withStyle(style -> style.withColor(ChatFormatting.AQUA).withBold(false).withItalic(false)),
+                        Component.literal("Blokker Gravd").withStyle(ChatFormatting.AQUA),
                         Component.literal(blocksDug + " blokker").withStyle(ChatFormatting.WHITE)
                 };
 
@@ -5523,9 +5523,9 @@ public final class Arena {
             participant.sendSystemMessage(resultHeading);
             participant.sendSystemMessage(Component.empty());
             if (gameMode == GameMode.SPLEEF) {
-                String snowDugText = "Snøblokker gravd: " + blocksDug + " blokker";
+                String snowDugText = "Blokker gravd: " + blocksDug + " blokker";
                 participant.sendSystemMessage(centerWithinDivider(
-                        Component.literal("Snøblokker gravd: ").withStyle(ChatFormatting.AQUA)
+                        Component.literal("Blokker gravd: ").withStyle(ChatFormatting.GREEN)
                                 .append(Component.literal(blocksDug + " blokker").withStyle(ChatFormatting.WHITE)),
                         snowDugText, headingWidth));
                 int baseSpleefReward = winner != null && uuid.equals(winner.getUUID()) ? 100 : 25;
