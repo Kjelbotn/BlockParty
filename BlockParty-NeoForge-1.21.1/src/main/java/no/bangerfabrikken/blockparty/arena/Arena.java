@@ -5083,7 +5083,10 @@ public final class Arena {
             lastPodiumPlayers.add(uuid);
             ServerPlayer ranked = level.getServer().getPlayerList().getPlayer(uuid);
             String name = ranked != null ? ranked.getName().getString() : PlayerStatsManager.getRecord(uuid).name();
-            lastPodium.add(name + "  •  " + points.getOrDefault(uuid, 0) + " runder");
+            String resultLabel = gameMode == GameMode.SPLEEF
+                    ? spleefBlocksBroken.getOrDefault(uuid, 0) + " blokker"
+                    : points.getOrDefault(uuid, 0) + " runder";
+            lastPodium.add(name + "  •  " + resultLabel);
         }
         // A win streak counts consecutive match victories, never rounds survived.
         // Every participant other than the declared winner has lost this match.
