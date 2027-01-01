@@ -89,7 +89,7 @@ final class StageBoxController {
 
             // Match-end is a hard blackout. Only live gameplay and the dedicated
             // five-second pre-match cue may energize ordinary Stage Lights.
-            boolean playablePhase = "PREPARE".equals(phase)
+            boolean playablePhase = "PREPARE".equals(phase) || "SPLEEF".equals(phase)
                     || "MEMORY_REVEAL".equals(phase) || "MEMORY_FIND".equals(phase);
             boolean preMatchSequence = preMatchCountdownElapsedTicks >= 0
                     && preMatchCountdownElapsedTicks < 100;
@@ -290,7 +290,7 @@ final class StageBoxController {
             Constructor<?> fountainCtor = settingsClass.getConstructor(boolean.class, boolean.class,
                     int.class, int.class, int.class, int.class, int.class, int.class, int.class, int.class, int.class);
             int managedFountains = 0;
-            boolean showActive = ("PREPARE".equals(phase)
+            boolean showActive = ("PREPARE".equals(phase) || "SPLEEF".equals(phase)
                     || "MEMORY_REVEAL".equals(phase) || "MEMORY_FIND".equals(phase))
                     && preMatchCountdownElapsedTicks < 0;
             double fountainBeatTicks = bpm > 0 ? 1200.0 / bpm : 30.0;
@@ -354,7 +354,7 @@ final class StageBoxController {
                     int.class, int.class, int.class, int.class);
             boolean cueActive = preMatchCountdownElapsedTicks >= 0
                     && preMatchCountdownElapsedTicks < 100;
-            boolean liveShow = "PREPARE".equals(phase)
+            boolean liveShow = "PREPARE".equals(phase) || "SPLEEF".equals(phase)
                     || "MEMORY_REVEAL".equals(phase) || "MEMORY_FIND".equals(phase);
             double movementBeatTicks = bpm > 0 ? 1200.0 / bpm : 30.0;
             double movementBeatPosition = Math.max(0.0, gameTick - beatOffsetTicks) / movementBeatTicks;
