@@ -1539,7 +1539,8 @@ public final class Arena {
                 && (phase == Phase.PREPARE || phase == Phase.FALL) && targetColor != null;
         boolean memoryRevealTarget = gameMode == GameMode.MEMORY
                 && phase == Phase.MEMORY_REVEAL && targetColor != null;
-        boolean spleefBrandVisible = gameMode == GameMode.SPLEEF && phase == Phase.SPLEEF;
+        boolean spleefBrandVisible = gameMode == GameMode.SPLEEF
+                && (phase == Phase.SPLEEF || phase == Phase.FINISHING);
         double x = displayCenter.getX() + 0.5 + getTargetDisplayFrontX();
         double y = displayCenter.getY() + 2.2;
         double z = displayCenter.getZ() + 0.5 + getTargetDisplayFrontZ();
@@ -5102,7 +5103,7 @@ public final class Arena {
                     .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
             phase = Phase.FINISHING;
             timerTicks = 120;
-            updateArenaWelcomeDisplay();
+            if (gameMode == GameMode.SPLEEF) updateArenaWelcomeDisplay();
             return;
         }
         stopMusic();
@@ -5272,7 +5273,7 @@ public final class Arena {
         Podium2Manager.publishResults(level.getServer(), lastPodiumPlayers);
         phase = Phase.FINISHING;
         timerTicks = 120;
-        updateArenaWelcomeDisplay();
+        if (gameMode == GameMode.SPLEEF) updateArenaWelcomeDisplay();
     }
 
     public void stop(MinecraftServer server) {
