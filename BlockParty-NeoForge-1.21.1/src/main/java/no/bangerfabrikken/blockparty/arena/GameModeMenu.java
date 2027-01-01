@@ -43,14 +43,17 @@ final class GameModeMenu extends ChestMenu {
         int blockPartyVotes = arena.getGameModeVoteCount(Arena.GameMode.BLOCKPARTY);
         int memoryVotes = arena.getGameModeVoteCount(Arena.GameMode.MEMORY);
         int hardcoreVotes = arena.getGameModeVoteCount(Arena.GameMode.HARDCORE);
+        int spleefVotes = arena.getGameModeVoteCount(Arena.GameMode.SPLEEF);
         add(4, Items.COMPASS, "Stem på spillmodus",
                 "Flest stemmer vinner. Stemmer nullstilles etter hver match.");
-        add(11, Items.NETHER_STAR, (hasVoted && current == Arena.GameMode.BLOCKPARTY ? "✓ " : "") + "Standard",
+        add(10, Items.NETHER_STAR, (hasVoted && current == Arena.GameMode.BLOCKPARTY ? "✓ " : "") + "Standard",
                 "BlockParty med målblokk i hånden. Stemmer: " + blockPartyVotes + ".");
-        add(13, Items.IRON_SWORD, (hasVoted && current == Arena.GameMode.HARDCORE ? "✓ " : "") + "Hardcore",
+        add(12, Items.IRON_SWORD, (hasVoted && current == Arena.GameMode.HARDCORE ? "✓ " : "") + "Hardcore",
                 "Ingen målblokk i hånden. Følg målfargen på arena-skjermen. Stemmer: " + hardcoreVotes + ".");
-        add(15, Items.BOOK, (hasVoted && current == Arena.GameMode.MEMORY ? "✓ " : "") + "Memory",
+        add(14, Items.BOOK, (hasVoted && current == Arena.GameMode.MEMORY ? "✓ " : "") + "Memory",
                 "Husk riktig farge før gulvet blir grått. Tiden blir kortere utover i matchen. Stemmer: " + memoryVotes + ".");
+        add(16, Items.SNOWBALL, (hasVoted && current == Arena.GameMode.SPLEEF ? "✓ " : "") + "Spleef",
+                "Grav snøblokker under motstanderne. Siste spiller igjen vinner! Stemmer: " + spleefVotes + ".");
     }
 
     private ItemStack pane(net.minecraft.world.item.Item item) {
@@ -72,9 +75,10 @@ final class GameModeMenu extends ChestMenu {
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
         if (!(player instanceof ServerPlayer serverPlayer) || clickType != ClickType.PICKUP || button != 0) return;
         Arena.GameMode selected = switch (slotId) {
-            case 11 -> Arena.GameMode.BLOCKPARTY;
-            case 13 -> Arena.GameMode.HARDCORE;
-            case 15 -> Arena.GameMode.MEMORY;
+            case 10 -> Arena.GameMode.BLOCKPARTY;
+            case 12 -> Arena.GameMode.HARDCORE;
+            case 14 -> Arena.GameMode.MEMORY;
+            case 16 -> Arena.GameMode.SPLEEF;
             default -> null;
         };
         if (selected == null) return;
