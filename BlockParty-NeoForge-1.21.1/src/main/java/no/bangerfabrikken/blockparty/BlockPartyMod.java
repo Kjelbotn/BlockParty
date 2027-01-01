@@ -419,7 +419,8 @@ public final class BlockPartyMod {
     private void onBlockBreak(BlockEvent.BreakEvent event) {
         if (event.getPlayer() instanceof ServerPlayer player
                 && !player.hasPermissions(2)
-                && ArenaManager.get().isInsideAnyProtectedArea(player)) {
+                && ArenaManager.get().isInsideAnyProtectedArea(player)
+                && !ArenaManager.get().handleSpleefBlockBreak(player, event.getPos(), event.getState())) {
             event.setCanceled(true);
         }
     }
