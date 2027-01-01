@@ -257,6 +257,9 @@ public final class Arena {
     private final List<BlockPos> musicLightPositions = new ArrayList<>();
     private final Map<BlockPos, BlockState> floorSnapshot = new HashMap<>();
     private final Map<UUID, Integer> spleefBlocksBroken = new HashMap<>();
+    private final Map<UUID, String> spleefOriginalTeams = new HashMap<>();
+    private final Map<UUID, String> spleefTeamPlayerNames = new HashMap<>();
+    private String spleefCollisionTeamName;
     private final Set<DyeColor> palette = EnumSet.noneOf(DyeColor.class);
     private final Random random = new Random();
 
@@ -858,6 +861,7 @@ public final class Arena {
         } else if (wasMember && !teleport) {
             returnLocations.remove(uuid);
         }
+        restoreSpleefCollisionTeam(player.getServer().getScoreboard(), uuid, player.getScoreboardName());
         restorePlayerState(player);
 
         if (wasMember) {
@@ -3316,6 +3320,7 @@ public final class Arena {
             floorSnapshot.put(pos.immutable(), snow);
         }
         spleefBlocksBroken.clear();
+        enableSpleefNoCollision(server);
         for (UUID uuid : alive) {
             ServerPlayer player = server.getPlayerList().getPlayer(uuid);
             if (player == null) continue;
@@ -3339,6 +3344,61 @@ public final class Arena {
         broadcast(Component.literal("SPLEEF STARTET! Grav snøen under motstanderne – siste spiller igjen vinner!")
                 .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
         updateScoreboard(server);
+    }
+
+    /**
+     * Put all active Spleef participants on a temporary no-collision scoreboard team.
+     * This prevents vanilla player-body collision from pushing anyone across the snow.
+     * Their original scoreboard teams are restored when they leave or the match ends.
+     */
+    private void enableSpleefNoCollision(MinecraftServer server) {
+        Scoreboard scoreboard = server.getScoreboard();
+        if (spleefCollisionTeamName == null) {
+            String base = "bpSpleef" + Integer.toUnsignedString(id.hashCode(), 36);
+            spleefCollisionTeamName = base.length() <= 16 ? base : base.substring(0, 16);
+            int suffix = 1;
+            while (scoreboard.getPlayerTeam(spleefCollisionTeamName) != null
+                    && !scoreboard.getPlayerTeam(spleefCollisionTeamName).getName().equals(spleefCollisionTeamName)) {
+                String tail = Integer.toString(suffix++, 36);
+                spleefCollisionTeamName = base.substring(0, Math.min(base.length(), 16 - tail.length())) + tail;
+            }
+        }
+        PlayerTeam noCollisionTeam = scoreboard.getPlayerTeam(spleefCollisionTeamName);
+        if (noCollisionTeam == null) noCollisionTeam = scoreboard.addPlayerTeam(spleefCollisionTeamName);
+        noCollisionTeam.setCollisionRule(Team.CollisionRule.NEVER);
+        noCollisionTeam.setAllowFriendlyFire(false);
+
+        for (UUID uuid : alive) {
+            ServerPlayer player = server.getPlayerList().getPlayer(uuid);
+            if (player == null) continue;
+            PlayerTeam previousTeam = scoreboard.getPlayersTeam(player.getScoreboardName());
+            spleefOriginalTeams.put(uuid, previousTeam == null ? "" : previousTeam.getName());
+            spleefTeamPlayerNames.put(uuid, player.getScoreboardName());
+            scoreboard.addPlayerToTeam(player.getScoreboardName(), noCollisionTeam);
+        }
+    }
+
+    private void restoreSpleefCollisionTeam(Scoreboard scoreboard, UUID uuid, String playerName) {
+        String originalTeamName = spleefOriginalTeams.remove(uuid);
+        spleefTeamPlayerNames.remove(uuid);
+        if (originalTeamName == null) return;
+        scoreboard.removePlayerFromTeam(playerName);
+        if (!originalTeamName.isEmpty()) {
+            PlayerTeam originalTeam = scoreboard.getPlayerTeam(originalTeamName);
+            if (originalTeam != null) scoreboard.addPlayerToTeam(playerName, originalTeam);
+        }
+    }
+
+    private void restoreAllSpleefCollisionTeams(MinecraftServer server) {
+        Scoreboard scoreboard = server.getScoreboard();
+        for (Map.Entry<UUID, String> entry : new HashMap<>(spleefTeamPlayerNames).entrySet()) {
+            restoreSpleefCollisionTeam(scoreboard, entry.getKey(), entry.getValue());
+        }
+        if (spleefCollisionTeamName != null) {
+            PlayerTeam team = scoreboard.getPlayerTeam(spleefCollisionTeamName);
+            if (team != null && team.getPlayers().isEmpty()) scoreboard.removePlayerTeam(team);
+        }
+        spleefCollisionTeamName = null;
     }
 
     public boolean handleSpleefBlockBreak(ServerPlayer player, BlockPos pos, BlockState state) {
@@ -5225,6 +5285,7 @@ public final class Arena {
         clearActivePowerUps(server);
         clearLeapFeathers(server);
         removeActiveBeacon();
+        restoreAllSpleefCollisionTeams(server);
         restoreOriginalFloor();
         restoreOriginalArenaAccents();
 
