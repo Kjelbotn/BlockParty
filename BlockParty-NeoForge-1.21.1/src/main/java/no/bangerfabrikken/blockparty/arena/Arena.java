@@ -4430,9 +4430,9 @@ public final class Arena {
                 .withStyle(ChatFormatting.WHITE);
         int spleefBlocks = spleefBlocksBroken.getOrDefault(
                 profilePlayer == null ? new UUID(0L, 0L) : profilePlayer.getUUID(), 0);
-        Component snowDugLine = Component.literal("Snow Dug: ")
-                .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
-                .append(Component.literal(spleefBlocks + " Blocks")
+        Component snowDugLine = Component.literal("Snøblokker gravd: ")
+                .withStyle(ChatFormatting.AQUA)
+                .append(Component.literal(spleefBlocks + " blokker")
                         .withStyle(ChatFormatting.WHITE));
 
         Component[] lines = gameMode == GameMode.SPLEEF
@@ -4525,8 +4525,8 @@ public final class Arena {
                         Component.literal(alive.size() + (alive.size() == 1 ? " Player" : " Players"))
                                 .withStyle(ChatFormatting.WHITE),
                         Component.literal(" "),
-                        Component.literal("Snow Dug:").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
-                        Component.literal(blocksDug + " Blocks").withStyle(ChatFormatting.WHITE)
+                        Component.literal("Snøblokker gravd:").withStyle(ChatFormatting.AQUA),
+                        Component.literal(blocksDug + " blokker").withStyle(ChatFormatting.WHITE)
                 };
 
                 String uuidHex = uuid.toString().replace("-", "").substring(0, 16);
@@ -5472,7 +5472,7 @@ public final class Arena {
                     .withStyle(ChatFormatting.GREEN));
             if (gameMode == GameMode.SPLEEF) {
                 broadcast(Component.literal("MVP: " + mvp.getName().getString() + "  •  "
-                        + spleefBlocksBroken.getOrDefault(mvp.getUUID(), 0) + " blocks dug")
+                        + spleefBlocksBroken.getOrDefault(mvp.getUUID(), 0) + " snøblokker gravd")
                         .withStyle(ChatFormatting.YELLOW));
             } else {
                 broadcast(Component.literal("MVP: " + mvp.getName().getString() + "  •  "
@@ -5523,10 +5523,10 @@ public final class Arena {
             participant.sendSystemMessage(resultHeading);
             participant.sendSystemMessage(Component.empty());
             if (gameMode == GameMode.SPLEEF) {
-                String snowDugText = "Snow Dug: " + blocksDug + " Blocks";
+                String snowDugText = "Snøblokker gravd: " + blocksDug + " blokker";
                 participant.sendSystemMessage(centerWithinDivider(
-                        Component.literal("Snow Dug: ").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
-                                .append(Component.literal(blocksDug + " Blocks").withStyle(ChatFormatting.WHITE)),
+                        Component.literal("Snøblokker gravd: ").withStyle(ChatFormatting.AQUA)
+                                .append(Component.literal(blocksDug + " blokker").withStyle(ChatFormatting.WHITE)),
                         snowDugText, headingWidth));
                 int baseSpleefReward = winner != null && uuid.equals(winner.getUUID()) ? 100 : 25;
                 int blockMilestoneBonus = (blocksDug / 50) * 10;
