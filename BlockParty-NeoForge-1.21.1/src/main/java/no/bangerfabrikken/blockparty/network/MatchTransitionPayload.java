@@ -7,9 +7,14 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
 /** Server-to-client command for the full-screen pre-match teleport transition. */
-public record MatchTransitionPayload(boolean fadeToBlack, String trackTitle, String artist) implements CustomPacketPayload {
+public record MatchTransitionPayload(boolean fadeToBlack, String trackTitle, String artist,
+                                     String brandTitle) implements CustomPacketPayload {
     public MatchTransitionPayload(boolean fadeToBlack) {
-        this(fadeToBlack, "", "");
+        this(fadeToBlack, "", "", "BlockParty");
+    }
+
+    public MatchTransitionPayload(boolean fadeToBlack, String trackTitle, String artist) {
+        this(fadeToBlack, trackTitle, artist, "BlockParty");
     }
 
     public static final Type<MatchTransitionPayload> TYPE =
@@ -20,6 +25,7 @@ public record MatchTransitionPayload(boolean fadeToBlack, String trackTitle, Str
                     ByteBufCodecs.BOOL, MatchTransitionPayload::fadeToBlack,
                     ByteBufCodecs.stringUtf8(256), MatchTransitionPayload::trackTitle,
                     ByteBufCodecs.stringUtf8(128), MatchTransitionPayload::artist,
+                    ByteBufCodecs.stringUtf8(32), MatchTransitionPayload::brandTitle,
                     MatchTransitionPayload::new
             );
 

@@ -258,6 +258,8 @@ public final class Arena {
     private final List<BlockPos> musicLightPositions = new ArrayList<>();
     private final Map<BlockPos, BlockState> floorSnapshot = new HashMap<>();
     private final Map<UUID, Integer> spleefBlocksBroken = new HashMap<>();
+    /** Spleef elimination order; reversing this gives second place, third place, etc. */
+    private final List<UUID> spleefEliminationOrder = new ArrayList<>();
     private final Map<UUID, String> spleefOriginalTeams = new HashMap<>();
     private final Map<UUID, String> spleefTeamPlayerNames = new HashMap<>();
     private String spleefCollisionTeamName;
@@ -3091,7 +3093,8 @@ public final class Arena {
                         ServerPlayer countdownPlayer = server.getPlayerList().getPlayer(uuid);
                         if (countdownPlayer != null) {
                             PacketDistributor.sendToPlayer(countdownPlayer,
-                                    new MatchTransitionPayload(true, introTitle, introArtist));
+                                    new MatchTransitionPayload(true, introTitle, introArtist,
+                                             gameMode == GameMode.SPLEEF ? "Spleef" : "BlockParty"));
                         }
                     }
                 }
@@ -3324,6 +3327,7 @@ public final class Arena {
             floorSnapshot.put(pos.immutable(), snow);
         }
         spleefBlocksBroken.clear();
+        spleefEliminationOrder.clear();
         enableSpleefNoCollision(server);
         for (UUID uuid : alive) {
             ServerPlayer player = server.getPlayerList().getPlayer(uuid);
@@ -4277,10 +4281,12 @@ public final class Arena {
                 .withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
         Component playersAliveCount = Component.literal(alive.size() + (alive.size() == 1 ? " Player" : " Players"))
                 .withStyle(ChatFormatting.WHITE);
-        Component snowDugLine = Component.literal("Snow Dug: ").withStyle(ChatFormatting.DARK_AQUA)
-                .append(Component.literal(Integer.toString(spleefBlocksBroken.getOrDefault(
-                        profilePlayer == null ? new UUID(0L, 0L) : profilePlayer.getUUID(), 0)))
-                        .withStyle(ChatFormatting.DARK_AQUA));
+        int spleefBlocks = spleefBlocksBroken.getOrDefault(
+                profilePlayer == null ? new UUID(0L, 0L) : profilePlayer.getUUID(), 0);
+        Component snowDugLine = Component.literal("Snow Dug: ")
+                .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
+                .append(Component.literal(spleefBlocks + " Blocks")
+                        .withStyle(ChatFormatting.WHITE));
 
         Component[] lines = gameMode == GameMode.SPLEEF
                 ? new Component[] {
@@ -4981,6 +4987,9 @@ public final class Arena {
         player.removeEffect(MobEffects.DARKNESS);
         alive.remove(uuid);
         pendingEliminations.remove(uuid);
+        if (gameMode == GameMode.SPLEEF && !spleefEliminationOrder.contains(uuid)) {
+            spleefEliminationOrder.add(uuid);
+        }
         if (alive.size() == 2) {
             broadcast(Component.literal("BARE 2 DANSERE IGJEN!")
                     .withStyle(ChatFormatting.YELLOW));
@@ -5135,17 +5144,35 @@ public final class Arena {
         lastPodiumPlayers.clear();
         UUID winnerUuid = winner == null ? null : winner.getUUID();
         boolean soloElimination = soloMode && winner == null;
-        List<UUID> podiumOrder = soloElimination ? new ArrayList<>() : new ArrayList<>(players);
-        podiumOrder.sort((first, second) -> {
-            if (winnerUuid != null) {
-                if (first.equals(winnerUuid)) return -1;
-                if (second.equals(winnerUuid)) return 1;
+        List<UUID> podiumOrder = new ArrayList<>();
+        if (soloElimination) {
+            // A solo Spleef run ends with an elimination, not a winner or podium.
+        } else if (gameMode == GameMode.SPLEEF) {
+            if (winnerUuid != null) podiumOrder.add(winnerUuid);
+            for (int i = spleefEliminationOrder.size() - 1; i >= 0; i--) {
+                UUID eliminated = spleefEliminationOrder.get(i);
+                if (players.contains(eliminated) && !podiumOrder.contains(eliminated)) {
+                    podiumOrder.add(eliminated);
+                }
             }
-            int byRounds = Integer.compare(points.getOrDefault(second, 0), points.getOrDefault(first, 0));
-            if (byRounds != 0) return byRounds;
-            return Integer.compare(powerupsCollected.getOrDefault(second, 0),
-                    powerupsCollected.getOrDefault(first, 0));
-        });
+            // Include anyone who left through a disconnect/administrative route and
+            // therefore did not pass through the ordinary Spleef elimination handler.
+            for (UUID participantId : players) {
+                if (!podiumOrder.contains(participantId)) podiumOrder.add(participantId);
+            }
+        } else {
+            podiumOrder.addAll(players);
+            podiumOrder.sort((first, second) -> {
+                if (winnerUuid != null) {
+                    if (first.equals(winnerUuid)) return -1;
+                    if (second.equals(winnerUuid)) return 1;
+                }
+                int byRounds = Integer.compare(points.getOrDefault(second, 0), points.getOrDefault(first, 0));
+                if (byRounds != 0) return byRounds;
+                return Integer.compare(powerupsCollected.getOrDefault(second, 0),
+                        powerupsCollected.getOrDefault(first, 0));
+            });
+        }
         for (int i = 0; i < Math.min(3, podiumOrder.size()); i++) {
             UUID uuid = podiumOrder.get(i);
             lastPodiumPlayers.add(uuid);
@@ -5187,7 +5214,9 @@ public final class Arena {
                     .map(uuid -> level.getServer().getPlayerList().getPlayer(uuid))
                     .filter(java.util.Objects::nonNull)
                     .max(java.util.Comparator
-                            .comparingInt((ServerPlayer candidate) -> points.getOrDefault(candidate.getUUID(), 0))
+                            .comparingInt((ServerPlayer candidate) -> gameMode == GameMode.SPLEEF
+                                    ? spleefBlocksBroken.getOrDefault(candidate.getUUID(), 0)
+                                    : points.getOrDefault(candidate.getUUID(), 0))
                             .thenComparingInt(candidate -> powerupsCollected.getOrDefault(candidate.getUUID(), 0)))
                     .orElse(winner);
             PlayerStatsManager.recordMvp(level.getServer(), mvp);
@@ -5202,14 +5231,23 @@ public final class Arena {
                 viewer.connection.send(new ClientboundSetTitleTextPacket(title));
                 viewer.connection.send(new ClientboundSetSubtitleTextPacket(subtitle));
             }
-            broadcast(Component.literal("🏆 " + winner.getName().getString() + " VANT BLOCK PARTY! 🏆")
+            String modeWinner = gameMode == GameMode.SPLEEF ? " VANT SPLEEF! 🏆" : " VANT BLOCK PARTY! 🏆";
+            broadcast(Component.literal("🏆 " + winner.getName().getString() + modeWinner)
                     .withStyle(ChatFormatting.GREEN));
-            broadcast(Component.literal("MVP: " + mvp.getName().getString() + "  •  "
-                    + points.getOrDefault(mvp.getUUID(), 0) + " runder overlevd  •  "
-                    + powerupsCollected.getOrDefault(mvp.getUUID(), 0) + " Power-Ups")
-                    .withStyle(ChatFormatting.YELLOW));
+            if (gameMode == GameMode.SPLEEF) {
+                broadcast(Component.literal("MVP: " + mvp.getName().getString() + "  •  "
+                        + spleefBlocksBroken.getOrDefault(mvp.getUUID(), 0) + " blocks dug")
+                        .withStyle(ChatFormatting.YELLOW));
+            } else {
+                broadcast(Component.literal("MVP: " + mvp.getName().getString() + "  •  "
+                        + points.getOrDefault(mvp.getUUID(), 0) + " runder overlevd  •  "
+                        + powerupsCollected.getOrDefault(mvp.getUUID(), 0) + " Power-Ups")
+                        .withStyle(ChatFormatting.YELLOW));
+            }
         } else if (alive.isEmpty()) {
-            broadcast(Component.literal("BlockParty er ferdig – ingen overlevde denne gangen.").withStyle(ChatFormatting.RED));
+            broadcast(Component.literal(gameMode == GameMode.SPLEEF
+                    ? "Spleef er ferdig – ingen overlevde denne gangen."
+                    : "BlockParty er ferdig – ingen overlevde denne gangen.").withStyle(ChatFormatting.RED));
         } else {
             broadcast(Component.literal("🏆 " + getMatchRoundLimit() + " RUNDER FULLFØRT! Alle gjenværende spillere vinner! 🏆")
                     .withStyle(ChatFormatting.GREEN));
@@ -5219,7 +5257,9 @@ public final class Arena {
             ServerPlayer participant = level.getServer().getPlayerList().getPlayer(uuid);
             if (participant == null) continue;
             boolean isWinner = winner != null && uuid.equals(winner.getUUID());
-            int placement = lastPodiumPlayers.indexOf(uuid) + 1;
+            int placement = gameMode == GameMode.SPLEEF
+                    ? podiumOrder.indexOf(uuid) + 1
+                    : lastPodiumPlayers.indexOf(uuid) + 1;
             String placeText = soloElimination
                     ? "Eliminert"
                     : (placement > 0 ? placement + ". plass" : "Fullført");
@@ -5236,6 +5276,7 @@ public final class Arena {
                     .append(Component.literal(" ".repeat(headingStrokesPerSide))
                             .withStyle(ChatFormatting.GREEN, ChatFormatting.STRIKETHROUGH));
 
+            int blocksDug = spleefBlocksBroken.getOrDefault(uuid, 0);
             String roundsText = "Runder overlevd: " + points.getOrDefault(uuid, 0);
             String powerUpsText = "Power-Ups samlet: " + powerupsCollected.getOrDefault(uuid, 0);
             String placementText = "Plassering: " + placeText;
@@ -5245,14 +5286,22 @@ public final class Arena {
             participant.sendSystemMessage(Component.empty());
             participant.sendSystemMessage(resultHeading);
             participant.sendSystemMessage(Component.empty());
-            participant.sendSystemMessage(centerWithinDivider(
-                    Component.literal("Runder overlevd: ").withStyle(ChatFormatting.GRAY)
-                            .append(Component.literal(Integer.toString(points.getOrDefault(uuid, 0))).withStyle(ChatFormatting.WHITE)),
-                    roundsText, headingWidth));
-            participant.sendSystemMessage(centerWithinDivider(
-                    Component.literal("Power-Ups samlet: ").withStyle(ChatFormatting.GRAY)
-                            .append(Component.literal(Integer.toString(powerupsCollected.getOrDefault(uuid, 0))).withStyle(ChatFormatting.GREEN)),
-                    powerUpsText, headingWidth));
+            if (gameMode == GameMode.SPLEEF) {
+                String snowDugText = "Snow Dug: " + blocksDug + " Blocks";
+                participant.sendSystemMessage(centerWithinDivider(
+                        Component.literal("Snow Dug: ").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
+                                .append(Component.literal(blocksDug + " Blocks").withStyle(ChatFormatting.WHITE)),
+                        snowDugText, headingWidth));
+            } else {
+                participant.sendSystemMessage(centerWithinDivider(
+                        Component.literal("Runder overlevd: ").withStyle(ChatFormatting.GRAY)
+                                .append(Component.literal(Integer.toString(points.getOrDefault(uuid, 0))).withStyle(ChatFormatting.WHITE)),
+                        roundsText, headingWidth));
+                participant.sendSystemMessage(centerWithinDivider(
+                        Component.literal("Power-Ups samlet: ").withStyle(ChatFormatting.GRAY)
+                                .append(Component.literal(Integer.toString(powerupsCollected.getOrDefault(uuid, 0))).withStyle(ChatFormatting.GREEN)),
+                        powerUpsText, headingWidth));
+            }
             ChatFormatting placementColor = soloElimination ? ChatFormatting.RED
                     : placement == 1 ? ChatFormatting.GOLD : ChatFormatting.YELLOW;
             participant.sendSystemMessage(centerWithinDivider(
@@ -5344,6 +5393,7 @@ public final class Arena {
         points.clear();
         powerupsCollected.clear();
         spleefBlocksBroken.clear();
+        spleefEliminationOrder.clear();
         leapFallProtection.clear();
         luckyLanding.clear();
         matchStartPersonalBest.clear();

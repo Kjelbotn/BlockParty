@@ -417,10 +417,11 @@ public final class BlockPartyMod {
     }
 
     private void onBlockBreak(BlockEvent.BreakEvent event) {
-        if (event.getPlayer() instanceof ServerPlayer player
-                && !player.hasPermissions(2)
-                && ArenaManager.get().isInsideAnyProtectedArea(player)
-                && !ArenaManager.get().handleSpleefBlockBreak(player, event.getPos(), event.getState())) {
+        if (!(event.getPlayer() instanceof ServerPlayer player)) return;
+        // Count a valid Spleef floor break before the operator bypass. In singleplayer,
+        // the host is an operator too, but their Spleef statistics must still work.
+        if (ArenaManager.get().handleSpleefBlockBreak(player, event.getPos(), event.getState())) return;
+        if (!player.hasPermissions(2) && ArenaManager.get().isInsideAnyProtectedArea(player)) {
             event.setCanceled(true);
         }
     }

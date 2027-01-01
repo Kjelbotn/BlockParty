@@ -35,6 +35,7 @@ public final class MatchTransitionController {
     private static float targetAlpha;
     private static String trackTitle = "";
     private static String artist = "";
+    private static String brandTitle = "BlockParty";
     private static long introHoldUntilNanos;
 
     private MatchTransitionController() { }
@@ -48,6 +49,8 @@ public final class MatchTransitionController {
             fadeDurationNanos = FADE_IN_DURATION_NANOS;
             trackTitle = safeText(payload.trackTitle());
             artist = safeText(payload.artist());
+            brandTitle = "Spleef".equalsIgnoreCase(safeText(payload.brandTitle()))
+                    ? "Spleef" : "BlockParty";
             introHoldUntilNanos = Long.MAX_VALUE;
             fadeStartedAtNanos = now;
         } else {
@@ -132,7 +135,7 @@ public final class MatchTransitionController {
 
         // The entire three-line group is centered on the actual screen midpoint,
         // with extra breathing room between the BlockParty logo and track metadata.
-        drawBrand(guiGraphics, font, centerX, centerY - 29, maxWidth, alpha);
+        drawBrand(guiGraphics, font, centerX, centerY - 29, maxWidth, alpha, brandTitle);
         if (!trackTitle.isBlank()) {
             drawCenteredFit(guiGraphics, font, trackTitle, centerX, centerY - 3,
                     withAlpha(0x55FFFF, alpha), maxWidth, TRACK_SCALE);
@@ -144,10 +147,11 @@ public final class MatchTransitionController {
     }
 
     private static void drawBrand(GuiGraphics guiGraphics, Font font, int centerX, int y,
-                                  int maxWidth, int alpha) {
-        String[] pieces = {"B", "l", "o", "c", "k", "Party"};
-        // Match the in-game logo exactly: AQUA B, green l, yellow o, gold c,
-        // red k, and DARK_AQUA Party.
+                                  int maxWidth, int alpha, String brandTitle) {
+        String[] pieces = "Spleef".equals(brandTitle)
+                ? new String[] {"S", "p", "l", "e", "e", "f"}
+                : new String[] {"B", "l", "o", "c", "k", "Party"};
+        // Both mode titles use the exact same six-colour BlockParty brand sequence.
         int[] colors = {0x55FFFF, 0x55FF55, 0xFFFF55, 0xFFAA00, 0xFF5555, 0x00AAAA};
         int textWidth = 0;
         for (String piece : pieces) textWidth += font.width(piece);
@@ -200,6 +204,7 @@ public final class MatchTransitionController {
         targetAlpha = 0.0F;
         trackTitle = "";
         artist = "";
+        brandTitle = "BlockParty";
         introHoldUntilNanos = 0L;
     }
 }
