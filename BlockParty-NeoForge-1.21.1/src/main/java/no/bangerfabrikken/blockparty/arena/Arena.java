@@ -3327,6 +3327,7 @@ public final class Arena {
                     .getOrThrow(Enchantments.EFFICIENCY), 5);
             player.getInventory().setItem(0, shovel);
             player.getInventory().selected = 0;
+            PacketDistributor.sendToPlayer(player, new BlockPartyHudPayload(false));
             player.setGameMode(GameType.SURVIVAL);
             player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket(0));
             player.inventoryMenu.broadcastChanges();
