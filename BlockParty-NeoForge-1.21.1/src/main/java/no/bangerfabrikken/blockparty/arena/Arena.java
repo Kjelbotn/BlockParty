@@ -2,6 +2,7 @@ package no.bangerfabrikken.blockparty.arena;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
@@ -36,6 +37,7 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -92,10 +94,10 @@ import java.util.UUID;
 
 public final class Arena {
     public enum Phase {
-        WAITING, COUNTDOWN, TELEPORT_COUNTDOWN, PREPARE, FALL, WAITING_FOR_COLOR, MEMORY_REVEAL, MEMORY_FIND, FINISHING
+        WAITING, COUNTDOWN, TELEPORT_COUNTDOWN, PREPARE, FALL, WAITING_FOR_COLOR, MEMORY_REVEAL, MEMORY_FIND, SPLEEF, FINISHING
     }
 
-    public enum GameMode { BLOCKPARTY, MEMORY, HARDCORE }
+    public enum GameMode { BLOCKPARTY, MEMORY, HARDCORE, SPLEEF }
 
     private enum RoundEvent { NONE, COLOR_CHAOS, BLACKOUT, RAINBOW_RUSH, SLIPPERY_FLOOR, INVISIBLE_COLORS, COLOR_HUNT, BLIZZARD, COLOR_INFECTION, TNT_RAIN }
 
@@ -254,6 +256,7 @@ public final class Arena {
     private final Map<BlockPos, BlockState> originalArenaAccentSnapshot = new HashMap<>();
     private final List<BlockPos> musicLightPositions = new ArrayList<>();
     private final Map<BlockPos, BlockState> floorSnapshot = new HashMap<>();
+    private final Map<UUID, Integer> spleefBlocksBroken = new HashMap<>();
     private final Set<DyeColor> palette = EnumSet.noneOf(DyeColor.class);
     private final Random random = new Random();
 
@@ -537,7 +540,7 @@ public final class Arena {
         // Lucky Landing is strictly a fall rescue: never consume it for ordinary
         // eliminations, wrong-colour tiles, or death checks while still above the pit.
         if (player.getY() > eliminationY) return false;
-        if (rescueWithLuckyLanding(player)) return true;
+        if (gameMode != GameMode.SPLEEF && rescueWithLuckyLanding(player)) return true;
         // A fall/void death event can arrive before the regular arena tick. Revive the
         // player just enough for the normal elimination teleport to complete cleanly.
         if (player.getHealth() <= 0.0F) player.setHealth(1.0F);
@@ -619,17 +622,20 @@ public final class Arena {
             // Once the match starts, the only permitted inventory item for active
             // dancers is the named target-colour concrete in its fixed centre slot.
             if (phase == Phase.TELEPORT_COUNTDOWN || phase == Phase.PREPARE || phase == Phase.FALL
-                    || phase == Phase.WAITING_FOR_COLOR || phase == Phase.FINISHING) {
+                    || phase == Phase.WAITING_FOR_COLOR || phase == Phase.SPLEEF || phase == Phase.FINISHING) {
                 boolean changed = false;
                 for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
                     ItemStack stack = player.getInventory().getItem(slot);
                     boolean activePlayer = alive.contains(uuid);
-                    boolean keepTarget = activePlayer && slot == TARGET_BLOCK_SLOT && isTargetColorBlock(stack);
+                    boolean keepSpleefShovel = activePlayer && gameMode == GameMode.SPLEEF
+                            && slot == 0 && stack.is(Items.NETHERITE_SHOVEL);
+                    boolean keepTarget = activePlayer && gameMode != GameMode.SPLEEF
+                            && slot == TARGET_BLOCK_SLOT && isTargetColorBlock(stack);
                     // LEAP BOOST and the temporary PUMPKIN VISION helmet are the only
                     // permitted extra inventory items during an active match.
-                    boolean keepLeapFeather = activePlayer && isLeapFeather(stack);
+                    boolean keepLeapFeather = activePlayer && gameMode != GameMode.SPLEEF && isLeapFeather(stack);
                     boolean keepPumpkinHelmet = activePlayer && slot == 39 && isPumpkinVisionHelmet(stack);
-                    if (!stack.isEmpty() && !keepTarget && !keepLeapFeather && !keepPumpkinHelmet) {
+                    if (!stack.isEmpty() && !keepSpleefShovel && !keepTarget && !keepLeapFeather && !keepPumpkinHelmet) {
                         player.getInventory().setItem(slot, ItemStack.EMPTY);
                         changed = true;
                     }
@@ -934,7 +940,10 @@ public final class Arena {
         long hardcoreVotes = players.stream()
                 .filter(uuid -> preferredGameModes.get(uuid) == GameMode.HARDCORE)
                 .count();
-        gameMode = selectWinningGameMode(blockPartyVotes, memoryVotes, hardcoreVotes);
+        long spleefVotes = players.stream()
+                .filter(uuid -> preferredGameModes.get(uuid) == GameMode.SPLEEF)
+                .count();
+        gameMode = selectWinningGameMode(blockPartyVotes, memoryVotes, hardcoreVotes, spleefVotes);
         // Keep mode votes through the lobby countdown so the combined GUI remains usable.
 
         applyVisualUpgrade();
@@ -2590,9 +2599,10 @@ public final class Arena {
         return (int) preferredGameModes.values().stream().filter(mode::equals).count();
     }
 
-    private static GameMode selectWinningGameMode(long BlockParty, long memory, long hardcore) {
-        if (hardcore > BlockParty && hardcore > memory) return GameMode.HARDCORE;
-        if (memory > BlockParty && memory > hardcore) return GameMode.MEMORY;
+    private static GameMode selectWinningGameMode(long BlockParty, long memory, long hardcore, long spleef) {
+        if (spleef > BlockParty && spleef > memory && spleef > hardcore) return GameMode.SPLEEF;
+        if (hardcore > BlockParty && hardcore > memory && hardcore > spleef) return GameMode.HARDCORE;
+        if (memory > BlockParty && memory > hardcore && memory > spleef) return GameMode.MEMORY;
         return GameMode.BLOCKPARTY;
     }
 
@@ -2600,6 +2610,7 @@ public final class Arena {
         return switch (mode) {
             case MEMORY -> "Memory";
             case HARDCORE -> "Hardcore";
+            case SPLEEF -> "Spleef";
             default -> "Standard";
         };
     }
@@ -2620,7 +2631,8 @@ public final class Arena {
             long memory = players.stream().filter(uuid -> preferredGameModes.get(uuid) == GameMode.MEMORY).count();
             long BlockParty = players.stream().filter(uuid -> preferredGameModes.get(uuid) == GameMode.BLOCKPARTY).count();
             long hardcore = players.stream().filter(uuid -> preferredGameModes.get(uuid) == GameMode.HARDCORE).count();
-            gameMode = selectWinningGameMode(BlockParty, memory, hardcore);
+            long spleef = players.stream().filter(uuid -> preferredGameModes.get(uuid) == GameMode.SPLEEF).count();
+            gameMode = selectWinningGameMode(BlockParty, memory, hardcore, spleef);
         }
         refreshOpenMusicVotingMenus();
         tryStartWhenEnoughPlayersHaveVotedForSongs(player.serverLevel().getServer());
@@ -2801,6 +2813,18 @@ public final class Arena {
         floorSnapshot.clear();
         palette.clear();
         int floorY = pos1.getY();
+        if (gameMode == GameMode.SPLEEF) {
+            for (int x = minX; x <= maxX; x++) {
+                for (int z = minZ; z <= maxZ; z++) {
+                    BlockPos pos = new BlockPos(x, floorY, z);
+                    BlockState state = level.getBlockState(pos);
+                    originalFloorSnapshot.put(pos.immutable(), state);
+                    floorSnapshot.put(pos.immutable(), state);
+                }
+            }
+            captureArenaAccents();
+            return;
+        }
         for (int x = minX; x <= maxX; x++) {
             for (int z = minZ; z <= maxZ; z++) {
                 BlockPos pos = new BlockPos(x, floorY, z);
@@ -2989,7 +3013,7 @@ public final class Arena {
         // the out-of-bounds elimination check. Start enforcing the arena bounds only
         // once the first round is actually active.
         if (phase == Phase.PREPARE || phase == Phase.FALL || phase == Phase.MEMORY_REVEAL
-                || phase == Phase.MEMORY_FIND
+                || phase == Phase.MEMORY_FIND || phase == Phase.SPLEEF
                 || phase == Phase.WAITING_FOR_COLOR || phase == Phase.FINISHING) {
             // Leaving the playable floor is an elimination, not a vanilla fall death.
             // Check every active player independently of target-contact bookkeeping so
@@ -3001,12 +3025,14 @@ public final class Arena {
                 // Rescue as soon as the player's feet pass below the dance-floor plane;
                 // this runs before vanilla void/fall damage and before pending elimination
                 // processing can race the rescue.
-                if (luckyLanding.contains(uuid) && active.getY() <= pos1.getY() + 0.25D) {
+                if (gameMode != GameMode.SPLEEF && luckyLanding.contains(uuid) && active.getY() <= pos1.getY() + 0.25D) {
                     rescueWithLuckyLanding(active);
                     continue;
                 }
                 double fallThreshold = pos1.getY() - 3.0;
-                if (isOutsidePlayableFloor(active) || active.getY() <= fallThreshold) {
+                if (gameMode == GameMode.SPLEEF
+                        ? active.getY() <= fallThreshold
+                        : (isOutsidePlayableFloor(active) || active.getY() <= fallThreshold)) {
                     eliminate(active);
                 }
             }
@@ -3093,8 +3119,12 @@ public final class Arena {
                 }
                 if (timerTicks <= 0) {
                     sendCountdownHud(server, alive, false, 0, 0);
-                    beginRound(server);
+                    if (gameMode == GameMode.SPLEEF) beginSpleef(server);
+                    else beginRound(server);
                 }
+            }
+            case SPLEEF -> {
+                if (!soloMode && alive.size() <= 1) declareWinner();
             }
             case PREPARE -> {
                 rememberTargetContacts(server);
@@ -3272,6 +3302,53 @@ public final class Arena {
                 player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket(targetSlot));
             }
         }
+    }
+
+    private void beginSpleef(MinecraftServer server) {
+        if (alive.size() < 2 && !soloMode) {
+            declareWinner();
+            return;
+        }
+        floorSnapshot.clear();
+        for (BlockPos pos : originalFloorSnapshot.keySet()) {
+            BlockState snow = Blocks.SNOW_BLOCK.defaultBlockState();
+            level.setBlock(pos, snow, 3);
+            floorSnapshot.put(pos.immutable(), snow);
+        }
+        spleefBlocksBroken.clear();
+        for (UUID uuid : alive) {
+            ServerPlayer player = server.getPlayerList().getPlayer(uuid);
+            if (player == null) continue;
+            player.getInventory().clearContent();
+            ItemStack shovel = new ItemStack(Items.NETHERITE_SHOVEL);
+            shovel.set(DataComponents.CUSTOM_NAME, Component.literal("Spleef-spade")
+                    .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+            shovel.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                    .getOrThrow(Enchantments.EFFICIENCY), 5);
+            player.getInventory().setItem(0, shovel);
+            player.getInventory().selected = 0;
+            player.setGameMode(GameType.SURVIVAL);
+            player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket(0));
+            player.inventoryMenu.broadcastChanges();
+            spleefBlocksBroken.put(uuid, 0);
+        }
+        round = 0;
+        phase = Phase.SPLEEF;
+        timerTicks = 0;
+        broadcast(Component.literal("SPLEEF STARTET! Grav snøen under motstanderne – siste spiller igjen vinner!")
+                .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+        updateScoreboard(server);
+    }
+
+    public boolean handleSpleefBlockBreak(ServerPlayer player, BlockPos pos, BlockState state) {
+        if (player == null || pos == null || state == null || level == null
+                || gameMode != GameMode.SPLEEF || phase != Phase.SPLEEF
+                || !alive.contains(player.getUUID()) || player.serverLevel() != level
+                || !state.is(Blocks.SNOW_BLOCK) || pos.getY() != pos1.getY()
+                || !originalFloorSnapshot.containsKey(pos)
+                || !player.getMainHandItem().is(Items.NETHERITE_SHOVEL)) return false;
+        spleefBlocksBroken.merge(player.getUUID(), 1, Integer::sum);
+        return true;
     }
 
     private void beginRound(MinecraftServer server) {
@@ -4130,7 +4207,23 @@ public final class Arena {
         Component dancersLeftCount = Component.literal(alive.size() + (singleDancer ? " Dancer" : " Dancers"))
                 .withStyle(ChatFormatting.WHITE);
 
-        Component[] lines = gameMode == GameMode.MEMORY
+        Component[] lines = gameMode == GameMode.SPLEEF
+                ? new Component[] {
+                    Component.literal(" "),
+                    dancersLeftHeading,
+                    dancersLeftCount,
+                    Component.literal(" "),
+                    Component.literal("SPLEEF").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
+                    Component.literal("Snow dug: ").withStyle(ChatFormatting.GRAY)
+                            .append(Component.literal(Integer.toString(spleefBlocksBroken.getOrDefault(
+                                    profilePlayer == null ? new UUID(0L, 0L) : profilePlayer.getUUID(), 0)))
+                                    .withStyle(ChatFormatting.WHITE)),
+                    Component.literal("Last player standing").withStyle(ChatFormatting.YELLOW),
+                    Component.literal(" "),
+                    Component.literal("Your Stats").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD),
+                    pointsLine
+                }
+                : gameMode == GameMode.MEMORY
                 ? new Component[] {
                     Component.literal(" "),
                     dancersLeftHeading,
@@ -4815,7 +4908,7 @@ public final class Arena {
         // only void/fall damage. This check must happen before clearPlayerRoundPowerUps,
         // because that cleanup consumes the stored one-use rescue.
         if (rescueWithLuckyLanding(player)) return;
-        if (round == 1) AchievementManager.record(player, "first_round_elims", 1);
+        if (gameMode != GameMode.SPLEEF && round == 1) AchievementManager.record(player, "first_round_elims", 1);
         clearPlayerRoundPowerUps(player);
         restoreCottonPickerView(player);
         player.removeEffect(MobEffects.DARKNESS);
@@ -5177,6 +5270,7 @@ public final class Arena {
         cottonPickerPlayers.clear();
         points.clear();
         powerupsCollected.clear();
+        spleefBlocksBroken.clear();
         leapFallProtection.clear();
         luckyLanding.clear();
         matchStartPersonalBest.clear();
