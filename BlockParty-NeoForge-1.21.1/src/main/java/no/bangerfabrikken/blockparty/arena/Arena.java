@@ -861,6 +861,10 @@ public final class Arena {
         if (ACTIVE_LOBBY_STATS_VIEWERS.remove(uuid)) {
             player.connection.send(new ClientboundSetDisplayObjectivePacket(DisplaySlot.SIDEBAR, null));
         }
+        if (gameMode == GameMode.SPLEEF && spleefSidebarObjectives.containsKey(uuid)) {
+            player.connection.send(new ClientboundSetDisplayObjectivePacket(DisplaySlot.SIDEBAR, null));
+            spleefSidebarStateCache.remove(uuid);
+        }
         players.remove(uuid);
         preferredGameModes.remove(uuid);
         alive.remove(uuid);
