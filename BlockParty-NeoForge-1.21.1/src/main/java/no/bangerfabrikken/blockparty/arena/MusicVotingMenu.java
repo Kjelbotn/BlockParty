@@ -31,9 +31,10 @@ public final class MusicVotingMenu extends AbstractContainerMenu {
     private static final int FIRST_TRACK_ROW = 1;
     private static final int MAX_VISIBLE_TRACKS = 36;
     private static final int RANDOM_VOTE_SLOT = 4;
-    private static final int MEMORY_MODE_SLOT = 56;
-    private static final int BLOCKPARTY_MODE_SLOT = 58;
-    private static final int HARDCORE_MODE_SLOT = 60;
+    private static final int MEMORY_MODE_SLOT = 55;
+    private static final int SPLEEF_MODE_SLOT = 57;
+    private static final int BLOCKPARTY_MODE_SLOT = 59;
+    private static final int HARDCORE_MODE_SLOT = 61;
 
     private final Arena arena;
     private final SimpleContainer songContainer;
@@ -160,6 +161,8 @@ public final class MusicVotingMenu extends AbstractContainerMenu {
         boolean hasModeVote = arena.hasGameModeVote(viewerId);
         addModeVote(MEMORY_MODE_SLOT, Items.BOOK, "Memory",
                 Arena.GameMode.MEMORY, selectedMode, hasModeVote);
+        addModeVote(SPLEEF_MODE_SLOT, Items.SNOWBALL, "Spleef",
+                Arena.GameMode.SPLEEF, selectedMode, hasModeVote);
         addModeVote(BLOCKPARTY_MODE_SLOT, Items.NETHER_STAR, "Standard",
                 Arena.GameMode.BLOCKPARTY, selectedMode, hasModeVote);
         addModeVote(HARDCORE_MODE_SLOT, Items.IRON_SWORD, "Hardcore",
@@ -183,10 +186,12 @@ public final class MusicVotingMenu extends AbstractContainerMenu {
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
         if (!(player instanceof ServerPlayer serverPlayer) || arena == null || viewerId == null) return;
         if (clickType != ClickType.PICKUP || button != 0) return;
-        if (slotId == BLOCKPARTY_MODE_SLOT || slotId == MEMORY_MODE_SLOT || slotId == HARDCORE_MODE_SLOT) {
+        if (slotId == BLOCKPARTY_MODE_SLOT || slotId == MEMORY_MODE_SLOT
+                || slotId == SPLEEF_MODE_SLOT || slotId == HARDCORE_MODE_SLOT) {
             Arena.GameMode mode = switch (slotId) {
                 case BLOCKPARTY_MODE_SLOT -> Arena.GameMode.BLOCKPARTY;
                 case MEMORY_MODE_SLOT -> Arena.GameMode.MEMORY;
+                case SPLEEF_MODE_SLOT -> Arena.GameMode.SPLEEF;
                 default -> Arena.GameMode.HARDCORE;
             };
             arena.setPreferredGameMode(serverPlayer, mode);

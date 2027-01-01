@@ -1539,13 +1539,15 @@ public final class Arena {
                 && (phase == Phase.PREPARE || phase == Phase.FALL) && targetColor != null;
         boolean memoryRevealTarget = gameMode == GameMode.MEMORY
                 && phase == Phase.MEMORY_REVEAL && targetColor != null;
+        boolean spleefBrandVisible = gameMode == GameMode.SPLEEF && phase == Phase.SPLEEF;
         double x = displayCenter.getX() + 0.5 + getTargetDisplayFrontX();
         double y = displayCenter.getY() + 2.2;
         double z = displayCenter.getZ() + 0.5 + getTargetDisplayFrontZ();
-        // Keep the coloured BlockParty brand visible while the arena is idle or counting down.
-        if (phase == Phase.WAITING || phase == Phase.COUNTDOWN) {
+        // Keep the BlockParty brand in the lobby and show its matching Spleef title
+        // only while the Spleef match is active.
+        if (phase == Phase.WAITING || phase == Phase.COUNTDOWN || spleefBrandVisible) {
             BlockPartyText.spawnTextDisplay(level, x, y, z, targetDisplayYaw,
-                    blockPartyBrand(), 16.0F, headingTag);
+                    arenaBrand(), 16.0F, headingTag);
             return;
         }
         if (!classicTarget && !memoryRevealTarget) return;
@@ -3129,7 +3131,7 @@ public final class Arena {
                 }
             }
             case SPLEEF -> {
-                if (!soloMode && alive.size() <= 1) declareWinner();
+                if (soloMode ? alive.isEmpty() : alive.size() <= 1) declareWinner();
             }
             case PREPARE -> {
                 rememberTargetContacts(server);
@@ -3342,6 +3344,7 @@ public final class Arena {
         round = 0;
         phase = Phase.SPLEEF;
         timerTicks = 0;
+        updateArenaWelcomeDisplay();
         broadcast(Component.literal("SPLEEF STARTET! Grav snøen under motstanderne – siste spiller igjen vinner!")
                 .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
         updateScoreboard(server);
@@ -4218,10 +4221,10 @@ public final class Arena {
         Objective current = scoreboard.getObjective("bp_match");
         if (current == null) {
             current = scoreboard.addObjective("bp_match", ObjectiveCriteria.DUMMY,
-                    blockPartyBrand(),
+                    arenaBrand(),
                     ObjectiveCriteria.RenderType.INTEGER, false, null);
         } else {
-            current.setDisplayName(blockPartyBrand());
+            current.setDisplayName(arenaBrand());
         }
         sidebarObjective = current;
 
@@ -4235,6 +4238,7 @@ public final class Arena {
 
     private void updateScoreboard(MinecraftServer server) {
         if (sidebarObjective == null) return;
+        sidebarObjective.setDisplayName(arenaBrand());
         Scoreboard scoreboard = server.getScoreboard();
 
         ServerPlayer profilePlayer = null;
@@ -4268,22 +4272,22 @@ public final class Arena {
                 .withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
         Component dancersLeftCount = Component.literal(alive.size() + (singleDancer ? " Dancer" : " Dancers"))
                 .withStyle(ChatFormatting.WHITE);
+        Component playersAliveHeading = Component.literal("Players Alive")
+                .withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
+        Component playersAliveCount = Component.literal(alive.size() + (alive.size() == 1 ? " Player" : " Players"))
+                .withStyle(ChatFormatting.WHITE);
+        Component snowDugLine = Component.literal("Snow Dug: ").withStyle(ChatFormatting.DARK_AQUA)
+                .append(Component.literal(Integer.toString(spleefBlocksBroken.getOrDefault(
+                        profilePlayer == null ? new UUID(0L, 0L) : profilePlayer.getUUID(), 0)))
+                        .withStyle(ChatFormatting.DARK_AQUA));
 
         Component[] lines = gameMode == GameMode.SPLEEF
                 ? new Component[] {
                     Component.literal(" "),
-                    dancersLeftHeading,
-                    dancersLeftCount,
+                    playersAliveHeading,
+                    playersAliveCount,
                     Component.literal(" "),
-                    Component.literal("SPLEEF").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
-                    Component.literal("Snow dug: ").withStyle(ChatFormatting.GRAY)
-                            .append(Component.literal(Integer.toString(spleefBlocksBroken.getOrDefault(
-                                    profilePlayer == null ? new UUID(0L, 0L) : profilePlayer.getUUID(), 0)))
-                                    .withStyle(ChatFormatting.WHITE)),
-                    Component.literal("Last player standing").withStyle(ChatFormatting.YELLOW),
-                    Component.literal(" "),
-                    Component.literal("Your Stats").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD),
-                    pointsLine
+                    snowDugLine
                 }
                 : gameMode == GameMode.MEMORY
                 ? new Component[] {
@@ -5098,6 +5102,7 @@ public final class Arena {
                     .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
             phase = Phase.FINISHING;
             timerTicks = 120;
+            updateArenaWelcomeDisplay();
             return;
         }
         stopMusic();
@@ -5267,6 +5272,7 @@ public final class Arena {
         Podium2Manager.publishResults(level.getServer(), lastPodiumPlayers);
         phase = Phase.FINISHING;
         timerTicks = 120;
+        updateArenaWelcomeDisplay();
     }
 
     public void stop(MinecraftServer server) {
@@ -5779,6 +5785,19 @@ public final class Arena {
     private static String formatSeconds(int ticks) {
         if (ticks % 20 == 0) return Integer.toString(ticks / 20);
         return String.format(Locale.ROOT, "%.1f", ticks / 20.0);
+    }
+
+    /** Same six-colour brand treatment, switching to Spleef only during its live match. */
+    private MutableComponent arenaBrand() {
+        if (gameMode == GameMode.SPLEEF && phase == Phase.SPLEEF) {
+            return Component.literal("S").withStyle(ChatFormatting.AQUA)
+                    .append(Component.literal("p").withStyle(ChatFormatting.GREEN))
+                    .append(Component.literal("l").withStyle(ChatFormatting.YELLOW))
+                    .append(Component.literal("e").withStyle(ChatFormatting.GOLD))
+                    .append(Component.literal("e").withStyle(ChatFormatting.RED))
+                    .append(Component.literal("f").withStyle(ChatFormatting.DARK_AQUA));
+        }
+        return blockPartyBrand();
     }
 
     private static MutableComponent blockPartyBrand() {
