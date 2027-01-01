@@ -483,11 +483,17 @@ public final class Arena {
                 ? spleefSidebarObjectives.get(playerId) : sidebarObjective;
     }
 
+    public boolean shouldSuppressSidebarFor(ServerPlayer player) {
+        if (player == null || !players.contains(player.getUUID()) || gameMode != GameMode.SPLEEF) {
+            return false;
+        }
+        // Do not show either the old match sidebar or lobby stats while Spleef is
+        // waiting to teleport/start. ArenaManager enforces this per player every tick.
+        return phase == Phase.COUNTDOWN || phase == Phase.TELEPORT_COUNTDOWN;
+    }
+
     public boolean shouldShowMatchSidebarTo(ServerPlayer player) {
         if (player == null || !players.contains(player.getUUID())) return false;
-        // Spleef has no scoreboard during the post-vote lobby countdown or the
-        // teleport/music transition. Its personal sidebar begins only when the
-        // actual Spleef match phase starts.
         if (gameMode == GameMode.SPLEEF) {
             return phase == Phase.SPLEEF && spleefSidebarObjectives.get(player.getUUID()) != null;
         }
@@ -5596,9 +5602,7 @@ public final class Arena {
             player.inventoryMenu.broadcastChanges();
             String thankYou = gameMode == GameMode.SPLEEF
                     ? "Takk for at du spilte Spleef!" : "Takk for at du spilte BlockParty!";
-            String nextMatch = gameMode == GameMode.SPLEEF
-                    ? "Trykk på stjernen for å bli med på neste Spleef-match!"
-                    : "Trykk på stjernen for å bli med på neste runde!";
+            String nextMatch = "Trykk på stjernen for å bli med på neste match!";
             sendSystemMessage(player, Component.literal(thankYou).withStyle(ChatFormatting.GREEN));
             sendSystemMessage(player, Component.literal(nextMatch).withStyle(ChatFormatting.GREEN));
         }

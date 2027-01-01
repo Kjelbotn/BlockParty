@@ -170,7 +170,12 @@ public final class ArenaManager {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             Arena matchArena = null;
             Arena lobbyArena = null;
+            boolean suppressSidebar = false;
             for (Arena arena : arenas.values()) {
+                if (arena.shouldSuppressSidebarFor(player)) {
+                    suppressSidebar = true;
+                    continue;
+                }
                 if (matchArena == null && arena.shouldShowMatchSidebarTo(player)) {
                     matchArena = arena;
                 }
@@ -179,7 +184,8 @@ public final class ArenaManager {
                 }
             }
 
-            String desiredState = matchArena != null ? "match:" + matchArena.getId()
+            String desiredState = suppressSidebar ? "suppressed"
+                    : matchArena != null ? "match:" + matchArena.getId()
                     : lobbyArena != null ? "lobby:" + lobbyArena.getId() : "none";
             String previousState = enforcedSidebarStates.put(player.getUUID(), desiredState);
 
@@ -187,7 +193,10 @@ public final class ArenaManager {
             // the tracked global objective changes. This hides the match sidebar
             // from spectators/non-participants while keeping it visible to players.
             if (globalObjectiveChanged || !desiredState.equals(previousState)) {
-                if (matchArena != null) {
+                if (suppressSidebar) {
+                    player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetDisplayObjectivePacket(
+                            DisplaySlot.SIDEBAR, null));
+                } else if (matchArena != null) {
                     matchArena.sendMatchSidebarTo(player);
                 } else if (lobbyArena != null) {
                     lobbyArena.sendLobbyStatsSidebarTo(player);
