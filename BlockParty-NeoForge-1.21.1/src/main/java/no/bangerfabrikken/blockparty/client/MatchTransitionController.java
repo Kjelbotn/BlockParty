@@ -36,6 +36,8 @@ public final class MatchTransitionController {
     private static String trackTitle = "";
     private static String artist = "";
     private static String brandTitle = "BlockParty";
+    /** Intro text is hidden during the initial fade and revealed only after teleport. */
+    private static boolean introTextVisible;
     private static long introHoldUntilNanos;
 
     private MatchTransitionController() { }
@@ -51,6 +53,9 @@ public final class MatchTransitionController {
             artist = safeText(payload.artist());
             brandTitle = "Spleef".equalsIgnoreCase(safeText(payload.brandTitle()))
                     ? "Spleef" : "BlockParty";
+            // Do not reveal a BlockParty label during the blackout and then replace it
+            // with Spleef a moment later. The intro is revealed atomically after teleport.
+            introTextVisible = false;
             introHoldUntilNanos = Long.MAX_VALUE;
             fadeStartedAtNanos = now;
         } else {
@@ -59,6 +64,7 @@ public final class MatchTransitionController {
             // at the exact teleport handoff rather than when the fade begins.
             String requestedBrand = safeText(payload.brandTitle());
             brandTitle = "Spleef".equalsIgnoreCase(requestedBrand) ? "Spleef" : "BlockParty";
+            introTextVisible = true;
             // Hold full black for 1.5 seconds so the logo/track metadata can be read, then hide
             // it completely before the first frame of the two-second fade-out appears.
             startAlpha = 1.0F;
@@ -115,8 +121,7 @@ public final class MatchTransitionController {
                     minecraft.getWindow().getGuiScaledHeight(),
                     blackWithAlpha
             );
-            if (alphaChannel == 255
-                    && (targetAlpha == 1.0F || now < introHoldUntilNanos)) {
+            if (alphaChannel == 255 && introTextVisible && now < introHoldUntilNanos) {
                 renderIntroText(guiGraphics, minecraft, alphaChannel);
             }
         }
@@ -127,6 +132,7 @@ public final class MatchTransitionController {
             targetAlpha = 0.0F;
             trackTitle = "";
             artist = "";
+            introTextVisible = false;
             introHoldUntilNanos = 0L;
         }
     }
@@ -209,6 +215,7 @@ public final class MatchTransitionController {
         trackTitle = "";
         artist = "";
         brandTitle = "BlockParty";
+        introTextVisible = false;
         introHoldUntilNanos = 0L;
     }
 }
