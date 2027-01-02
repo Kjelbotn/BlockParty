@@ -54,7 +54,11 @@ public final class MatchTransitionController {
             introHoldUntilNanos = Long.MAX_VALUE;
             fadeStartedAtNanos = now;
         } else {
-            // The server sends this only after teleporting to the dancefloor.
+            // The server sends this only after teleporting to the dancefloor. Apply the
+            // destination brand now, while the screen is still fully black, so it changes
+            // at the exact teleport handoff rather than when the fade begins.
+            String requestedBrand = safeText(payload.brandTitle());
+            brandTitle = "Spleef".equalsIgnoreCase(requestedBrand) ? "Spleef" : "BlockParty";
             // Hold full black for 1.5 seconds so the logo/track metadata can be read, then hide
             // it completely before the first frame of the two-second fade-out appears.
             startAlpha = 1.0F;
