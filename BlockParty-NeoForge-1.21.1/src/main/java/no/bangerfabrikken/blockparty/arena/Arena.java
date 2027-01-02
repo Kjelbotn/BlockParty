@@ -1093,7 +1093,8 @@ public final class Arena {
             player.setGameMode(GameType.ADVENTURE);
             teleportToRandomFloorTile(player, reservedStartTiles);
             // Reveal the client only after the server has issued the floor teleport.
-            PacketDistributor.sendToPlayer(player, new MatchTransitionPayload(false));
+            PacketDistributor.sendToPlayer(player, new MatchTransitionPayload(false, "", "",
+                    gameMode == GameMode.SPLEEF ? "Spleef" : "BlockParty"));
         }
         if (alive.isEmpty()) {
             declareWinner();
@@ -3136,10 +3137,6 @@ public final class Arena {
                 timerTicks--;
                 // Fade smoothly to black over the final three seconds before teleporting.
                 if (timerTicks == 60) {
-                    if (gameMode == GameMode.SPLEEF) {
-                        spleefBrandTransitioned = true;
-                        updateArenaWelcomeDisplay();
-                    }
                     Track introTrack = selectedMusicTrackId == null ? null : MusicTrackManager.get(id, selectedMusicTrackId);
                     String introTitle = introTrack == null ? "" : introTrack.name();
                     String introArtist = introTrack == null ? "" : introTrack.artist();
@@ -3147,15 +3144,22 @@ public final class Arena {
                         ServerPlayer countdownPlayer = server.getPlayerList().getPlayer(uuid);
                         if (countdownPlayer != null) {
                             PacketDistributor.sendToPlayer(countdownPlayer,
-                                    new MatchTransitionPayload(true, introTitle, introArtist,
-                                             gameMode == GameMode.SPLEEF ? "Spleef" : "BlockParty"));
+                                    new MatchTransitionPayload(true, introTitle, introArtist, "BlockParty"));
                         }
                     }
                 }
                 if (timerTicks > 0 && timerTicks % 2 == 0) {
                     sendCountdownHud(server, players, true, START_COUNTDOWN_TICKS, timerTicks);
                 }
-                if (timerTicks <= 0) beginMatch(server);
+                if (timerTicks <= 0) {
+                    // Switch the arena logo at zero seconds, in the same tick as the
+                    // teleport to the dancefloor, after the fade-to-black has completed.
+                    if (gameMode == GameMode.SPLEEF) {
+                        spleefBrandTransitioned = true;
+                        updateArenaWelcomeDisplay();
+                    }
+                    beginMatch(server);
+                }
             }
             case TELEPORT_COUNTDOWN -> {
                 if (alive.isEmpty()) {
@@ -4424,9 +4428,9 @@ public final class Arena {
                 .withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
         Component dancersLeftCount = Component.literal(alive.size() + (singleDancer ? " Dancer" : " Dancers"))
                 .withStyle(ChatFormatting.WHITE);
-        Component playersAliveHeading = Component.literal("Players Alive")
+        Component playersAliveHeading = Component.literal("Spillere igjen")
                 .withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
-        Component playersAliveCount = Component.literal(alive.size() + (alive.size() == 1 ? " Player" : " Players"))
+        Component playersAliveCount = Component.literal(alive.size() + (alive.size() == 1 ? " Spiller" : " Spillere"))
                 .withStyle(ChatFormatting.WHITE);
         int spleefBlocks = spleefBlocksBroken.getOrDefault(
                 profilePlayer == null ? new UUID(0L, 0L) : profilePlayer.getUUID(), 0);
@@ -4521,8 +4525,8 @@ public final class Arena {
             if (!state.equals(spleefSidebarStateCache.get(uuid))) {
                 Component[] lines = {
                         Component.literal(" "),
-                        Component.literal("Players Alive").withStyle(ChatFormatting.RED, ChatFormatting.BOLD),
-                        Component.literal(alive.size() + (alive.size() == 1 ? " Player" : " Players"))
+                        Component.literal("Spillere igjen").withStyle(ChatFormatting.RED, ChatFormatting.BOLD),
+                        Component.literal(alive.size() + (alive.size() == 1 ? " Spiller" : " Spillere"))
                                 .withStyle(ChatFormatting.WHITE),
                         Component.literal(" "),
                         Component.literal("Blokker Gravd")
@@ -5527,7 +5531,7 @@ public final class Arena {
                 String snowDugText = "Blokker gravd: " + blocksDug + " blokker";
                 participant.sendSystemMessage(centerWithinDivider(
                         Component.literal("Blokker gravd: ")
-                                .withStyle(style -> style.withColor(ChatFormatting.GREEN).withBold(true).withItalic(false))
+                                .withStyle(style -> style.withColor(ChatFormatting.GREEN).withBold(false).withItalic(false))
                                 .append(Component.literal(blocksDug + " blokker")
                                         .withStyle(style -> style.withColor(ChatFormatting.GREEN).withBold(false).withItalic(false))),
                         snowDugText, headingWidth));
